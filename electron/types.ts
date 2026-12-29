@@ -102,9 +102,28 @@ export interface BlockerEvent {
   waited_urge_sec: number;
 }
 
+export interface DailyPriority {
+  id: number;
+  day: string;
+  title: string;
+  position: number;
+  is_active: number;
+  is_done: number;
+  tracked_ms: number;
+  earned_pass_min: number;
+  completed_at: number | null;
+  created_at: number;
+}
+
 export interface AppSettings {
   daily_target_min: number;
   workdays: number[];
+  work_start_hour: number;
+  work_end_hour: number;
+  auto_guard_work_hours: boolean;
+  morning_plan_enabled: boolean;
+  day_off_date: string | null;
+  morning_plan_dismissed_day: string | null;
   auto_focus_ratio: number;
   auto_focus_min_sec: number;
   idle_threshold_sec: number;
@@ -204,6 +223,14 @@ export interface LiveState {
   blocker_grace_remaining_sec: number;
   blocker_disabled_for_session: boolean;
   watcher_connected: boolean;
+  in_work_hours: boolean;
+  guard_active: boolean;
+  is_day_off: boolean;
+  active_priority: DailyPriority | null;
+  priorities_done_count: number;
+  priorities_total_count: number;
+  earned_pass_min: number;
+  morning_plan_due: boolean;
 }
 
 export interface BlockerPrompt {
@@ -279,6 +306,8 @@ export interface DaySummary {
   top_wasters: AppStat[];
   top_apps: AppStat[];
   activity_breakdown: ActivityBreakdownItem[];
+  priorities: DailyPriority[];
+  earned_pass_min: number;
 }
 
 export interface ReportData {
@@ -367,6 +396,15 @@ export interface FlowlineApi {
   deleteCalendarFeed: (id: number) => Promise<void>;
   syncCalendarFeeds: () => Promise<{ synced: number; errors: string[] }>;
   getDayCalendarEvents: (day: string) => Promise<CalendarEvent[]>;
+  getDayPriorities: (day: string) => Promise<DailyPriority[]>;
+  getCarryOverPriorities: (day: string) => Promise<DailyPriority[]>;
+  saveMorningPlan: (day: string, titles: string[]) => Promise<DailyPriority[]>;
+  dismissMorningPlan: (day: string) => Promise<void>;
+  addDayPriority: (day: string, title: string) => Promise<DailyPriority | null>;
+  setActivePriority: (day: string, id: number) => Promise<DailyPriority[]>;
+  togglePriorityDone: (id: number) => Promise<DailyPriority[]>;
+  deletePriority: (id: number) => Promise<DailyPriority[]>;
+  toggleDayOff: (day?: string) => Promise<boolean>;
   onLiveState: (cb: (state: LiveState) => void) => () => void;
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
   onBreakPrompt: (cb: (prompt: BreakPrompt | null) => void) => () => void;

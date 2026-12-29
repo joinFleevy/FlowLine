@@ -26,6 +26,7 @@ import type {
   CalendarProvider,
   Category,
   DailyMetrics,
+  DailyPriority,
   DaySummary,
   Mode,
   ReportData,
@@ -180,6 +181,19 @@ CREATE TABLE IF NOT EXISTS calendar_events (
   UNIQUE(feed_id, uid, start_ts)
 );
 
+CREATE TABLE IF NOT EXISTS daily_priorities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,
+  title TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 0,
+  is_done INTEGER NOT NULL DEFAULT 0,
+  tracked_ms INTEGER NOT NULL DEFAULT 0,
+  earned_pass_min INTEGER NOT NULL DEFAULT 0,
+  completed_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_activity_start_ts ON activity_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_activity_domain ON activity_events(domain);
 CREATE INDEX IF NOT EXISTS idx_activity_app ON activity_events(app_name);
@@ -187,6 +201,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_start_ts ON sessions(start_ts);
 CREATE INDEX IF NOT EXISTS idx_rules_priority ON rules(priority DESC);
 CREATE INDEX IF NOT EXISTS idx_blocker_ts ON blocker_events(ts);
 CREATE INDEX IF NOT EXISTS idx_cal_events_start ON calendar_events(start_ts);
+CREATE INDEX IF NOT EXISTS idx_priorities_day ON daily_priorities(day, position);
 `;
 
 export class FlowlineDB {
@@ -942,6 +957,7 @@ export class FlowlineDB {
     const prevMetrics = this.getDailyMetrics(shiftDayKey(dayKey, -1));
     const topApps = this.aggregateApps(startTs, endTs);
 
+    const priorities = this.getDayPriorities(dayKey);
     return {
       day: dayKey,
       metrics,
@@ -952,6 +968,8 @@ export class FlowlineDB {
       top_wasters: topApps.filter((a) => a.mode === 'distraction').slice(0, 8),
       top_apps: topApps.slice(0, 12),
       activity_breakdown: this.aggregateActivityBreakdown(startTs, endTs),
+      priorities,
+      earned_pass_min: priorities.reduce((sum, p) => sum + (p.is_done ? p.earned_pass_min : 0), 0),
     };
   }
 
@@ -1165,6 +1183,142 @@ export class FlowlineDB {
     );
   }
 
+  public getDayPriorities(dayKey: string): DailyPriority[] {
+    return this.queryAll<DailyPriority>(
+      'SELECT * FROM daily_priorities WHERE day = ? ORDER BY position ASC, id ASC',
+      dayKey,
+    );
+  }
+
+  public getActivePriority(dayKey: string): DailyPriority | null {
+    return (
+      this.queryGet<DailyPriority>(
+        'SELECT * FROM daily_priorities WHERE day = ? AND is_done = 0 AND is_active = 1 ORDER BY position ASC LIMIT 1',
+        dayKey,
+      ) ??
+      this.queryGet<DailyPriority>(
+        'SELECT * FROM daily_priorities WHERE day = ? AND is_done = 0 ORDER BY position ASC, id ASC LIMIT 1',
+        dayKey,
+      ) ??
+      null
+    );
+  }
+
+  public getCarryOverPriorities(dayKey: string): DailyPriority[] {
+    const prevDay = this.queryGet<{ day: string }>(
+      'SELECT day FROM daily_priorities WHERE day < ? AND is_done = 0 ORDER BY day DESC LIMIT 1',
+      dayKey,
+    )?.day;
+    if (!prevDay) return [];
+    return this.queryAll<DailyPriority>(
+      'SELECT * FROM daily_priorities WHERE day = ? AND is_done = 0 ORDER BY position ASC, id ASC LIMIT 3',
+      prevDay,
+    );
+  }
+
+  public saveMorningPlan(dayKey: string, titles: string[]): DailyPriority[] {
+    const cleaned = titles
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0)
+      .slice(0, 3);
+    const now = Date.now();
+
+    this.withTx(() => {
+      const existing = this.getDayPriorities(dayKey);
+      const existingMap = new Map(existing.map((p) => [p.title.toLowerCase(), p]));
+      this.db.prepare('DELETE FROM daily_priorities WHERE day = ?').run(dayKey);
+
+      const ins = this.db.prepare(
+        `INSERT INTO daily_priorities
+         (day, title, position, is_active, is_done, tracked_ms, earned_pass_min, completed_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      cleaned.forEach((title, idx) => {
+        const prev = existingMap.get(title.toLowerCase());
+        ins.run(
+          dayKey,
+          title,
+          idx,
+          idx === 0 && !(prev?.is_done) ? 1 : 0,
+          prev?.is_done ?? 0,
+          prev?.tracked_ms ?? 0,
+          prev?.earned_pass_min ?? 0,
+          prev?.completed_at ?? null,
+          prev?.created_at ?? now,
+        );
+      });
+    });
+
+    this.ensureOneActivePriority(dayKey);
+    this.updateSettings({ morning_plan_dismissed_day: dayKey });
+    return this.getDayPriorities(dayKey);
+  }
+
+  public addDayPriority(dayKey: string, rawTitle: string): DailyPriority | null {
+    const title = rawTitle.trim();
+    if (!title) return null;
+    const existing = this.getDayPriorities(dayKey);
+    if (existing.length >= 3) return null;
+    const hasUndoneActive = existing.some((p) => p.is_done === 0 && p.is_active === 1);
+    const now = Date.now();
+    const res = this.db
+      .prepare(
+        `INSERT INTO daily_priorities
+         (day, title, position, is_active, is_done, tracked_ms, earned_pass_min, completed_at, created_at)
+         VALUES (?, ?, ?, ?, 0, 0, 0, NULL, ?)`,
+      )
+      .run(dayKey, title, existing.length, hasUndoneActive ? 0 : 1, now);
+    this.updateSettings({ morning_plan_dismissed_day: dayKey });
+    return this.queryGet<DailyPriority>('SELECT * FROM daily_priorities WHERE id = ?', Number(res.lastInsertRowid)) ?? null;
+  }
+
+  public setActivePriority(dayKey: string, id: number): DailyPriority[] {
+    this.withTx(() => {
+      this.db.prepare('UPDATE daily_priorities SET is_active = 0 WHERE day = ?').run(dayKey);
+      this.db.prepare('UPDATE daily_priorities SET is_active = 1 WHERE id = ? AND day = ? AND is_done = 0').run(id, dayKey);
+    });
+    return this.getDayPriorities(dayKey);
+  }
+
+  public togglePriorityDone(id: number): DailyPriority[] {
+    const row = this.queryGet<DailyPriority>('SELECT * FROM daily_priorities WHERE id = ?', id);
+    if (!row) return [];
+    const nextDone = row.is_done === 1 ? 0 : 1;
+    const now = Date.now();
+    this.db
+      .prepare(
+        `UPDATE daily_priorities
+         SET is_done = ?, is_active = ?, earned_pass_min = ?, completed_at = ?
+         WHERE id = ?`,
+      )
+      .run(nextDone, nextDone === 1 ? 0 : row.is_active, nextDone === 1 ? 15 : 0, nextDone === 1 ? now : null, id);
+    this.ensureOneActivePriority(row.day);
+    return this.getDayPriorities(row.day);
+  }
+
+  public deletePriority(id: number): DailyPriority[] {
+    const row = this.queryGet<DailyPriority>('SELECT * FROM daily_priorities WHERE id = ?', id);
+    if (!row) return [];
+    this.db.prepare('DELETE FROM daily_priorities WHERE id = ?').run(id);
+    this.ensureOneActivePriority(row.day);
+    return this.getDayPriorities(row.day);
+  }
+
+  public addPriorityTrackedMs(id: number, deltaMs: number): void {
+    if (deltaMs <= 0) return;
+    this.db.prepare('UPDATE daily_priorities SET tracked_ms = tracked_ms + ? WHERE id = ?').run(deltaMs, id);
+  }
+
+  private ensureOneActivePriority(dayKey: string): void {
+    const rows = this.getDayPriorities(dayKey);
+    const activeUndone = rows.find((p) => p.is_done === 0 && p.is_active === 1);
+    if (activeUndone) return;
+    const firstUndone = rows.find((p) => p.is_done === 0);
+    if (!firstUndone) return;
+    this.db.prepare('UPDATE daily_priorities SET is_active = 0 WHERE day = ?').run(dayKey);
+    this.db.prepare('UPDATE daily_priorities SET is_active = 1 WHERE id = ?').run(firstUndone.id);
+  }
+
   public resetAllData(): void {
     this.withTx(() => {
       this.db.exec('DELETE FROM activity_events;');
@@ -1173,6 +1327,7 @@ export class FlowlineDB {
       this.db.exec('DELETE FROM blocker_events;');
       this.db.exec('DELETE FROM ai_summaries;');
       this.db.exec('DELETE FROM ai_messages;');
+      this.db.exec('DELETE FROM daily_priorities;');
       this.db.exec('DELETE FROM rules;');
     });
     this.seedIfEmpty();

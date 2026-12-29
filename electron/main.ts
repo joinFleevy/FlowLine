@@ -220,6 +220,18 @@ function buildContextMenu(): Menu {
       : { label: 'Start 45m Focus', click: () => tracker.startFocus({ durationMin: 45, goal: 'Deep Focus' }) },
     { label: 'Take 10m Break', click: () => tracker.startBreak(10, settings.fullscreen_break) },
     {
+      label: 'Day Off (Quiet Tracking)',
+      type: 'checkbox',
+      checked: settings.day_off_date === localDayKey(Date.now()),
+      click: () => {
+        const today = localDayKey(Date.now());
+        const nextDate = settings.day_off_date === today ? null : today;
+        db.updateSettings({ day_off_date: nextDate });
+        tracker.emitLiveState();
+        updateTrayMenu();
+      },
+    },
+    {
       label: 'Silent Mode',
       type: 'checkbox',
       checked: settings.silent_mode,
@@ -454,6 +466,48 @@ function registerIpc(): void {
   ipcMain.handle('flowline:get-day-calendar-events', (_e, day: string) =>
     db.getDayCalendarEvents(day || localDayKey(Date.now())),
   );
+  ipcMain.handle('flowline:get-priorities', (_e, day: string) => db.getDayPriorities(day || localDayKey(Date.now())));
+  ipcMain.handle('flowline:get-carryover-priorities', (_e, day: string) =>
+    db.getCarryOverPriorities(day || localDayKey(Date.now())),
+  );
+  ipcMain.handle('flowline:save-morning-plan', (_e, day: string, titles: string[]) => {
+    const list = db.saveMorningPlan(day || localDayKey(Date.now()), titles);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:dismiss-morning-plan', (_e, day: string) => {
+    db.updateSettings({ morning_plan_dismissed_day: day || localDayKey(Date.now()) });
+    tracker.emitLiveState();
+  });
+  ipcMain.handle('flowline:add-priority', (_e, day: string, title: string) => {
+    const item = db.addDayPriority(day || localDayKey(Date.now()), title);
+    tracker.emitLiveState();
+    return item;
+  });
+  ipcMain.handle('flowline:set-active-priority', (_e, day: string, id: number) => {
+    const list = db.setActivePriority(day || localDayKey(Date.now()), id);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:toggle-priority-done', (_e, id: number) => {
+    const list = db.togglePriorityDone(id);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:delete-priority', (_e, id: number) => {
+    const list = db.deletePriority(id);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:toggle-day-off', (_e, day?: string) => {
+    const targetDay = day || localDayKey(Date.now());
+    const current = db.getSettings().day_off_date;
+    const isOff = current !== targetDay;
+    db.updateSettings({ day_off_date: isOff ? targetDay : null });
+    tracker.emitLiveState();
+    updateTrayMenu();
+    return isOff;
+  });
 }
 
 app.on('second-instance', () => showDashboard());

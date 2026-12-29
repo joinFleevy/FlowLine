@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, Download, Eye, EyeOff, Plus, RefreshCw, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import { Switch } from '../components/Switch';
-import { formatTimeOfDay, localDayKey } from '../lib/format';
+import { formatShortHour, formatTimeOfDay, localDayKey } from '../lib/format';
 import type { AppSettings, CalendarFeed, CalendarProvider, PillMode } from '../types/flowline';
 
 type SettingsTab = 'general' | 'coaching' | 'ai' | 'calendars' | 'data';
+
+const WEEKDAYS = [
+  { id: 1, label: 'Mon' },
+  { id: 2, label: 'Tue' },
+  { id: 3, label: 'Wed' },
+  { id: 4, label: 'Thu' },
+  { id: 5, label: 'Fri' },
+  { id: 6, label: 'Sat' },
+  { id: 0, label: 'Sun' },
+];
+
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 const AI_MODEL_PRESETS = [
   'openai/gpt-4o-mini',
@@ -125,6 +137,91 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
       {tab === 'general' && (
         <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.055]">
           <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Workdays</div>
+              <div className="text-[12px] text-[#8A99A0]">Auto-guard and Morning Plan only run on your chosen workdays</div>
+            </div>
+            <div className="flex items-center gap-1 flex-wrap justify-end">
+              {WEEKDAYS.map((d) => {
+                const active = settings.workdays.includes(d.id);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      const next = active
+                        ? settings.workdays.filter((x) => x !== d.id)
+                        : [...settings.workdays, d.id];
+                      void update('workdays', next);
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#10B981]/18 text-[#34D399] border border-[#10B981]/35'
+                        : 'bg-[#0D1114] text-[#8A99A0] border border-white/[0.08] hover:text-[#EDF2F4]'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Work hours</div>
+              <div className="text-[12px] text-[#8A99A0]">Outside these hours, Flowline tracks quietly with zero blocking or popups</div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                aria-label="Work start hour"
+                value={settings.work_start_hour}
+                onChange={(e) => update('work_start_hour', Number(e.target.value))}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>{formatShortHour(h)}</option>
+                ))}
+              </select>
+              <span className="text-[12px] text-[#5C6B73]">to</span>
+              <select
+                aria-label="Work end hour"
+                value={settings.work_end_hour}
+                onChange={(e) => update('work_end_hour', Number(e.target.value))}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+              >
+                {[...HOURS.slice(1), 24].map((h) => (
+                  <option key={h} value={h}>{h === 24 ? '24:00' : formatShortHour(h)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-guard distractions during work hours</div>
+              <div className="text-[12px] text-[#8A99A0]">Guards blocked apps and sites automatically without manually starting Focus</div>
+            </div>
+            <Switch
+              checked={settings.auto_guard_work_hours}
+              onChange={(v) => update('auto_guard_work_hours', v)}
+              label="Auto-guard distractions during work hours"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Morning Plan prompt</div>
+              <div className="text-[12px] text-[#8A99A0]">Asks for your 1–3 priorities once at the start of each workday</div>
+            </div>
+            <Switch
+              checked={settings.morning_plan_enabled}
+              onChange={(v) => update('morning_plan_enabled', v)}
+              label="Morning Plan prompt"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[13px] font-medium text-[#EDF2F4]">Daily productive goal (hours)</div>
               <div className="text-[12px] text-[#8A99A0]">Sets your daily target line on Today and Reports</div>

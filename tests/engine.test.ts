@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchActivityRule, normalizeDomain } from '../electron/core/rules';
+import { evaluateWorkSchedule } from '../electron/core/schedule';
 import { computeFocusScore, computeFocusScoreBreakdown } from '../electron/core/scorer';
 import {
   capDeltaMs,
@@ -274,5 +275,42 @@ describe('ICS calendar parser', () => {
     expect(standups[0].join_url).toBe('https://meet.google.com/abc-defg-hij');
     expect(allday?.is_all_day).toBe(true);
     expect(extractJoinUrl('https://us02web.zoom.us/j/123456789', null)).toBe('https://us02web.zoom.us/j/123456789');
+  });
+});
+
+describe('work hours schedule and Day Off gating', () => {
+  const baseCfg = {
+    workdays: [1, 2, 3, 4, 5],
+    work_start_hour: 9,
+    work_end_hour: 18,
+    auto_guard_work_hours: true,
+    day_off_date: null as string | null,
+  };
+
+  it('activates auto-guard inside configured workday hours', () => {
+    const tuesday11am = new Date(2026, 11, 29, 11, 30, 0).getTime(); // Tue Dec 29 2026
+    const res = evaluateWorkSchedule(tuesday11am, baseCfg);
+    expect(res.isWorkday).toBe(true);
+    expect(res.isDayOff).toBe(false);
+    expect(res.inWorkHours).toBe(true);
+    expect(res.autoGuardActive).toBe(true);
+  });
+
+  it('stays quiet outside work hours and on weekends', () => {
+    const tuesday9pm = new Date(2026, 11, 29, 21, 0, 0).getTime();
+    expect(evaluateWorkSchedule(tuesday9pm, baseCfg).autoGuardActive).toBe(false);
+
+    const sunday11am = new Date(2026, 11, 27, 11, 0, 0).getTime();
+    const sunRes = evaluateWorkSchedule(sunday11am, baseCfg);
+    expect(sunRes.isWorkday).toBe(false);
+    expect(sunRes.autoGuardActive).toBe(false);
+  });
+
+  it('disables auto-guard and work hours when Day Off matches today', () => {
+    const tuesday11am = new Date(2026, 11, 29, 11, 30, 0).getTime();
+    const res = evaluateWorkSchedule(tuesday11am, { ...baseCfg, day_off_date: '2026-12-29' });
+    expect(res.isDayOff).toBe(true);
+    expect(res.inWorkHours).toBe(false);
+    expect(res.autoGuardActive).toBe(false);
   });
 });

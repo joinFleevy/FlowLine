@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
   Calendar,
+  Check,
   ChevronDown,
   ChevronRight,
   Coffee,
   ExternalLink,
   Loader2,
+  Plus,
   ShieldBan,
+  ShieldCheck,
   Sparkles,
+  Target,
+  X,
 } from 'lucide-react';
 import { FocusGauge, focusVerdict } from '../components/FocusGauge';
-import { displayTarget, formatDuration, formatTimeOfDay, localDayKey } from '../lib/format';
-import type { AiSummary, AppSettings, AppStat, CalendarEvent, Category, DaySummary, LiveState } from '../types/flowline';
+import { displayTarget, formatDuration, formatShortHour, formatTimeOfDay, localDayKey } from '../lib/format';
+import type { AiSummary, AppSettings, AppStat, CalendarEvent, Category, DailyPriority, DaySummary, LiveState } from '../types/flowline';
 
 type ActivityTab = 'apps' | 'distractions' | 'videos' | 'messaging' | 'sessions';
 
@@ -21,6 +26,7 @@ interface HomeViewProps {
   refreshTick: number;
   onRefresh: () => void;
   onStartBreak: () => void;
+  onOpenMorningPlan: () => void;
   onNavigate: (view: string) => void;
 }
 
@@ -33,7 +39,15 @@ const STATUS_DOT: Record<LiveState['status'], string> = {
   neutral: '#8A99A0',
 };
 
-export function HomeView({ day, live, refreshTick, onRefresh, onStartBreak, onNavigate }: HomeViewProps) {
+export function HomeView({
+  day,
+  live,
+  refreshTick,
+  onRefresh,
+  onStartBreak,
+  onOpenMorningPlan,
+  onNavigate,
+}: HomeViewProps) {
   const [summary, setSummary] = useState<DaySummary | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -41,16 +55,45 @@ export function HomeView({ day, live, refreshTick, onRefresh, onStartBreak, onNa
   const [aiLoading, setAiLoading] = useState(false);
   const [aiExpanded, setAiExpanded] = useState(false);
   const [calEvents, setCalEvents] = useState<CalendarEvent[]>([]);
+  const [priorities, setPriorities] = useState<DailyPriority[]>([]);
+  const [newPriorityTitle, setNewPriorityTitle] = useState('');
   const [tab, setTab] = useState<ActivityTab>('apps');
   const [expandedApps, setExpandedApps] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    window.flowline.getDaySummary(day).then(setSummary);
+    window.flowline.getDaySummary(day).then((s) => {
+      setSummary(s);
+      setPriorities(s.priorities ?? []);
+    });
     window.flowline.getSettings().then(setSettings);
     window.flowline.getCategories().then(setCategories);
     window.flowline.getAiSummary(day).then(setAiSummary);
     window.flowline.getDayCalendarEvents(day).then(setCalEvents);
   }, [day, refreshTick]);
+
+  const handleAddPriority = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPriorityTitle.trim() || priorities.length >= 3) return;
+    await window.flowline.addDayPriority(day, newPriorityTitle.trim());
+    setNewPriorityTitle('');
+    setPriorities(await window.flowline.getDayPriorities(day));
+    onRefresh();
+  };
+
+  const handleTogglePriority = async (id: number) => {
+    setPriorities(await window.flowline.togglePriorityDone(id));
+    onRefresh();
+  };
+
+  const handleSetActivePriority = async (id: number) => {
+    setPriorities(await window.flowline.setActivePriority(day, id));
+    onRefresh();
+  };
+
+  const handleDeletePriority = async (id: number) => {
+    setPriorities(await window.flowline.deletePriority(id));
+    onRefresh();
+  };
 
   const isToday = day === localDayKey();
   const metrics = isToday && live ? live.today : summary?.metrics;
@@ -121,6 +164,18 @@ export function HomeView({ day, live, refreshTick, onRefresh, onStartBreak, onNa
             </span>
             <span className="text-[#5C6B73]">·</span>
             <span>{live.current_category_name}</span>
+            {live.is_day_off ? (
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/12 text-[#FBBF24]">
+                Day Off · Quiet tracking
+              </span>
+            ) : live.guard_active ? (
+              <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#10B981]/12 text-[#34D399]">
+                <ShieldCheck className="w-3 h-3" />
+                {live.active_session?.kind === 'focus'
+                  ? 'Focus guard on'
+                  : `Work hours guarded until ${formatShortHour(settings?.work_end_hour ?? 18)}`}
+              </span>
+            ) : null}
             {live.blocker_grace_remaining_sec > 0 && (
               <span className="ml-1 px-2 py-0.5 rounded-full bg-[#F87171]/15 text-[#FCA5A5] tabular-nums">
                 Blocking in {live.blocker_grace_remaining_sec}s
@@ -246,7 +301,131 @@ export function HomeView({ day, live, refreshTick, onRefresh, onStartBreak, onNa
         </div>
       </section>
 
-      {/* Section 2: Single Coaching & Schedule Strip */}
+      {/* Section 2: Today's Priorities (1–3 outcomes, live tracked time, +15m earned per completion) */}
+      <section className="panel-surface px-5 py-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Target className="w-4 h-4 text-[#10B981] shrink-0" />
+            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">
+              {isToday ? "Today's Priorities" : 'Priorities'}
+            </h2>
+            {priorities.length > 0 && (
+              <span className="text-[12px] text-[#8A99A0] tabular-nums">
+                {priorities.filter((p) => p.is_done === 1).length}/{priorities.length} done
+                {priorities.some((p) => p.is_done === 1) && (
+                  <span className="text-[#34D399]">
+                    {' '}· +{priorities.reduce((s, p) => s + (p.is_done ? p.earned_pass_min : 0), 0)}m earned
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+          {isToday && (
+            <button
+              type="button"
+              onClick={onOpenMorningPlan}
+              className="text-[12px] text-[#34D399] hover:underline cursor-pointer"
+            >
+              {priorities.length > 0 ? 'Edit plan' : 'Open Morning Plan'}
+            </button>
+          )}
+        </div>
+
+        {priorities.length > 0 && (
+          <div className="flex flex-col divide-y divide-white/[0.055]">
+            {priorities.map((p) => {
+              const liveTrackedMs =
+                isToday && live?.active_priority?.id === p.id
+                  ? Math.max(p.tracked_ms, live.active_priority.tracked_ms)
+                  : p.tracked_ms;
+              const isActive = p.is_done === 0 && p.is_active === 1;
+              return (
+                <div key={p.id} className="py-2.5 flex items-center justify-between gap-3 group">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePriority(p.id)}
+                      className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                        p.is_done === 1
+                          ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
+                          : 'border-white/[0.2] hover:border-[#10B981]'
+                      }`}
+                      aria-label={p.is_done === 1 ? `Mark "${p.title}" undone` : `Mark "${p.title}" done`}
+                    >
+                      {p.is_done === 1 && <Check className="w-3 h-3 stroke-[3]" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={p.is_done === 1}
+                      onClick={() => handleSetActivePriority(p.id)}
+                      className={`text-[13px] truncate text-left ${
+                        p.is_done === 1
+                          ? 'line-through text-[#5C6B73] cursor-default'
+                          : isActive
+                            ? 'text-[#EDF2F4] font-medium cursor-pointer'
+                            : 'text-[#C8D3D6] hover:text-[#EDF2F4] cursor-pointer'
+                      }`}
+                      title={p.is_done === 1 ? p.title : 'Click to track live productive time on this priority'}
+                    >
+                      {p.title}
+                    </button>
+                    {isActive && (
+                      <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[#10B981]/14 text-[#34D399]">
+                        Active
+                      </span>
+                    )}
+                    {p.is_done === 1 && p.earned_pass_min > 0 && (
+                      <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] text-[#86EFAC] tabular-nums">
+                        +{p.earned_pass_min}m
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-[12px] text-[#8A99A0] tabular-nums">
+                      {liveTrackedMs > 0 ? formatDuration(liveTrackedMs) : '—'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePriority(p.id)}
+                      className="p-1 rounded-md text-[#5C6B73] opacity-0 group-hover:opacity-100 hover:text-[#F87171] hover:bg-[#F87171]/10 transition-opacity cursor-pointer"
+                      aria-label={`Remove "${p.title}"`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {priorities.length < 3 && (
+          <form onSubmit={handleAddPriority} className="flex items-center gap-2 pt-0.5">
+            <input
+              type="text"
+              value={newPriorityTitle}
+              onChange={(e) => setNewPriorityTitle(e.target.value)}
+              placeholder={
+                priorities.length === 0
+                  ? "Add your #1 priority for today (up to 3)..."
+                  : `Add priority ${priorities.length + 1} of 3...`
+              }
+              maxLength={120}
+              className="flex-1 px-3 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.07] focus:border-[#10B981]/50 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73]"
+            />
+            <button
+              type="submit"
+              disabled={!newPriorityTitle.trim()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-35 text-[12px] text-[#EDF2F4] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add
+            </button>
+          </form>
+        )}
+      </section>
+
+      {/* Section 3: Single Coaching & Schedule Strip */}
       <section className="panel-surface px-5 py-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">

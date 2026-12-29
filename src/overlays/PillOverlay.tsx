@@ -37,17 +37,21 @@ export function PillOverlay() {
       : Math.max(0, live.ts - session.start_ts)
     : 0;
 
-  const primaryLabel = session
-    ? session.kind === 'focus'
-      ? 'Focus'
-      : session.kind === 'break'
-        ? 'Break'
-        : 'Meeting'
-    : live.status === 'distracted'
-      ? 'Distracted'
-      : live.status === 'idle'
-        ? 'Away'
-        : 'Today';
+  const activePriority = live.active_priority;
+
+  const primaryLabel = live.is_day_off
+    ? 'Day Off'
+    : session
+      ? session.kind === 'focus'
+        ? activePriority?.title || 'Focus'
+        : session.kind === 'break'
+          ? 'Break'
+          : 'Meeting'
+      : live.status === 'distracted'
+        ? 'Distracted'
+        : live.status === 'idle'
+          ? 'Away'
+          : activePriority?.title || 'Today';
 
   const primaryValue = session
     ? formatClockTimer(sessionTimerMs)
@@ -159,7 +163,11 @@ export function PillOverlay() {
             <span className="text-[13px] font-semibold tabular-nums text-[#EDF2F4]">{primaryValue}</span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-[#8A99A0]">
-            <span>Active {formatDuration(totalActiveMs)}</span>
+            <span>
+              {live.priorities_total_count > 0
+                ? `${live.priorities_done_count}/${live.priorities_total_count} priorities`
+                : `Active ${formatDuration(totalActiveMs)}`}
+            </span>
             <span className="tabular-nums">{workPct}% goal</span>
           </div>
           <div className="h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">

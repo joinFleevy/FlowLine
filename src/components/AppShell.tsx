@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Coffee,
   Home,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,6 +19,7 @@ import {
   Target,
 } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
+import { MorningPlanModal } from './MorningPlanModal';
 import { HomeView } from '../views/HomeView';
 import { TimelineView } from '../views/TimelineView';
 import { FocusView } from '../views/FocusView';
@@ -59,6 +61,8 @@ export function AppShell() {
   const [selectedDay, setSelectedDay] = useState<string>(() => localDayKey());
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [morningPlanOpen, setMorningPlanOpen] = useState(false);
+  const [morningAutoShownDay, setMorningAutoShownDay] = useState<string | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -113,6 +117,19 @@ export function AppShell() {
   const handleToggleSilent = useCallback(async () => {
     await window.flowline.toggleSilentMode();
   }, []);
+
+  const handleToggleDayOff = useCallback(async () => {
+    await window.flowline.toggleDayOff(localDayKey());
+    bumpRefresh();
+  }, [bumpRefresh]);
+
+  useEffect(() => {
+    const today = localDayKey();
+    if (live?.morning_plan_due && morningAutoShownDay !== today) {
+      setMorningAutoShownDay(today);
+      setMorningPlanOpen(true);
+    }
+  }, [live?.morning_plan_due, morningAutoShownDay]);
 
   const handleSetPillMode = useCallback(async (mode: PillMode) => {
     await window.flowline.setPillMode(mode);
@@ -259,6 +276,24 @@ export function AppShell() {
 
             <button
               type="button"
+              onClick={handleToggleDayOff}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[12px] font-medium transition-colors cursor-pointer ${
+                live?.is_day_off
+                  ? 'bg-[#FBBF24]/14 border-[#FBBF24]/30 text-[#FBBF24]'
+                  : 'bg-[#0F1316] border-white/[0.06] text-[#8A99A0] hover:text-[#EDF2F4]'
+              }`}
+              title={
+                live?.is_day_off
+                  ? 'Day Off active — blocking and nudges are paused today. Click to resume work mode.'
+                  : 'Take a Day Off (pauses blocking and nudges for today)'
+              }
+            >
+              <Coffee className="w-3.5 h-3.5" />
+              <span>Day Off</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleToggleSilent}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[12px] font-medium transition-colors cursor-pointer ${
                 live?.silent_mode
@@ -303,6 +338,7 @@ export function AppShell() {
               refreshTick={refreshTick}
               onRefresh={bumpRefresh}
               onStartBreak={handleStartBreak}
+              onOpenMorningPlan={() => setMorningPlanOpen(true)}
               onNavigate={(v) => setView(v as ViewId)}
             />
           )}
@@ -334,6 +370,14 @@ export function AppShell() {
         onEndSession={handleEndSession}
         onToggleSilent={handleToggleSilent}
         onSetPillMode={handleSetPillMode}
+      />
+
+      <MorningPlanModal
+        open={morningPlanOpen}
+        day={todayKey}
+        onClose={() => setMorningPlanOpen(false)}
+        onSaved={bumpRefresh}
+        onDayOff={bumpRefresh}
       />
     </div>
   );

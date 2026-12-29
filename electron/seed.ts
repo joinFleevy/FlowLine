@@ -32,6 +32,12 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   daily_target_min: 480,
   workdays: [1, 2, 3, 4, 5],
+  work_start_hour: 9,
+  work_end_hour: 18,
+  auto_guard_work_hours: true,
+  morning_plan_enabled: true,
+  day_off_date: null,
+  morning_plan_dismissed_day: null,
   auto_focus_ratio: 0.75,
   auto_focus_min_sec: 900,
   idle_threshold_sec: 180,

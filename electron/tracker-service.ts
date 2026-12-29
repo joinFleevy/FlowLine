@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Notification } from 'electron';
 
 import { matchActivityRule } from './core/rules';
+import { evaluateWorkSchedule, type WorkScheduleState } from './core/schedule';
 import { computeFocusScore } from './core/scorer';
 import {
   capDeltaMs,
@@ -66,6 +67,7 @@ export class TrackerService {
   private lastBreakEndedTs = Date.now();
   private currentStatus: LiveState['status'] = 'neutral';
   private framelessHwnds = new Set<number>();
+  private pendingPriorityMs = new Map<number, number>();
 
   private blockedKey: string | null = null;
   private blockedDwellMs = 0;
@@ -119,6 +121,7 @@ export class TrackerService {
     }
     const active = this.db.getActiveSession();
     if (active) this.finalizeSession(active, Date.now(), 'completed');
+    this.flushPendingPriorityMs();
     this.db.recomputeDailyMetrics(localDayKey(Date.now()));
     if (!this.proc) return;
     const pid = this.proc.pid;
@@ -348,6 +351,14 @@ export class TrackerService {
     return updated;
   }
 
+  private flushPendingPriorityMs(): void {
+    if (this.pendingPriorityMs.size === 0) return;
+    for (const [id, ms] of this.pendingPriorityMs.entries()) {
+      this.db.addPriorityTrackedMs(id, ms);
+    }
+    this.pendingPriorityMs.clear();
+  }
+
   private onTick(): void {
     const now = Date.now();
     const deltaMs = capDeltaMs(now - this.lastTickTs);
@@ -361,6 +372,8 @@ export class TrackerService {
     }
 
     const settings = this.db.getSettings();
+    const schedule = evaluateWorkSchedule(now, settings);
+    const todayKey = schedule.dayKey;
     const appName = ev.app_name;
     const domain = ev.domain ?? null;
     const windowTitle = ev.window_title || '';
@@ -429,6 +442,16 @@ export class TrackerService {
         is_incognito: isIncognito,
         session_id: activeSession?.id ?? null,
       });
+
+      if (!isIdle && (effectiveMode === 'focus' || activeSession?.kind === 'focus')) {
+        const activePriority = this.db.getActivePriority(todayKey);
+        if (activePriority) {
+          this.pendingPriorityMs.set(
+            activePriority.id,
+            (this.pendingPriorityMs.get(activePriority.id) ?? 0) + deltaMs,
+          );
+        }
+      }
     }
 
     if (!isIdle && activeSession?.kind !== 'break') {
@@ -459,16 +482,17 @@ export class TrackerService {
       skip: isIdle || isInternal || isIgnoredShellApp(appName),
       blockPolicy: matched.block_policy,
       activeSession,
+      schedule,
       settings,
     });
 
-    const todayKey = localDayKey(now);
     if (now - this.lastMetricsTs >= 3_000) {
+      this.flushPendingPriorityMs();
       this.db.recomputeDailyMetrics(todayKey);
       this.lastMetricsTs = now;
     }
 
-    this.evaluateCoachingAlerts(now, todayKey, activeSession, settings);
+    this.evaluateCoachingAlerts(now, todayKey, activeSession, schedule, settings);
     this.emitLiveState();
   }
 
@@ -496,19 +520,21 @@ export class TrackerService {
     skip: boolean;
     blockPolicy: 'never' | 'focus_only' | 'always';
     activeSession: Session | null;
+    schedule: WorkScheduleState;
     settings: AppSettings;
   }): void {
-    const { now, deltaMs, hwnd, appName, domain, windowTitle, skip, blockPolicy, activeSession, settings } = ctx;
-    if (skip) {
+    const { now, deltaMs, hwnd, appName, domain, windowTitle, skip, blockPolicy, activeSession, schedule, settings } = ctx;
+    if (skip || schedule.isDayOff) {
       this.blockedKey = null;
       this.blockedDwellMs = 0;
       return;
     }
 
     const focusSessionActive = activeSession?.kind === 'focus' && activeSession.blocker_enabled === 1;
+    const guardActive = focusSessionActive || (schedule.autoGuardActive && activeSession?.kind !== 'break');
     const shouldEnforce =
       !this.blockerDisabledForSession &&
-      (blockPolicy === 'always' || (blockPolicy === 'focus_only' && focusSessionActive));
+      (blockPolicy === 'always' || (blockPolicy === 'focus_only' && guardActive));
     const targetKey = domain ? `domain:${domain}` : `app:${appName.toLowerCase()}`;
 
     if (!shouldEnforce || this.sessionAllowlist.has(targetKey)) {
@@ -523,12 +549,13 @@ export class TrackerService {
 
     if (this.blockedDwellMs < Math.max(3, settings.blocker_grace_sec) * 1000) return;
 
+    const activePriority = this.db.getActivePriority(schedule.dayKey);
     const prompt: BlockerPrompt = {
       app_name: appName,
       domain,
       window_title: windowTitle,
       hwnd,
-      goal: activeSession?.goal ?? null,
+      goal: activeSession?.goal ?? activePriority?.title ?? 'Guarded work hours',
       wasted_today_ms: this.db.getWastedTodayForTarget(appName, domain),
       urge_surfing_sec: settings.urge_surfing_enabled ? Math.max(1, settings.urge_surfing_sec) : 0,
       hard_mode: settings.hard_mode_minimize,
@@ -544,8 +571,15 @@ export class TrackerService {
     this.cb.onBlockerPrompt(prompt);
   }
 
-  private evaluateCoachingAlerts(now: number, todayKey: string, activeSession: Session | null, settings: AppSettings): void {
-    if (settings.silent_mode || activeSession?.kind === 'break') return;
+  private evaluateCoachingAlerts(
+    now: number,
+    todayKey: string,
+    activeSession: Session | null,
+    schedule: WorkScheduleState,
+    settings: AppSettings,
+  ): void {
+    if (settings.silent_mode || activeSession?.kind === 'break' || schedule.isDayOff) return;
+    if (!schedule.inWorkHours && !activeSession) return;
 
     const switches5m = countSwitchesInWindow(this.switchTimestamps, now, 300_000);
     if (switches5m >= settings.context_switch_threshold && now - this.lastSwitchAlertTs >= 15 * 60_000) {
@@ -752,8 +786,31 @@ export class TrackerService {
   public getLiveState(): LiveState {
     const now = Date.now();
     const settings = this.db.getSettings();
-    const today = this.db.getDailyMetrics(localDayKey(now));
+    const schedule = evaluateWorkSchedule(now, settings);
+    const todayKey = schedule.dayKey;
+    const today = this.db.getDailyMetrics(todayKey);
     const yMetrics = this.db.getDailyMetrics(localDayKey(now - 86_400_000));
+    const activeSession = this.db.getActiveSession();
+    const priorities = this.db.getDayPriorities(todayKey);
+    const activePriority = priorities.find((p) => p.is_done === 0 && p.is_active === 1) ?? priorities.find((p) => p.is_done === 0) ?? null;
+    const pendingForActive = activePriority ? (this.pendingPriorityMs.get(activePriority.id) ?? 0) : 0;
+    const activePriorityWithPending = activePriority
+      ? { ...activePriority, tracked_ms: activePriority.tracked_ms + pendingForActive }
+      : null;
+
+    const focusSessionActive = activeSession?.kind === 'focus' && activeSession.blocker_enabled === 1;
+    const guardActive =
+      !schedule.isDayOff &&
+      !this.blockerDisabledForSession &&
+      (focusSessionActive || (schedule.autoGuardActive && activeSession?.kind !== 'break'));
+
+    const morningPlanDue =
+      settings.morning_plan_enabled &&
+      schedule.inWorkHours &&
+      !schedule.isDayOff &&
+      settings.morning_plan_dismissed_day !== todayKey &&
+      priorities.length === 0;
+
     const graceRemaining =
       this.blockedKey && !this.activeBlockerPrompt
         ? Math.max(0, Math.ceil((settings.blocker_grace_sec * 1000 - this.blockedDwellMs) / 1000))
@@ -771,7 +828,7 @@ export class TrackerService {
       current_category_name: useExternal ? this.lastExternalCatName : this.currentCatName,
       current_category_color: useExternal ? this.lastExternalCatColor : this.currentCatColor,
       current_mode: useExternal ? this.lastExternalMode : this.currentMode,
-      active_session: this.db.getActiveSession(),
+      active_session: activeSession,
       time_since_break_ms: Math.max(0, now - this.lastBreakEndedTs),
       switches_5m: countSwitchesInWindow(this.switchTimestamps, now, 300_000),
       today,
@@ -781,6 +838,14 @@ export class TrackerService {
       blocker_grace_remaining_sec: graceRemaining,
       blocker_disabled_for_session: this.blockerDisabledForSession,
       watcher_connected: this.watcherConnected,
+      in_work_hours: schedule.inWorkHours,
+      guard_active: guardActive,
+      is_day_off: schedule.isDayOff,
+      active_priority: activePriorityWithPending,
+      priorities_done_count: priorities.filter((p) => p.is_done === 1).length,
+      priorities_total_count: priorities.length,
+      earned_pass_min: priorities.reduce((sum, p) => sum + (p.is_done ? p.earned_pass_min : 0), 0),
+      morning_plan_due: morningPlanDue,
     };
   }
 
