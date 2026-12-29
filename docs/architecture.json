@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Flowline System Architecture",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "capture-pipeline",
+        "label": "Capture Pipeline",
+        "focus": ["win32", "browsers", "watcher", "electron_main"],
+        "note": "Zero-extension Win32 and UI Automation capture streamed over stdout as NDJSON."
+      },
+      {
+        "id": "focus-storage",
+        "label": "Focus & Storage",
+        "focus": ["electron_main", "engine", "sqlite", "blocker"],
+        "note": "Local WAL SQLite persistence paired with session detection, scoring, and urge-surfing rules."
+      },
+      {
+        "id": "multi-window-ux",
+        "label": "Multi-Window UX",
+        "focus": ["engine", "blocker", "dashboard", "pill", "overlays"],
+        "note": "Dedicated Electron renderer windows for the dashboard, floating pill, and blocking overlays."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "win32",
+      "type": "external",
+      "label": "Windows OS",
+      "sublabel": "Win32 + UI Automation",
+      "pos": [40, 170],
+      "size": [155, 64]
+    },
+    {
+      "id": "browsers",
+      "type": "external",
+      "label": "Browsers & Apps",
+      "sublabel": "Chrome / Edge / IDEs",
+      "pos": [40, 330],
+      "size": [155, 64]
+    },
+    {
+      "id": "watcher",
+      "type": "backend",
+      "label": "Python 3.12 Watcher",
+      "sublabel": "NDJSON Stream · 1s Poll",
+      "pos": [280, 250],
+      "size": [170, 64]
+    },
+    {
+      "id": "electron_main",
+      "type": "backend",
+      "label": "Electron Main & IPC",
+      "sublabel": "Orchestrator + Tray",
+      "pos": [540, 250],
+      "size": [170, 64]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "Focus & Rule Engine",
+      "sublabel": "Sessions · Score · Rules",
+      "pos": [800, 130],
+      "size": [170, 64]
+    },
+    {
+      "id": "blocker",
+      "type": "security",
+      "label": "Blocker & Coach",
+      "sublabel": "Urge Surfing · Toasts",
+      "pos": [800, 370],
+      "size": [170, 64]
+    },
+    {
+      "id": "sqlite",
+      "type": "database",
+      "label": "Local SQLite (WAL)",
+      "sublabel": "D:\\...\\flowline.db",
+      "pos": [540, 420],
+      "size": [170, 64]
+    },
+    {
+      "id": "dashboard",
+      "type": "frontend",
+      "label": "React Dashboard",
+      "sublabel": "Home · Timeline · Reports",
+      "pos": [1070, 130],
+      "size": [170, 64]
+    },
+    {
+      "id": "pill",
+      "type": "frontend",
+      "label": "Floating Pill",
+      "sublabel": "Always-on-Top · 4 Modes",
+      "pos": [1070, 250],
+      "size": [170, 64]
+    },
+    {
+      "id": "overlays",
+      "type": "frontend",
+      "label": "Blocker & Break UI",
+      "sublabel": "10s Lock · Full-Screen",
+      "pos": [1070, 370],
+      "size": [170, 64]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Electron Main Process (Node 22)",
+      "wraps": ["electron_main", "engine", "blocker", "sqlite"]
+    },
+    {
+      "kind": "region",
+      "label": "Local Renderer Windows",
+      "wraps": ["dashboard", "pill", "overlays"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "win32-to-watcher",
+      "from": "win32",
+      "to": "watcher",
+      "label": "focus + idle"
+    },
+    {
+      "id": "browsers-to-watcher",
+      "from": "browsers",
+      "to": "watcher",
+      "label": "UIA URL"
+    },
+    {
+      "id": "watcher-to-main",
+      "from": "watcher",
+      "to": "electron_main",
+      "label": "NDJSON stdout",
+      "variant": "emphasis"
+    },
+    {
+      "id": "main-to-engine",
+      "from": "electron_main",
+      "to": "engine",
+      "label": "events"
+    },
+    {
+      "id": "main-to-blocker",
+      "from": "electron_main",
+      "to": "blocker",
+      "label": "policy check",
+      "variant": "security"
+    },
+    {
+      "id": "main-to-sqlite",
+      "from": "electron_main",
+      "to": "sqlite",
+      "label": "read / write",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [625, 367]
+    },
+    {
+      "id": "engine-to-dashboard",
+      "from": "engine",
+      "to": "dashboard",
+      "label": "metrics IPC"
+    },
+    {
+      "id": "main-to-pill",
+      "from": "electron_main",
+      "to": "pill",
+      "label": "live timer IPC"
+    },
+    {
+      "id": "blocker-to-overlays",
+      "from": "blocker",
+      "to": "overlays",
+      "label": "intervene",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Capture Layer",
+      "items": [
+        "Python 3.12 sidecar (~15–20 MB RAM)",
+        "Win32 active window + AFK polling (1s)",
+        "Zero-extension Chromium URL via UIA"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Core Engine",
+      "items": [
+        "Rule categorizer (50+ seeded apps/domains)",
+        "Auto Focus (≥75% / 15m) & 0–100 Focus Score",
+        "100% local SQLite (WAL) on D: drive"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Multi-Window UX",
+      "items": [
+        "Rize-inspired dark React 19 dashboard",
+        "Always-on-top 4-mode Floating Pill",
+        "10s Urge-Surfing blocker & Break overlay"
+      ]
+    }
+  ]
+}

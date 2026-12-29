@@ -1,0 +1,374 @@
+export type Mode = 'focus' | 'neutral' | 'distraction';
+export type ActivityMode = Mode | 'idle';
+export type ActivityKind = 'video' | 'messaging' | 'work' | 'other';
+export type BlockPolicy = 'never' | 'focus_only' | 'always';
+export type MatchType = 'app' | 'domain' | 'title_keyword';
+export type SessionKind = 'focus' | 'break' | 'meeting';
+export type SessionSource = 'auto' | 'manual';
+export type SessionStatus = 'active' | 'completed' | 'cancelled';
+export type PillMode = 'timer' | 'work' | 'expanded' | 'minimal';
+export type ReportRange = 'day' | 'week' | 'month';
+export type BlockerAction =
+  | 'triggered'
+  | 'back_to_work'
+  | 'allowlisted'
+  | 'session_ended'
+  | 'blocker_disabled'
+  | 'auto_minimized';
+
+export interface Category {
+  id: number;
+  slug: string;
+  name: string;
+  color: string;
+  default_mode: Mode;
+  is_work: number;
+  sort_order: number;
+}
+
+export interface Rule {
+  id: number;
+  match_type: MatchType;
+  pattern: string;
+  domain_scope: string | null;
+  category_id: number;
+  mode: Mode;
+  block_policy: BlockPolicy;
+  priority: number;
+  is_seeded: number;
+  created_at: number;
+  category_slug?: string;
+  category_name?: string;
+  category_color?: string;
+}
+
+export interface ActivityEvent {
+  id: number;
+  start_ts: number;
+  end_ts: number;
+  duration_ms: number;
+  app_name: string;
+  window_title: string;
+  url: string | null;
+  domain: string | null;
+  category_id: number | null;
+  category_slug?: string;
+  category_name?: string;
+  category_color?: string;
+  mode: ActivityMode;
+  is_context_switch: number;
+  is_incognito: number;
+  session_id: number | null;
+}
+
+export interface Session {
+  id: number;
+  kind: SessionKind;
+  source: SessionSource;
+  goal: string | null;
+  start_ts: number;
+  end_ts: number | null;
+  target_end_ts: number | null;
+  duration_ms: number;
+  focus_score: number | null;
+  context_switches: number;
+  distraction_ms: number;
+  blocker_enabled: number;
+  status: SessionStatus;
+}
+
+export interface DailyMetrics {
+  day: string;
+  focus_score: number | null;
+  focus_ms: number;
+  work_ms: number;
+  neutral_ms: number;
+  distraction_ms: number;
+  break_ms: number;
+  meeting_ms: number;
+  idle_ms: number;
+  context_switches: number;
+  longest_streak_ms: number;
+  updated_at: number;
+}
+
+export interface BlockerEvent {
+  id: number;
+  ts: number;
+  session_id: number | null;
+  app_name: string;
+  domain: string | null;
+  action: BlockerAction;
+  waited_urge_sec: number;
+}
+
+export interface AppSettings {
+  daily_target_min: number;
+  workdays: number[];
+  auto_focus_ratio: number;
+  auto_focus_min_sec: number;
+  idle_threshold_sec: number;
+  smart_break_min: number;
+  break_duration_min: number;
+  fullscreen_break: boolean;
+  context_switch_threshold: number;
+  blocker_grace_sec: number;
+  urge_surfing_enabled: boolean;
+  urge_surfing_sec: number;
+  hard_mode_minimize: boolean;
+  silent_mode: boolean;
+  pill_mode: PillMode;
+  pill_visible: boolean;
+  pill_position: { x: number; y: number } | null;
+  overwork_alert: boolean;
+  start_with_windows: boolean;
+  openrouter_api_key: string;
+  openrouter_model: string;
+}
+
+export interface AiSummary {
+  day: string;
+  summary_md: string;
+  model: string;
+  generated_at: number;
+}
+
+export interface AiMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  model: string | null;
+  created_at: number;
+}
+
+export type CalendarProvider = 'google' | 'outlook' | 'other';
+
+export interface CalendarFeed {
+  id: number;
+  name: string;
+  provider: CalendarProvider;
+  ics_url: string;
+  color: string;
+  enabled: number;
+  last_synced_at: number | null;
+  last_error: string | null;
+  created_at: number;
+  event_count?: number;
+}
+
+export interface CalendarEvent {
+  id: number;
+  feed_id: number;
+  feed_name?: string;
+  feed_color?: string;
+  uid: string;
+  title: string;
+  start_ts: number;
+  end_ts: number;
+  is_all_day: number;
+  location: string | null;
+  join_url: string | null;
+  status: string;
+}
+
+export interface WatcherEvent {
+  type: 'activity' | 'idle' | 'heartbeat' | 'error' | 'pong';
+  ts: number;
+  hwnd?: number;
+  app_name?: string;
+  exe_path?: string;
+  window_title?: string;
+  url?: string | null;
+  domain?: string | null;
+  is_incognito?: boolean;
+  idle_ms?: number;
+  message?: string;
+}
+
+export interface LiveState {
+  ts: number;
+  status: 'focus' | 'break' | 'meeting' | 'distracted' | 'idle' | 'neutral';
+  current_app: string;
+  current_domain: string | null;
+  current_title: string;
+  current_category_name: string;
+  current_category_color: string;
+  current_mode: ActivityMode;
+  active_session: Session | null;
+  time_since_break_ms: number;
+  switches_5m: number;
+  today: DailyMetrics;
+  yesterday_score: number | null;
+  silent_mode: boolean;
+  pill_mode: PillMode;
+  blocker_grace_remaining_sec: number;
+  blocker_disabled_for_session: boolean;
+  watcher_connected: boolean;
+}
+
+export interface BlockerPrompt {
+  app_name: string;
+  domain: string | null;
+  window_title: string;
+  hwnd: number;
+  goal: string | null;
+  wasted_today_ms: number;
+  urge_surfing_sec: number;
+  hard_mode: boolean;
+  session_id: number | null;
+}
+
+export interface BreakPrompt {
+  duration_min: number;
+  started_ts: number;
+  continuous_work_min: number;
+}
+
+export interface AppTitleDetail {
+  title: string;
+  url: string | null;
+  total_ms: number;
+  visits: number;
+}
+
+export interface ActivityBreakdownItem {
+  key: string;
+  title: string;
+  app_name: string;
+  domain: string | null;
+  url: string | null;
+  kind: ActivityKind;
+  category_name: string;
+  category_color: string;
+  mode: ActivityMode;
+  total_ms: number;
+  visits: number;
+  last_ts: number;
+}
+
+export interface AppStat {
+  key: string;
+  app_name: string;
+  domain: string | null;
+  total_ms: number;
+  sessions_count: number;
+  category_id: number | null;
+  category_name: string;
+  category_color: string;
+  mode: ActivityMode;
+  block_policy: BlockPolicy;
+  last_title: string;
+  details: AppTitleDetail[];
+}
+
+export interface DaySummary {
+  day: string;
+  metrics: DailyMetrics;
+  yesterday_score: number | null;
+  sessions: Session[];
+  categories: Array<{
+    category_id: number;
+    slug: string;
+    name: string;
+    color: string;
+    default_mode: Mode;
+    total_ms: number;
+    pct: number;
+  }>;
+  top_productive: AppStat[];
+  top_wasters: AppStat[];
+  top_apps: AppStat[];
+  activity_breakdown: ActivityBreakdownItem[];
+}
+
+export interface ReportData {
+  range: ReportRange;
+  start_day: string;
+  end_day: string;
+  daily_series: DailyMetrics[];
+  totals: {
+    focus_ms: number;
+    work_ms: number;
+    distraction_ms: number;
+    break_ms: number;
+    meeting_ms: number;
+    idle_ms: number;
+    context_switches: number;
+    avg_focus_score: number | null;
+  };
+  categories: Array<{
+    category_id: number;
+    slug: string;
+    name: string;
+    color: string;
+    default_mode: Mode;
+    total_ms: number;
+    pct: number;
+  }>;
+  peak_hours: Array<{
+    hour: number;
+    focus_min: number;
+    work_min: number;
+    distraction_min: number;
+  }>;
+  top_apps: AppStat[];
+  activity_breakdown: ActivityBreakdownItem[];
+}
+
+export interface UpsertRuleInput {
+  id?: number;
+  match_type: MatchType;
+  pattern: string;
+  domain_scope?: string | null;
+  category_id: number;
+  mode: Mode;
+  block_policy: BlockPolicy;
+  priority?: number;
+}
+
+export interface FlowlineApi {
+  getLiveState: () => Promise<LiveState>;
+  getDaySummary: (day: string) => Promise<DaySummary>;
+  getDayTimeline: (day: string) => Promise<{ events: ActivityEvent[]; sessions: Session[] }>;
+  getReport: (range: ReportRange, anchorDay: string) => Promise<ReportData>;
+  getCategories: () => Promise<Category[]>;
+  getRules: () => Promise<Rule[]>;
+  getObservedApps: () => Promise<AppStat[]>;
+  upsertRule: (input: UpsertRuleInput) => Promise<Rule>;
+  deleteRule: (id: number) => Promise<void>;
+  getBlockerEvents: (limit?: number) => Promise<BlockerEvent[]>;
+  getSettings: () => Promise<AppSettings>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+  startFocus: (opts: { durationMin: number; goal?: string; blockerEnabled?: boolean }) => Promise<Session>;
+  startBreak: (durationMin?: number, fullscreen?: boolean) => Promise<Session>;
+  endActiveSession: () => Promise<void>;
+  toggleSilentMode: () => Promise<boolean>;
+  setPillMode: (mode: PillMode) => Promise<void>;
+  setPillVisible: (visible: boolean) => Promise<void>;
+  getPillBounds: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
+  setPillPosition: (x: number, y: number) => Promise<void>;
+  showDashboard: () => Promise<void>;
+  showPillMenu: () => Promise<void>;
+  respondBlocker: (choice: 'back_to_work' | 'allowlist' | 'end_session' | 'disable_blocker', waitedSec: number) => Promise<void>;
+  getBlockerPrompt: () => Promise<BlockerPrompt | null>;
+  respondBreak: (choice: 'extend' | 'skip' | 'done') => Promise<void>;
+  getBreakPrompt: () => Promise<BreakPrompt | null>;
+  exportData: (format: 'csv' | 'json', range: ReportRange, anchorDay: string) => Promise<{ ok: boolean; path?: string; cancelled?: boolean }>;
+  resetAllData: () => Promise<void>;
+  openExternal: (url: string) => Promise<void>;
+  getAiSummary: (day: string) => Promise<AiSummary | null>;
+  generateAiSummary: (day: string) => Promise<AiSummary>;
+  getAiMessages: () => Promise<AiMessage[]>;
+  sendAiChat: (message: string, anchorDay: string) => Promise<AiMessage>;
+  clearAiChat: () => Promise<void>;
+  getCalendarFeeds: () => Promise<CalendarFeed[]>;
+  addCalendarFeed: (input: { name: string; provider: CalendarProvider; ics_url: string; color?: string }) => Promise<CalendarFeed>;
+  toggleCalendarFeed: (id: number, enabled: boolean) => Promise<void>;
+  deleteCalendarFeed: (id: number) => Promise<void>;
+  syncCalendarFeeds: () => Promise<{ synced: number; errors: string[] }>;
+  getDayCalendarEvents: (day: string) => Promise<CalendarEvent[]>;
+  onLiveState: (cb: (state: LiveState) => void) => () => void;
+  onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
+  onBreakPrompt: (cb: (prompt: BreakPrompt | null) => void) => () => void;
+  onNavigate: (cb: (view: string) => void) => () => void;
+}
