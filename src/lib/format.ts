@@ -68,13 +68,17 @@ export function shiftDayKey(dayKey: string, deltaDays: number): string {
   return localDayKey(dt.getTime());
 }
 
+export function formatShortDate(dayKey: string): string {
+  const [y, m, d] = dayKey.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
+  return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 export function formatDayLabel(dayKey: string): string {
   const today = localDayKey();
   if (dayKey === today) return 'Today';
   if (dayKey === shiftDayKey(today, -1)) return 'Yesterday';
-  const [y, m, d] = dayKey.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
-  return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return formatShortDate(dayKey);
 }
 
 export function displayTarget(appName: string, domain: string | null): string {

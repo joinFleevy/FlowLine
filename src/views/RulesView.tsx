@@ -119,7 +119,11 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
   };
 
   return (
-    <div className="max-w-[1260px] mx-auto flex flex-col gap-4">
+    <div className="max-w-[1040px] mx-auto flex flex-col gap-4">
+      <p className="text-[13px] text-[#8A99A0]">
+        Choose which apps and websites count as Productive, Neutral, or Distracting. Changing a category updates today&apos;s stats right away.
+      </p>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1 bg-[#0F1315] border border-white/[0.065] rounded-xl p-1">
           <button
@@ -167,11 +171,11 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             <table className="data-table responsive-stack">
               <thead>
                 <tr>
-                  <th>App / Domain</th>
-                  <th>Time (30d)</th>
+                  <th>App / Website</th>
+                  <th>Last 30 days</th>
                   <th>Category</th>
-                  <th>Mode</th>
-                  <th>Block Policy</th>
+                  <th>Impact</th>
+                  <th>Blocker</th>
                 </tr>
               </thead>
               <tbody>
@@ -199,22 +203,22 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                       </td>
-                      <td data-label="Mode">
+                      <td data-label="Impact">
                         <select
                           value={item.mode === 'idle' ? 'neutral' : item.mode}
                           onChange={(e) => updateObserved(item, { mode: e.target.value as Mode })}
-                          className="px-2.5 py-1 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
+                          className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
                         >
-                          <option value="focus">Focus</option>
+                          <option value="focus">Productive</option>
                           <option value="neutral">Neutral</option>
-                          <option value="distraction">Distraction</option>
+                          <option value="distraction">Distracting</option>
                         </select>
                       </td>
-                      <td data-label="Block Policy">
+                      <td data-label="Blocker">
                         <select
                           value={item.block_policy}
                           onChange={(e) => updateObserved(item, { block_policy: e.target.value as BlockPolicy })}
-                          className="px-2.5 py-1 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
+                          className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
                         >
                           <option value="never">Never</option>
                           <option value="focus_only">During Focus</option>
@@ -231,10 +235,10 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <thead>
                 <tr>
                   <th>Pattern</th>
-                  <th>Type</th>
+                  <th>Match</th>
                   <th>Category</th>
-                  <th>Mode</th>
-                  <th>Block Policy</th>
+                  <th>Impact</th>
+                  <th>Blocker</th>
                   <th />
                 </tr>
               </thead>
@@ -257,22 +261,22 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </select>
                     </td>
-                    <td data-label="Mode">
+                    <td data-label="Impact">
                       <select
                         value={r.mode}
                         onChange={(e) => updateRule(r, { mode: e.target.value as Mode })}
-                        className="px-2.5 py-1 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
+                        className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
                       >
-                        <option value="focus">Focus</option>
+                        <option value="focus">Productive</option>
                         <option value="neutral">Neutral</option>
-                        <option value="distraction">Distraction</option>
+                        <option value="distraction">Distracting</option>
                       </select>
                     </td>
-                    <td data-label="Block Policy">
+                    <td data-label="Blocker">
                       <select
                         value={r.block_policy}
                         onChange={(e) => updateRule(r, { block_policy: e.target.value as BlockPolicy })}
-                        className="px-2.5 py-1 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
+                        className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
                       >
                         <option value="never">Never</option>
                         <option value="focus_only">During Focus</option>
@@ -361,16 +365,16 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
-            <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
-              Mode
+            <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              Impact
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as Mode)}
-                className="px-2.5 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[12px]"
+                className="px-2.5 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[12px]"
               >
-                <option value="focus">Focus</option>
+                <option value="focus">Productive</option>
                 <option value="neutral">Neutral</option>
-                <option value="distraction">Distraction</option>
+                <option value="distraction">Distracting</option>
               </select>
             </label>
             <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">

@@ -86,14 +86,14 @@ export function statusColor(status: 'focus' | 'break' | 'meeting' | 'distracted'
     case 'focus':
       return '#10B981';
     case 'break':
-      return '#84CC16';
+      return '#86EFAC';
     case 'meeting':
-      return '#F59E0B';
+      return '#FBBF24';
     case 'distracted':
-      return '#F43F5E';
+      return '#F87171';
     case 'idle':
       return '#64748B';
     default:
-      return '#8D9A9E';
+      return '#8A99A0';
   }
 }

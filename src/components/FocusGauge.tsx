@@ -4,8 +4,16 @@ interface FocusGaugeProps {
   size?: number;
 }
 
-export function FocusGauge({ score, delta = null, size = 116 }: FocusGaugeProps) {
-  const stroke = 9;
+export function focusVerdict(score: number | null): string {
+  if (score === null) return 'Warming up (needs 5m)';
+  if (score >= 80) return 'Deep focus day';
+  if (score >= 60) return 'Solid focus';
+  if (score >= 40) return 'Mixed focus';
+  return 'High distractions';
+}
+
+export function FocusGauge({ score, delta = null, size = 104 }: FocusGaugeProps) {
+  const stroke = 8;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = score === null ? 0 : Math.max(0, Math.min(100, score));
@@ -14,13 +22,13 @@ export function FocusGauge({ score, delta = null, size = 116 }: FocusGaugeProps)
   const ringColor =
     score === null
       ? '#243035'
-      : score >= 80
+      : score >= 75
         ? '#10B981'
-        : score >= 60
+        : score >= 55
           ? '#34D399'
-          : score >= 40
-            ? '#F59E0B'
-            : '#F43F5E';
+          : score >= 35
+            ? '#FBBF24'
+            : '#F87171';
 
   return (
     <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
@@ -30,7 +38,7 @@ export function FocusGauge({ score, delta = null, size = 116 }: FocusGaugeProps)
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="rgba(255,255,255,0.07)"
+          stroke="rgba(255,255,255,0.065)"
           strokeWidth={stroke}
         />
         <circle
@@ -43,23 +51,23 @@ export function FocusGauge({ score, delta = null, size = 116 }: FocusGaugeProps)
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={offset}
-          style={{ transition: 'stroke-dashoffset 400ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease' }}
+          style={{ transition: 'stroke-dashoffset 350ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease' }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[28px] font-semibold tracking-tight tabular-nums leading-none text-[#EEF2F3]">
+        <span className="text-[26px] font-semibold tracking-tight tabular-nums leading-none text-[#EDF2F4]">
           {score === null ? '—' : score}
         </span>
         {delta !== null && score !== null ? (
           <span
-            className="mt-1 text-[11px] font-medium tabular-nums"
-            style={{ color: delta >= 0 ? '#34D399' : '#FB7185' }}
+            className="mt-1 text-[10px] font-medium tabular-nums"
+            style={{ color: delta >= 0 ? '#34D399' : '#F87171' }}
           >
             {delta >= 0 ? `+${delta}` : delta} vs yday
           </span>
         ) : (
-          <span className="mt-1 text-[10px] text-[#8D9A9E]">
-            {score === null ? 'Needs 5m' : 'of 100'}
+          <span className="mt-1 text-[10px] text-[#8A99A0]">
+            {score === null ? '5m min' : 'of 100'}
           </span>
         )}
       </div>

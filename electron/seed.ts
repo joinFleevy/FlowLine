@@ -20,13 +20,13 @@ export interface SeedRule {
 }
 
 export const DEFAULT_CATEGORIES: SeedCategory[] = [
-  { slug: 'coding', name: 'Coding', color: '#38BDF8', default_mode: 'focus', is_work: 1, sort_order: 1 },
-  { slug: 'design', name: 'Design', color: '#E879F9', default_mode: 'focus', is_work: 1, sort_order: 2 },
+  { slug: 'coding', name: 'Coding', color: '#60A5FA', default_mode: 'focus', is_work: 1, sort_order: 1 },
+  { slug: 'design', name: 'Design', color: '#C084FC', default_mode: 'focus', is_work: 1, sort_order: 2 },
   { slug: 'writing', name: 'Writing & Docs', color: '#2DD4BF', default_mode: 'focus', is_work: 1, sort_order: 3 },
-  { slug: 'meetings', name: 'Meetings & Comms', color: '#F59E0B', default_mode: 'neutral', is_work: 1, sort_order: 4 },
-  { slug: 'browsing', name: 'Browsing', color: '#8D9A9E', default_mode: 'neutral', is_work: 1, sort_order: 5 },
-  { slug: 'breaks', name: 'Breaks', color: '#84CC16', default_mode: 'neutral', is_work: 0, sort_order: 6 },
-  { slug: 'distractions', name: 'Distractions', color: '#F43F5E', default_mode: 'distraction', is_work: 0, sort_order: 7 },
+  { slug: 'meetings', name: 'Meetings & Comms', color: '#FBBF24', default_mode: 'neutral', is_work: 1, sort_order: 4 },
+  { slug: 'browsing', name: 'Browsing', color: '#64748B', default_mode: 'neutral', is_work: 1, sort_order: 5 },
+  { slug: 'breaks', name: 'Breaks', color: '#86EFAC', default_mode: 'neutral', is_work: 0, sort_order: 6 },
+  { slug: 'distractions', name: 'Distractions', color: '#F87171', default_mode: 'distraction', is_work: 0, sort_order: 7 },
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {

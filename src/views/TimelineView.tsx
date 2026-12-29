@@ -78,25 +78,32 @@ export function TimelineView({ day, refreshTick, onRefresh }: TimelineViewProps)
   return (
     <div className="max-w-[1260px] mx-auto h-full flex gap-4 min-h-0">
       <div className="panel-surface flex-1 flex flex-col overflow-hidden min-h-0">
-        <div className="flex items-center justify-between border-b border-white/[0.065] bg-[#0F1315] px-4 py-2">
-          <div className="grid grid-cols-[64px_160px_1fr] gap-2 text-[11px] font-medium uppercase tracking-wider text-[#8D9A9E] flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0F1316] px-4 py-2.5">
+          <div className="grid grid-cols-[64px_160px_1fr] gap-2 text-[11px] font-medium uppercase tracking-wider text-[#8A99A0] flex-1">
             <div>Time</div>
             <div>Sessions</div>
             <div>Activity</div>
           </div>
-          <div className="flex items-center gap-0.5 bg-[#0A0D0E] border border-white/[0.065] rounded-lg p-0.5 shrink-0">
-            {(['compact', 'normal', 'detailed'] as ZoomLevel[]).map((z) => (
-              <button
-                key={z}
-                type="button"
-                onClick={() => setZoom(z)}
-                className={`px-2 py-0.5 rounded text-[11px] capitalize cursor-pointer transition-colors ${
-                  zoom === z ? 'bg-[#10B981]/20 text-[#34D399]' : 'text-[#8D9A9E] hover:text-[#EEF2F3]'
-                }`}
-              >
-                {z}
-              </button>
-            ))}
+          <div className="flex items-center gap-4 shrink-0">
+            <div className="hidden sm:flex items-center gap-3 text-[11px] text-[#8A99A0]">
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#10B981]" />Focus</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#FBBF24]" />Calendar</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#F87171]" />Distracting</span>
+            </div>
+            <div className="flex items-center gap-0.5 bg-[#0B0E10] border border-white/[0.06] rounded-lg p-0.5">
+              {(['compact', 'normal', 'detailed'] as ZoomLevel[]).map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  onClick={() => setZoom(z)}
+                  className={`px-2 py-0.5 rounded text-[11px] capitalize cursor-pointer transition-colors ${
+                    zoom === z ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+                  }`}
+                >
+                  {z}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -265,28 +272,28 @@ export function TimelineView({ day, refreshTick, onRefresh }: TimelineViewProps)
               </select>
             </label>
 
-            <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
-              Productivity Mode
+            <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              Impact
               <select
                 value={ruleMode}
                 onChange={(e) => setRuleMode(e.target.value as Mode)}
-                className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[13px]"
+                className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
               >
-                <option value="focus">Focus (Productive)</option>
+                <option value="focus">Productive</option>
                 <option value="neutral">Neutral</option>
-                <option value="distraction">Distraction (Time Waster)</option>
+                <option value="distraction">Distracting</option>
               </select>
             </label>
 
-            <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
-              Blocker Policy
+            <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              Blocker
               <select
                 value={ruleBlock}
                 onChange={(e) => setRuleBlock(e.target.value as BlockPolicy)}
-                className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[13px]"
+                className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
               >
                 <option value="never">Never block</option>
-                <option value="focus_only">Block during Focus sessions</option>
+                <option value="focus_only">Block during Focus</option>
                 <option value="always">Always block</option>
               </select>
             </label>

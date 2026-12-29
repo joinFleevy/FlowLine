@@ -4,6 +4,8 @@ import { Switch } from '../components/Switch';
 import { formatTimeOfDay, localDayKey } from '../lib/format';
 import type { AppSettings, CalendarFeed, CalendarProvider, PillMode } from '../types/flowline';
 
+type SettingsTab = 'general' | 'coaching' | 'ai' | 'calendars' | 'data';
+
 const AI_MODEL_PRESETS = [
   'openai/gpt-4o-mini',
   'google/gemini-3.1-flash-lite',
@@ -16,6 +18,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({ onRefresh }: SettingsViewProps) {
+  const [tab, setTab] = useState<SettingsTab>('general');
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [showKey, setShowKey] = useState(false);
@@ -33,6 +36,21 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
     window.flowline.getSettings().then(setSettings);
     window.flowline.getCalendarFeeds().then(setFeeds);
   }, []);
+
+  useEffect(() => {
+    const dlg = resetDialogRef.current;
+    if (!dlg) return;
+    if (resetOpen && !dlg.open) dlg.showModal();
+    else if (!resetOpen && dlg.open) dlg.close();
+  }, [resetOpen]);
+
+  const update = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    const next = await window.flowline.updateSettings({ [key]: value });
+    setSettings(next);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 1800);
+    onRefresh();
+  };
 
   const handleAddFeed = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,26 +76,11 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
     try {
       const res = await window.flowline.syncCalendarFeeds();
       setFeeds(await window.flowline.getCalendarFeeds());
-      setFeedMsg(res.errors.length > 0 ? res.errors.join(' · ') : `Synced ${res.synced} feed(s)`);
+      setFeedMsg(res.errors.length > 0 ? res.errors.join(' · ') : `Synced ${res.synced} calendar(s)`);
       onRefresh();
     } finally {
       setSyncing(false);
     }
-  };
-
-  useEffect(() => {
-    const dlg = resetDialogRef.current;
-    if (!dlg) return;
-    if (resetOpen && !dlg.open) dlg.showModal();
-    else if (!resetOpen && dlg.open) dlg.close();
-  }, [resetOpen]);
-
-  const update = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
-    const next = await window.flowline.updateSettings({ [key]: value });
-    setSettings(next);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 1800);
-    onRefresh();
   };
 
   const confirmReset = async () => {
@@ -91,188 +94,191 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
   if (!settings) return null;
 
   return (
-    <div className="max-w-[820px] mx-auto flex flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <p className="text-[13px] text-[#8D9A9E]">
-          All settings and tracked history are saved locally on your D: drive.
-        </p>
+    <div className="max-w-[780px] mx-auto flex flex-col gap-5">
+      {/* Clean Horizontal Tabs — replaces long scrolling settings wall */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-0.5 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1">
+          {(
+            [
+              { id: 'general', label: 'General' },
+              { id: 'coaching', label: 'Nudges & Breaks' },
+              { id: 'ai', label: 'AI Coach' },
+              { id: 'calendars', label: 'Calendars' },
+              { id: 'data', label: 'Data' },
+            ] as Array<{ id: SettingsTab; label: string }>
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+                tab === t.id ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         {savedNotice && <span className="text-[12px] text-[#34D399]">Saved</span>}
       </div>
 
-      <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.06]">
-        <h2 className="text-[14px] font-semibold text-[#EEF2F3] pb-3">Work & Tracking Thresholds</h2>
-
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Daily work target (hours)</div>
-            <div className="text-[12px] text-[#8D9A9E]">Used for progress bar, chart target line, and alerts</div>
+      {tab === 'general' && (
+        <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.055]">
+          <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Daily productive goal (hours)</div>
+              <div className="text-[12px] text-[#8A99A0]">Sets your daily target line on Today and Reports</div>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={16}
+              step={0.5}
+              value={settings.daily_target_min / 60}
+              onChange={(e) => update('daily_target_min', Math.round((Number(e.target.value) || 8) * 60))}
+              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+            />
           </div>
-          <input
-            type="number"
-            min={1}
-            max={16}
-            step={0.5}
-            value={settings.daily_target_min / 60}
-            onChange={(e) => update('daily_target_min', Math.round((Number(e.target.value) || 8) * 60))}
-            className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3] tabular-nums text-right"
-          />
-        </div>
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Auto-Focus minimum ratio (%)</div>
-            <div className="text-[12px] text-[#8D9A9E]">Focus app share needed to auto-open a Focus session</div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Pause tracking when away (minutes)</div>
+              <div className="text-[12px] text-[#8A99A0]">Stops logging active time after this long with no mouse or keyboard input</div>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={15}
+              value={Math.round(settings.idle_threshold_sec / 60)}
+              onChange={(e) => update('idle_threshold_sec', Math.max(60, (Number(e.target.value) || 3) * 60))}
+              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+            />
           </div>
-          <input
-            type="number"
-            min={50}
-            max={95}
-            value={Math.round(settings.auto_focus_ratio * 100)}
-            onChange={(e) => update('auto_focus_ratio', Math.max(0.5, Math.min(0.95, (Number(e.target.value) || 75) / 100)))}
-            className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3] tabular-nums text-right"
-          />
-        </div>
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Idle / AFK threshold (minutes)</div>
-            <div className="text-[12px] text-[#8D9A9E]">Applies immediately without restarting</div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Show Floating Pill</div>
+              <div className="text-[12px] text-[#8A99A0]">Compact corner indicator (hide it if you prefer a clean desktop)</div>
+            </div>
+            <Switch checked={settings.pill_visible} onChange={(v) => update('pill_visible', v)} label="Show Floating Pill" />
           </div>
-          <input
-            type="number"
-            min={1}
-            max={15}
-            value={Math.round(settings.idle_threshold_sec / 60)}
-            onChange={(e) => update('idle_threshold_sec', Math.max(60, (Number(e.target.value) || 3) * 60))}
-            className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3] tabular-nums text-right"
-          />
-        </div>
-      </section>
 
-      <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.06]">
-        <h2 className="text-[14px] font-semibold text-[#EEF2F3] pb-3">Coaching & Smart Alerts</h2>
-
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Smart Break reminder (minutes)</div>
-            <div className="text-[12px] text-[#8D9A9E]">Notify after this many continuous active minutes</div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Floating Pill style</div>
+              <div className="text-[12px] text-[#8A99A0]">Right-click the pill anytime for quick actions</div>
+            </div>
+            <select
+              value={settings.pill_mode}
+              onChange={(e) => update('pill_mode', e.target.value as PillMode)}
+              className="px-3 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4]"
+            >
+              <option value="timer">Calm Status / Active Timer</option>
+              <option value="work">Daily Progress Bar</option>
+              <option value="expanded">Expanded</option>
+              <option value="minimal">Minimal Dot</option>
+            </select>
           </div>
-          <input
-            type="number"
-            min={15}
-            max={180}
-            value={settings.smart_break_min}
-            onChange={(e) => update('smart_break_min', Math.max(15, Number(e.target.value) || 60))}
-            className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3] tabular-nums text-right"
-          />
-        </div>
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Full-screen break overlay</div>
-            <div className="text-[12px] text-[#8D9A9E]">Cover screen during scheduled breaks</div>
+          <div className="py-3.5 last:pb-1 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Launch on Windows startup</div>
+              <div className="text-[12px] text-[#8A99A0]">Starts quietly in the tray when you sign in</div>
+            </div>
+            <Switch checked={settings.start_with_windows} onChange={(v) => update('start_with_windows', v)} label="Launch on Windows startup" />
           </div>
-          <Switch
-            checked={settings.fullscreen_break}
-            onChange={(v) => update('fullscreen_break', v)}
-            label="Full-screen break overlay"
-          />
-        </div>
+        </section>
+      )}
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Context-switch alert threshold</div>
-            <div className="text-[12px] text-[#8D9A9E]">Switches within 5 minutes that trigger a nudge</div>
+      {tab === 'coaching' && (
+        <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.055]">
+          <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Break reminder (minutes)</div>
+              <div className="text-[12px] text-[#8A99A0]">Nudges you to step away after continuous uninterrupted work</div>
+            </div>
+            <input
+              type="number"
+              min={15}
+              max={180}
+              value={settings.smart_break_min}
+              onChange={(e) => update('smart_break_min', Math.max(15, Number(e.target.value) || 60))}
+              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+            />
           </div>
-          <input
-            type="number"
-            min={3}
-            max={25}
-            value={settings.context_switch_threshold}
-            onChange={(e) => update('context_switch_threshold', Math.max(3, Number(e.target.value) || 6))}
-            className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3] tabular-nums text-right"
-          />
-        </div>
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Overwork alert</div>
-            <div className="text-[12px] text-[#8D9A9E]">Warn when working more than 1 hour past your daily target</div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Full-screen break screen</div>
+              <div className="text-[12px] text-[#8A99A0]">Covers your monitor with a calm breathing countdown during breaks</div>
+            </div>
+            <Switch checked={settings.fullscreen_break} onChange={(v) => update('fullscreen_break', v)} label="Full-screen break screen" />
           </div>
-          <Switch
-            checked={settings.overwork_alert}
-            onChange={(v) => update('overwork_alert', v)}
-            label="Overwork alert"
-          />
-        </div>
-      </section>
 
-      <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.06]">
-        <h2 className="text-[14px] font-semibold text-[#EEF2F3] pb-3">Floating Pill & Windows</h2>
-
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Show Floating Pill</div>
-            <div className="text-[12px] text-[#8D9A9E]">Always-on-top corner indicator (right-click pill for menu)</div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-detect Focus threshold (%)</div>
+              <div className="text-[12px] text-[#8A99A0]">Opens an automatic Focus session when 15m hits this % Productive</div>
+            </div>
+            <input
+              type="number"
+              min={50}
+              max={95}
+              value={Math.round(settings.auto_focus_ratio * 100)}
+              onChange={(e) => update('auto_focus_ratio', Math.max(0.5, Math.min(0.95, (Number(e.target.value) || 75) / 100)))}
+              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+            />
           </div>
-          <Switch
-            checked={settings.pill_visible}
-            onChange={(v) => update('pill_visible', v)}
-            label="Show Floating Pill"
-          />
-        </div>
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Pill Display Mode</div>
-            <div className="text-[12px] text-[#8D9A9E]">Choose what appears on your screen</div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Rapid app-switching alert</div>
+              <div className="text-[12px] text-[#8A99A0]">Sends a gentle nudge when switches exceed this count in 5 minutes</div>
+            </div>
+            <input
+              type="number"
+              min={3}
+              max={25}
+              value={settings.context_switch_threshold}
+              onChange={(e) => update('context_switch_threshold', Math.max(3, Number(e.target.value) || 6))}
+              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+            />
           </div>
-          <select
-            value={settings.pill_mode}
-            onChange={(e) => update('pill_mode', e.target.value as PillMode)}
-            className="px-3 py-1.5 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3]"
-          >
-            <option value="timer">Focus Timer</option>
-            <option value="work">Work Hours</option>
-            <option value="expanded">Expanded</option>
-            <option value="minimal">Minimal Orb</option>
-          </select>
-        </div>
 
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-[#EEF2F3]">Start with Windows</div>
-            <div className="text-[12px] text-[#8D9A9E]">Launch silently in the tray on login</div>
+          <div className="py-3.5 last:pb-1 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Overwork reminder</div>
+              <div className="text-[12px] text-[#8A99A0]">Alerts you once when working more than an hour past your daily goal</div>
+            </div>
+            <Switch checked={settings.overwork_alert} onChange={(v) => update('overwork_alert', v)} label="Overwork reminder" />
           </div>
-          <Switch
-            checked={settings.start_with_windows}
-            onChange={(v) => update('start_with_windows', v)}
-            label="Start with Windows"
-          />
-        </div>
-      </section>
+        </section>
+      )}
 
-      <section className="panel-surface p-5 flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#34D399]" />
-          <h2 className="text-[14px] font-semibold text-[#EEF2F3]">AI Coach (OpenRouter)</h2>
-        </div>
+      {tab === 'ai' && (
+        <section className="panel-surface p-5 flex flex-col gap-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#10B981]" />
+            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">OpenRouter AI Coach</h2>
+          </div>
+          <p className="text-[12px] text-[#8A99A0]">
+            Powers Daily Reviews and natural-language chat over your last 7 days. Your key stays in local SQLite on your D: drive.
+          </p>
 
-        <div className="flex flex-col gap-3">
-          <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
-            OpenRouter API Key (stored strictly in local SQLite on D:)
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
+            OpenRouter API Key
             <div className="flex items-center gap-2">
               <input
                 type={showKey ? 'text' : 'password'}
                 value={settings.openrouter_api_key}
                 onChange={(e) => update('openrouter_api_key', e.target.value)}
                 placeholder="sk-or-v1-..."
-                className="flex-1 px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3]"
+                className="flex-1 px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4]"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((s) => !s)}
-                className="p-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#8D9A9E] hover:text-[#EEF2F3] cursor-pointer"
+                className="p-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
                 aria-label={showKey ? 'Hide API key' : 'Show API key'}
               >
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -280,14 +286,14 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </div>
           </label>
 
-          <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
             Model
             <input
               list="openrouter-models"
               type="text"
               value={settings.openrouter_model}
               onChange={(e) => update('openrouter_model', e.target.value)}
-              className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[13px] text-[#EEF2F3]"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4]"
             />
             <datalist id="openrouter-models">
               {AI_MODEL_PRESETS.map((m) => (
@@ -295,149 +301,163 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               ))}
             </datalist>
           </label>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <section className="panel-surface p-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#F59E0B]" />
-            <h2 className="text-[14px] font-semibold text-[#EEF2F3]">Calendar Sync (Google & Outlook)</h2>
+      {tab === 'calendars' && (
+        <section className="panel-surface p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#FBBF24]" />
+              <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Google Calendar & Outlook</h2>
+            </div>
+            {feeds.length > 0 && (
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={handleSyncFeeds}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] disabled:opacity-40 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                Sync now
+              </button>
+            )}
           </div>
+
+          <p className="text-[12px] text-[#8A99A0] leading-relaxed">
+            Paste your secret iCal <code className="text-[#EDF2F4]">.ics</code> link from Google Calendar (Settings → Integrate calendar) or Outlook (Shared calendars → Publish). Syncs every 15 minutes with 2-minute meeting reminders.
+          </p>
+
+          <form onSubmit={handleAddFeed} className="grid grid-cols-1 sm:grid-cols-[140px_115px_1fr_auto] gap-2">
+            <input
+              type="text"
+              value={feedName}
+              onChange={(e) => setFeedName(e.target.value)}
+              placeholder="Name (e.g. Work)"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+            />
+            <select
+              value={feedProvider}
+              onChange={(e) => setFeedProvider(e.target.value as CalendarProvider)}
+              className="px-2.5 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+            >
+              <option value="google">Google</option>
+              <option value="outlook">Outlook</option>
+              <option value="other">Other ICS</option>
+            </select>
+            <input
+              type="url"
+              value={feedUrl}
+              onChange={(e) => setFeedUrl(e.target.value)}
+              placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+            />
+            <button
+              type="submit"
+              disabled={syncing || !feedName.trim() || !feedUrl.trim()}
+              className="btn-brand px-3 py-2 rounded-lg text-[12px] flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add
+            </button>
+          </form>
+
+          {feedMsg && <div className="text-[12px] text-[#34D399]">{feedMsg}</div>}
+
           {feeds.length > 0 && (
+            <div className="flex flex-col divide-y divide-white/[0.055]">
+              {feeds.map((f) => (
+                <div key={f.id} className="py-2.5 flex items-center justify-between gap-3 text-[13px]">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: f.color }} />
+                      <span className="font-medium text-[#EDF2F4] truncate">{f.name}</span>
+                      <span className="text-[11px] text-[#8A99A0] capitalize">{f.provider}</span>
+                      <span className="text-[11px] text-[#5C6B73] tabular-nums">{f.event_count ?? 0} events</span>
+                    </div>
+                    <div className="text-[11px] mt-0.5" style={{ color: f.last_error ? '#F87171' : '#5C6B73' }}>
+                      {f.last_error
+                        ? f.last_error
+                        : f.last_synced_at
+                          ? `Last synced ${formatTimeOfDay(f.last_synced_at)}`
+                          : 'Pending first sync'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <Switch
+                      checked={f.enabled === 1}
+                      onChange={async (v) => {
+                        await window.flowline.toggleCalendarFeed(f.id, v);
+                        setFeeds(await window.flowline.getCalendarFeeds());
+                        onRefresh();
+                      }}
+                      label={`Toggle ${f.name}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await window.flowline.deleteCalendarFeed(f.id);
+                        setFeeds(await window.flowline.getCalendarFeeds());
+                        onRefresh();
+                      }}
+                      className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer"
+                      aria-label={`Remove ${f.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'data' && (
+        <section className="panel-surface p-5 flex flex-col gap-4">
+          <div>
+            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Local Storage</h2>
+            <p className="text-[12px] text-[#8A99A0] mt-1">
+              All activity logs, AI summaries, and settings are stored locally in SQLite on your D: drive.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              disabled={syncing}
-              onClick={handleSyncFeeds}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EEF2F3] disabled:opacity-40 cursor-pointer"
+              onClick={() => window.flowline.exportData('csv', 'month', localDayKey())}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              Sync now
+              <Download className="w-3.5 h-3.5" />
+              Export 30d CSV
             </button>
-          )}
-        </div>
-
-        <p className="text-[12px] text-[#8D9A9E]">
-          Paste your secret iCal <code className="text-[#EEF2F3]">.ics</code> URL from Google Calendar (Settings → Integrate calendar) or Outlook (Shared calendars → Publish). Syncs every 15 minutes with 2-minute meeting reminders.
-        </p>
-
-        <form onSubmit={handleAddFeed} className="grid grid-cols-1 sm:grid-cols-[150px_120px_1fr_auto] gap-2">
-          <input
-            type="text"
-            value={feedName}
-            onChange={(e) => setFeedName(e.target.value)}
-            placeholder="Label (e.g. Work)"
-            className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
-          />
-          <select
-            value={feedProvider}
-            onChange={(e) => setFeedProvider(e.target.value as CalendarProvider)}
-            className="px-2.5 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
-          >
-            <option value="google">Google</option>
-            <option value="outlook">Outlook</option>
-            <option value="other">Other ICS</option>
-          </select>
-          <input
-            type="url"
-            value={feedUrl}
-            onChange={(e) => setFeedUrl(e.target.value)}
-            placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-            className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
-          />
-          <button
-            type="submit"
-            disabled={syncing || !feedName.trim() || !feedUrl.trim()}
-            className="btn-brand px-3 py-2 rounded-lg text-[12px] flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add
-          </button>
-        </form>
-
-        {feedMsg && <div className="text-[12px] text-[#34D399]">{feedMsg}</div>}
-
-        {feeds.length > 0 && (
-          <div className="flex flex-col divide-y divide-white/[0.06]">
-            {feeds.map((f) => (
-              <div key={f.id} className="py-2.5 flex items-center justify-between gap-3 text-[13px]">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: f.color }} />
-                    <span className="font-medium text-[#EEF2F3] truncate">{f.name}</span>
-                    <span className="text-[11px] text-[#8D9A9E] capitalize">{f.provider}</span>
-                    <span className="text-[11px] text-[#5F6D72] tabular-nums">{f.event_count ?? 0} events</span>
-                  </div>
-                  <div className="text-[11px] mt-0.5" style={{ color: f.last_error ? '#FB7185' : '#5F6D72' }}>
-                    {f.last_error
-                      ? f.last_error
-                      : f.last_synced_at
-                        ? `Last synced ${formatTimeOfDay(f.last_synced_at)}`
-                        : 'Pending first sync'}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <Switch
-                    checked={f.enabled === 1}
-                    onChange={async (v) => {
-                      await window.flowline.toggleCalendarFeed(f.id, v);
-                      setFeeds(await window.flowline.getCalendarFeeds());
-                      onRefresh();
-                    }}
-                    label={`Toggle ${f.name}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await window.flowline.deleteCalendarFeed(f.id);
-                      setFeeds(await window.flowline.getCalendarFeeds());
-                      onRefresh();
-                    }}
-                    className="p-1.5 rounded-lg text-[#8D9A9E] hover:text-[#FB7185] hover:bg-[#F43F5E]/10 cursor-pointer"
-                    aria-label={`Remove ${f.name}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+            <button
+              type="button"
+              onClick={() => window.flowline.exportData('json', 'month', localDayKey())}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export 30d JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmText('');
+                setResetOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F87171]/12 hover:bg-[#F87171]/22 border border-[#F87171]/30 text-[12px] text-[#FCA5A5] cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset All Data
+            </button>
           </div>
-        )}
-      </section>
-
-      <section className="panel-surface p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[14px] font-semibold text-[#EEF2F3]">Local Data</h2>
-          <p className="text-[12px] text-[#8D9A9E] mt-0.5">Export your last 30 days or clear all recorded history.</p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => window.flowline.exportData('json', 'month', localDayKey())}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EEF2F3] cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmText('');
-              setResetOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border border-[#F43F5E]/30 text-[12px] text-[#FB7185] cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset Data
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       <dialog ref={resetDialogRef} aria-labelledby="reset-title" onCancel={(e) => { e.preventDefault(); setResetOpen(false); }}>
-        <div className="panel-surface p-6 flex flex-col gap-4 shadow-2xl" style={{ borderColor: 'rgba(244,63,94,0.35)' }}>
-          <h1 id="reset-title" className="text-[17px] font-semibold text-[#EEF2F3]">Reset all local data?</h1>
-          <p className="text-[13px] text-[#8D9A9E]">
-            This permanently deletes all recorded activity events, sessions, metrics, and custom rules, and restores default rules. Type <strong className="text-[#EEF2F3]">RESET</strong> to confirm.
+        <div className="panel-surface p-6 flex flex-col gap-4 shadow-2xl" style={{ borderColor: 'rgba(248,113,113,0.35)' }}>
+          <h1 id="reset-title" className="text-[17px] font-semibold text-[#EDF2F4]">Delete all local history?</h1>
+          <p className="text-[13px] text-[#8A99A0]">
+            This permanently deletes all tracked events, sessions, AI summaries, and custom rules, then restores default rules. Type <strong className="text-[#EDF2F4]">RESET</strong> to confirm.
           </p>
           <input
             autoFocus
@@ -445,13 +465,13 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder="RESET"
-            className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[13px]"
+            className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setResetOpen(false)}
-              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[13px] text-[#EEF2F3] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[13px] text-[#EDF2F4] cursor-pointer"
             >
               Cancel
             </button>
@@ -459,7 +479,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               type="button"
               disabled={confirmText.trim().toUpperCase() !== 'RESET'}
               onClick={confirmReset}
-              className="px-4 py-2 rounded-xl bg-[#F43F5E] hover:bg-[#E11D48] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[13px] font-medium cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#F87171] hover:bg-[#EF4444] disabled:opacity-40 disabled:cursor-not-allowed text-[#1F070A] text-[13px] font-semibold cursor-pointer"
             >
               Delete everything
             </button>

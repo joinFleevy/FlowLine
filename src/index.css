@@ -3,25 +3,25 @@
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #0A0D0E;
-  --bg-sidebar: #0F1315;
-  --bg-surface: #14191C;
-  --bg-elevated: #1B2226;
-  --bg-input: #0E1214;
-  --border-subtle: rgba(255, 255, 255, 0.065);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --text-primary: #EEF2F3;
-  --text-secondary: #8D9A9E;
-  --text-muted: #5F6D72;
+  --bg-canvas: #0B0E10;
+  --bg-sidebar: #0F1316;
+  --bg-surface: #141A1E;
+  --bg-elevated: #1A2126;
+  --bg-input: #0D1114;
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.11);
+  --text-primary: #EDF2F4;
+  --text-secondary: #8A99A0;
+  --text-muted: #5C6B73;
   --brand: #10B981;
   --brand-bright: #34D399;
   --brand-hover: #22C990;
-  --brand-soft: rgba(16, 185, 129, 0.14);
+  --brand-soft: rgba(16, 185, 129, 0.12);
   --brand-fg: #04150E;
-  --danger: #F43F5E;
-  --warning: #F59E0B;
+  --danger: #F87171;
+  --warning: #FBBF24;
   --scrollbar-track: #0C1012;
-  --scrollbar-thumb: #283237;
+  --scrollbar-thumb: #263137;
   accent-color: var(--brand);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
@@ -52,7 +52,7 @@
   }
 
   ::selection {
-    background: rgba(16, 185, 129, 0.28);
+    background: rgba(16, 185, 129, 0.26);
     color: #fff;
   }
 
@@ -99,7 +99,7 @@ dialog:modal {
   border: none;
   padding: 0;
   color: var(--text-primary);
-  max-width: min(560px, 92vw);
+  max-width: min(540px, 92vw);
   width: 100%;
   margin: auto;
 }
@@ -185,7 +185,7 @@ dialog::backdrop {
 }
 
 .data-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 @container (width < 600px) {
@@ -220,18 +220,9 @@ dialog::backdrop {
   }
 }
 
-@keyframes orb-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.92; }
-  50% { transform: scale(1.1); opacity: 1; }
-}
-
 @keyframes breathe {
-  0%, 100% { transform: scale(0.88); opacity: 0.65; }
-  50% { transform: scale(1.08); opacity: 1; }
-}
-
-.orb-pulse {
-  animation: orb-pulse 2.4s ease-in-out infinite;
+  0%, 100% { transform: scale(0.9); opacity: 0.65; }
+  50% { transform: scale(1.06); opacity: 1; }
 }
 
 .breathe-ring {
@@ -239,7 +230,6 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb-pulse,
   .breathe-ring {
     animation: none;
   }

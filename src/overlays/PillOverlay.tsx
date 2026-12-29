@@ -4,11 +4,11 @@ import type { LiveState } from '../types/flowline';
 
 const STATUS_DOT: Record<LiveState['status'], string> = {
   focus: '#10B981',
-  break: '#84CC16',
-  meeting: '#F59E0B',
-  distracted: '#F43F5E',
+  break: '#86EFAC',
+  meeting: '#FBBF24',
+  distracted: '#F87171',
   idle: '#64748B',
-  neutral: '#8D9A9E',
+  neutral: '#8A99A0',
 };
 
 export function PillOverlay() {
@@ -27,7 +27,17 @@ export function PillOverlay() {
   const dot = STATUS_DOT[live.status];
   const mode = live.pill_mode;
   const session = live.active_session;
-  const sessionLabel = session
+  const totalActiveMs = live.today.work_ms + live.today.distraction_ms;
+  const workPct = targetMin > 0 ? Math.min(100, Math.round((live.today.work_ms / (targetMin * 60_000)) * 100)) : 0;
+
+  // Only tick a live timer when a Focus, Break, or Meeting session is actually running
+  const sessionTimerMs = session
+    ? session.target_end_ts
+      ? Math.max(0, session.target_end_ts - live.ts)
+      : Math.max(0, live.ts - session.start_ts)
+    : 0;
+
+  const primaryLabel = session
     ? session.kind === 'focus'
       ? 'Focus'
       : session.kind === 'break'
@@ -36,22 +46,21 @@ export function PillOverlay() {
     : live.status === 'distracted'
       ? 'Distracted'
       : live.status === 'idle'
-        ? 'Idle'
-        : 'Tracking';
+        ? 'Away'
+        : 'Today';
 
-  const timerMs = session
-    ? session.target_end_ts
-      ? Math.max(0, session.target_end_ts - live.ts)
-      : Math.max(0, live.ts - session.start_ts)
-    : live.time_since_break_ms;
+  const primaryValue = session
+    ? formatClockTimer(sessionTimerMs)
+    : live.status === 'distracted'
+      ? formatDuration(live.today.distraction_ms)
+      : formatDuration(live.today.focus_ms > 0 ? live.today.focus_ms : totalActiveMs);
 
-  const workPct = targetMin > 0 ? Math.min(100, Math.round((live.today.work_ms / (targetMin * 60_000)) * 100)) : 0;
   const borderColor =
-    live.status === 'focus'
-      ? 'rgba(16, 185, 129, 0.5)'
+    session?.kind === 'focus'
+      ? 'rgba(16, 185, 129, 0.45)'
       : live.status === 'distracted'
-        ? 'rgba(244, 63, 94, 0.5)'
-        : 'rgba(255, 255, 255, 0.14)';
+        ? 'rgba(248, 113, 113, 0.42)'
+        : 'rgba(255, 255, 255, 0.1)';
 
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -60,8 +69,7 @@ export function PillOverlay() {
 
   const onPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     const bounds = await window.flowline.getPillBounds();
     if (!bounds) return;
     dragRef.current = {
@@ -104,7 +112,7 @@ export function PillOverlay() {
         onPointerUp={onPointerUp}
         title="Click to open Flowline · Drag to move · Right-click for menu"
       >
-        <span className="w-4 h-4 rounded-full orb-pulse" style={{ backgroundColor: dot }} />
+        <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: dot }} />
       </div>
     );
   }
@@ -112,61 +120,53 @@ export function PillOverlay() {
   return (
     <div
       className="w-screen h-screen select-none cursor-grab active:cursor-grabbing bg-[#111618] border px-3.5 flex items-center gap-2.5"
-      style={{
-        borderColor,
-        borderRadius: '10px',
-      }}
+      style={{ borderColor, borderRadius: '10px' }}
       onContextMenu={openMenu}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       title="Click to open Flowline · Drag to move · Right-click for menu"
     >
-      <span className="shrink-0 w-3 h-3 rounded-full orb-pulse" style={{ backgroundColor: dot }} />
+      <span className="shrink-0 w-2.5 h-2.5 rounded-full" style={{ backgroundColor: dot }} />
 
-        {mode === 'timer' && (
-          <div className="flex items-center justify-between gap-2 w-full min-w-0">
-            <span className="text-[12px] font-medium text-[#D8E1E3] truncate">{sessionLabel}</span>
-            <span className="text-[13px] font-semibold tabular-nums text-[#EEF2F3] shrink-0">
-              {formatClockTimer(timerMs)}
+      {mode === 'timer' && (
+        <div className="flex items-center justify-between gap-2 w-full min-w-0">
+          <span className="text-[12px] font-medium text-[#9DB0B8] truncate">{primaryLabel}</span>
+          <span className="text-[13px] font-semibold tabular-nums text-[#EDF2F4] shrink-0">
+            {primaryValue}
+          </span>
+        </div>
+      )}
+
+      {mode === 'work' && (
+        <div className="flex flex-col gap-1 w-full min-w-0">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-[#8A99A0]">Productive</span>
+            <span className="font-semibold tabular-nums text-[#EDF2F4]">
+              {formatDuration(live.today.focus_ms)} · {workPct}%
             </span>
           </div>
-        )}
-
-        {mode === 'work' && (
-          <div className="flex flex-col gap-1 w-full min-w-0">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#8D9A9E]">Work</span>
-              <span className="font-semibold tabular-nums text-[#EEF2F3]">
-                {formatDuration(live.today.work_ms)} · {workPct}%
-              </span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{ width: `${workPct}%`, backgroundColor: '#10B981' }}
-              />
-            </div>
+          <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+            <div className="h-full rounded-full" style={{ width: `${workPct}%`, backgroundColor: '#10B981' }} />
           </div>
-        )}
+        </div>
+      )}
 
-        {mode === 'expanded' && (
-          <div className="flex flex-col gap-1.5 w-full min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-medium text-[#EEF2F3] truncate">{sessionLabel}</span>
-              <span className="text-[13px] font-semibold tabular-nums text-[#EEF2F3]">
-                {formatClockTimer(timerMs)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-[#8D9A9E]">
-              <span>Today {formatDuration(live.today.work_ms)}</span>
-              <span className="tabular-nums">{workPct}% goal</span>
-            </div>
-            <div className="h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
-              <div className="h-full rounded-full" style={{ width: `${workPct}%`, backgroundColor: '#10B981' }} />
-            </div>
+      {mode === 'expanded' && (
+        <div className="flex flex-col gap-1.5 w-full min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[#EDF2F4] truncate">{primaryLabel}</span>
+            <span className="text-[13px] font-semibold tabular-nums text-[#EDF2F4]">{primaryValue}</span>
           </div>
-        )}
+          <div className="flex items-center justify-between text-[11px] text-[#8A99A0]">
+            <span>Active {formatDuration(totalActiveMs)}</span>
+            <span className="tabular-nums">{workPct}% goal</span>
+          </div>
+          <div className="h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
+            <div className="h-full rounded-full" style={{ width: `${workPct}%`, backgroundColor: '#10B981' }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

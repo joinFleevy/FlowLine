@@ -232,8 +232,11 @@ export class FlowlineDB {
   }
 
   private migrateCategoryColors(): void {
-    const legacy = this.queryGet<{ color: string }>("SELECT color FROM categories WHERE slug = 'writing'");
-    if (!legacy || legacy.color.toUpperCase() !== '#7C5CFF') return;
+    const coding = this.queryGet<{ color: string }>("SELECT color FROM categories WHERE slug = 'coding'");
+    const writing = this.queryGet<{ color: string }>("SELECT color FROM categories WHERE slug = 'writing'");
+    const needsMigrate =
+      writing?.color.toUpperCase() === '#7C5CFF' || coding?.color.toUpperCase() === '#38BDF8';
+    if (!needsMigrate) return;
 
     const stmt = this.db.prepare('UPDATE categories SET color = ? WHERE slug = ?');
     this.withTx(() => {
