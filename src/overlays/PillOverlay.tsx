@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { formatClockTimer, formatDuration, localDayKey } from '../lib/format';
 import type { DailyPriority, LiveState } from '../types/flowline';
@@ -13,7 +13,6 @@ const STATUS_DOT: Record<LiveState['status'], string> = {
 };
 
 function computePillWidth(label: string): number {
-  // Generously fits dot + full title + timer + chevron without ellipsis up to 390px
   const estimated = Math.round(label.length * 7.6 + 132);
   return Math.max(250, Math.min(390, estimated));
 }
@@ -36,26 +35,19 @@ export function PillOverlay() {
   const [newMission, setNewMission] = useState('');
 
   const dragRef = useRef<{ startX: number; startY: number; winX: number; winY: number; moved: boolean } | null>(null);
-  const hoveredRef = useRef(initialExpanded);
-  const inputFocusedRef = useRef(false);
-  const openTimerRef = useRef<number | null>(null);
-  const closeTimerRef = useRef<number | null>(null);
-  const lastDimsRef = useRef<string>('');
-  const collapsedAtRef = useRef<number>(0);
+  const lastMetricsRef = useRef<string>('');
 
   useEffect(() => {
     window.flowline.getLiveState().then(setLive);
     window.flowline.getSettings().then((s) => setTargetMin(s.daily_target_min));
     const unsubLive = window.flowline.onLiveState((state) => setLive(state));
-    const unsubCollapse = window.flowline.onPillCollapsed(() => {
-      hoveredRef.current = false;
-      inputFocusedRef.current = false;
-      collapsedAtRef.current = Date.now();
-      setExpanded(false);
+    const unsubPill = window.flowline.onPillState((s) => {
+      setExpanded(s.expanded);
+      setDirection(s.direction);
     });
     return () => {
       unsubLive();
-      unsubCollapse();
+      unsubPill();
     };
   }, []);
 
@@ -81,42 +73,14 @@ export function PillOverlay() {
   const desiredWidth = computePillWidth(primaryLabel);
   const desiredHeight = computeDropdownHeight(activePriority);
 
-  const expandNow = useCallback(async () => {
-    if (Date.now() - collapsedAtRef.current < 260) return;
-    const res = await window.flowline.setPillExpanded(true, desiredHeight, desiredWidth);
-    if (res?.direction) setDirection(res.direction);
-    lastDimsRef.current = `1:${desiredWidth}:${desiredHeight}`;
-    setExpanded(true);
-  }, [desiredHeight, desiredWidth]);
-
-  const collapseNow = useCallback(async () => {
-    collapsedAtRef.current = Date.now();
-    setExpanded(false);
-    lastDimsRef.current = `0:${desiredWidth}:0`;
-    await window.flowline.setPillExpanded(false, undefined, desiredWidth);
-  }, [desiredWidth]);
-
-  // Only resize native window when width or expanded height actually changes
+  // Sync desired pill dimensions to main process ONLY when title or subtask count actually changes
   useEffect(() => {
     if (!live || live.pill_mode === 'minimal') return;
-    const dimKey = `${expanded ? 1 : 0}:${desiredWidth}:${expanded ? desiredHeight : 0}`;
-    if (lastDimsRef.current === dimKey) return;
-    lastDimsRef.current = dimKey;
-    if (expanded) {
-      void window.flowline.setPillExpanded(true, desiredHeight, desiredWidth).then((res) => {
-        if (res?.direction) setDirection(res.direction);
-      });
-    } else {
-      void window.flowline.setPillExpanded(false, undefined, desiredWidth);
-    }
-  }, [live?.pill_mode, expanded, desiredHeight, desiredWidth]);
-
-  useEffect(() => {
-    return () => {
-      if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
-      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-    };
-  }, []);
+    const key = `${desiredWidth}:${desiredHeight}`;
+    if (lastMetricsRef.current === key) return;
+    lastMetricsRef.current = key;
+    void window.flowline.setPillMetrics({ width: desiredWidth, expandedHeight: desiredHeight });
+  }, [live?.pill_mode, desiredWidth, desiredHeight]);
 
   if (!live) return null;
 
@@ -153,34 +117,6 @@ export function PillOverlay() {
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     window.flowline.showPillMenu();
-  };
-
-  const handleMouseEnter = () => {
-    hoveredRef.current = true;
-    if (closeTimerRef.current) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-    if (expanded || dragRef.current) return;
-    if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
-    openTimerRef.current = window.setTimeout(() => {
-      if (hoveredRef.current && !dragRef.current) void expandNow();
-    }, 140);
-  };
-
-  const handleMouseLeave = () => {
-    hoveredRef.current = false;
-    if (openTimerRef.current) {
-      window.clearTimeout(openTimerRef.current);
-      openTimerRef.current = null;
-    }
-    if (!expanded || dragRef.current || inputFocusedRef.current) return;
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = window.setTimeout(() => {
-      if (!hoveredRef.current && !inputFocusedRef.current && !dragRef.current) {
-        void collapseNow();
-      }
-    }, 220);
   };
 
   const onHeaderPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
@@ -234,32 +170,23 @@ export function PillOverlay() {
 
   const handleInputPointerDown = async (e: React.PointerEvent<HTMLInputElement>) => {
     const el = e.currentTarget;
-    inputFocusedRef.current = true;
     await window.flowline.focusPill();
     el.focus();
   };
 
   const handleInputFocus = () => {
-    inputFocusedRef.current = true;
     void window.flowline.focusPill();
   };
 
   const handleInputBlur = () => {
-    inputFocusedRef.current = false;
     void window.flowline.blurPill();
-    if (!hoveredRef.current) {
-      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = window.setTimeout(() => {
-        if (!hoveredRef.current && !inputFocusedRef.current) void collapseNow();
-      }, 180);
-    }
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.currentTarget.blur();
-      inputFocusedRef.current = false;
-      void collapseNow();
+      void window.flowline.blurPill();
+      void window.flowline.collapsePill();
     }
   };
 
@@ -269,8 +196,6 @@ export function PillOverlay() {
         className="w-full h-full flex items-center justify-center select-none cursor-grab active:cursor-grabbing bg-[#111618]"
         style={{ border: `1px solid ${borderColor}`, borderRadius: '10px' }}
         onContextMenu={openMenu}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
         onPointerDown={onHeaderPointerDown}
         onPointerMove={onHeaderPointerMove}
         onPointerUp={onHeaderPointerUp}
@@ -280,7 +205,6 @@ export function PillOverlay() {
     );
   }
 
-  // Option C: Clean bar with full title, timer, flipping arrow, and subtle 2px progress edge
   const headerBar = (
     <div
       className="h-[48px] shrink-0 px-3.5 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing relative"
@@ -324,7 +248,6 @@ export function PillOverlay() {
         </>
       )}
 
-      {/* Option C: 2px subtask progress edge along bottom of bar */}
       {subtasks.length > 0 && (
         <div className="absolute left-0 right-0 bottom-0 h-[2px] bg-white/[0.06]">
           <div
@@ -336,7 +259,6 @@ export function PillOverlay() {
     </div>
   );
 
-  // Simple dropdown: ONLY Subtasks + inline Add (never repeats the main title)
   const dropdownBody = (
     <div
       className={`flex-1 min-h-0 px-3.5 py-2.5 flex flex-col gap-2 overflow-hidden ${
@@ -454,8 +376,6 @@ export function PillOverlay() {
       className="w-full h-full select-none bg-[#111618] border flex flex-col overflow-hidden"
       style={{ borderColor, borderRadius: '10px' }}
       onContextMenu={openMenu}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
     >
       {expanded && direction === 'up' && dropdownBody}
       {headerBar}
