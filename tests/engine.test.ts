@@ -12,7 +12,8 @@ import {
 } from '../electron/core/sessions';
 import { parseIcsCalendar, extractJoinUrl } from '../electron/core/calendar';
 import { classifyActivityKind, cleanWindowTitle } from '../electron/core/titles';
-import type { Category, Rule } from '../electron/types';
+import { buildTimelineBlocks } from '../src/lib/timeline';
+import type { ActivityEvent, Category, Rule } from '../electron/types';
 
 const categories: Category[] = [
   { id: 1, slug: 'coding', name: 'Coding', color: '#3B82F6', default_mode: 'focus', is_work: 1, sort_order: 1 },
@@ -410,5 +411,40 @@ describe('work hours schedule and Day Off gating', () => {
     expect(res.isDayOff).toBe(true);
     expect(res.inWorkHours).toBe(false);
     expect(res.autoGuardActive).toBe(false);
+  });
+});
+
+describe('timeline block coalescing', () => {
+  it('merges hundreds of rapid switches into clean non-overlapping blocks', () => {
+    const base = new Date(2026, 11, 30, 8, 0, 0).getTime();
+    const rapid: ActivityEvent[] = Array.from({ length: 120 }, (_, i) => ({
+      id: i + 1,
+      start_ts: base + i * 30_000,
+      end_ts: base + (i + 1) * 30_000,
+      duration_ms: 30_000,
+      app_name: i % 3 === 0 ? 'chrome.exe' : 'Antigravity.exe',
+      window_title: i % 3 === 0 ? 'Instagram' : 'Flowline',
+      url: i % 3 === 0 ? 'https://instagram.com' : null,
+      domain: i % 3 === 0 ? 'instagram.com' : null,
+      category_id: i % 3 === 0 ? 7 : 1,
+      category_slug: i % 3 === 0 ? 'distractions' : 'coding',
+      category_name: i % 3 === 0 ? 'Distractions' : 'Coding',
+      category_color: i % 3 === 0 ? '#F87171' : '#60A5FA',
+      mode: i % 3 === 0 ? 'distraction' : 'focus',
+      is_context_switch: 1,
+      is_incognito: 0,
+      session_id: null,
+    }));
+
+    const compact = buildTimelineBlocks(rapid, 'compact');
+    const normal = buildTimelineBlocks(rapid, 'normal');
+    expect(compact.length).toBe(3); // 60 minutes -> 3 clean 20-minute buckets
+    expect(normal.length).toBe(4); // 60 minutes -> 4 clean 15-minute buckets
+    for (let i = 1; i < normal.length; i++) {
+      expect(normal[i].start_ts).toBeGreaterThanOrEqual(normal[i - 1].end_ts);
+    }
+    expect(compact[0].primary.app_name).toBe('Antigravity.exe');
+    expect(compact[0].apps.length).toBe(2);
+    expect(compact[0].mix.length).toBe(2);
   });
 });
