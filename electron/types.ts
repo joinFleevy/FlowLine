@@ -429,7 +429,7 @@ export interface FlowlineApi {
   setPillVisible: (visible: boolean) => Promise<void>;
   getPillBounds: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
   setPillPosition: (x: number, y: number) => Promise<void>;
-  setPillExpanded: (expanded: boolean, contentHeight?: number) => Promise<{ direction: 'down' | 'up' }>;
+  setPillExpanded: (expanded: boolean, contentHeight?: number, width?: number) => Promise<{ direction: 'down' | 'up' }>;
   focusPill: () => Promise<void>;
   showDashboard: () => Promise<void>;
   showPillMenu: () => Promise<void>;
