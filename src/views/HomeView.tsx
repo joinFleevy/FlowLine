@@ -57,6 +57,8 @@ export function HomeView({
   const [calEvents, setCalEvents] = useState<CalendarEvent[]>([]);
   const [priorities, setPriorities] = useState<DailyPriority[]>([]);
   const [newPriorityTitle, setNewPriorityTitle] = useState('');
+  const [subtaskDrafts, setSubtaskDrafts] = useState<Record<number, string>>({});
+  const [expandedPriorities, setExpandedPriorities] = useState<Record<number, boolean>>({});
   const [tab, setTab] = useState<ActivityTab>('apps');
   const [expandedApps, setExpandedApps] = useState<Record<string, boolean>>({});
 
@@ -92,6 +94,24 @@ export function HomeView({
 
   const handleDeletePriority = async (id: number) => {
     setPriorities(await window.flowline.deletePriority(id));
+    onRefresh();
+  };
+
+  const handleAddSubtask = async (priorityId: number) => {
+    const draft = (subtaskDrafts[priorityId] ?? '').trim();
+    if (!draft) return;
+    setPriorities(await window.flowline.addPrioritySubtask(priorityId, draft));
+    setSubtaskDrafts((prev) => ({ ...prev, [priorityId]: '' }));
+    onRefresh();
+  };
+
+  const handleToggleSubtask = async (subtaskId: number) => {
+    setPriorities(await window.flowline.togglePrioritySubtask(subtaskId));
+    onRefresh();
+  };
+
+  const handleDeleteSubtask = async (subtaskId: number) => {
+    setPriorities(await window.flowline.deletePrioritySubtask(subtaskId));
     onRefresh();
   };
 
@@ -344,60 +364,135 @@ export function HomeView({
                   ? Math.max(p.tracked_ms, live.active_priority.tracked_ms)
                   : p.tracked_ms;
               const isActive = p.is_done === 0 && p.is_active === 1;
+              const subs = p.subtasks ?? [];
+              const subsDone = subs.filter((s) => s.is_done === 1).length;
+              const subsOpen = Boolean(expandedPriorities[p.id]) || (isActive && subs.length > 0);
               return (
-                <div key={p.id} className="py-2.5 flex items-center justify-between gap-3 group">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePriority(p.id)}
-                      className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                        p.is_done === 1
-                          ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
-                          : 'border-white/[0.2] hover:border-[#10B981]'
-                      }`}
-                      aria-label={p.is_done === 1 ? `Mark "${p.title}" undone` : `Mark "${p.title}" done`}
-                    >
-                      {p.is_done === 1 && <Check className="w-3 h-3 stroke-[3]" />}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={p.is_done === 1}
-                      onClick={() => handleSetActivePriority(p.id)}
-                      className={`text-[13px] truncate text-left ${
-                        p.is_done === 1
-                          ? 'line-through text-[#5C6B73] cursor-default'
-                          : isActive
-                            ? 'text-[#EDF2F4] font-medium cursor-pointer'
-                            : 'text-[#C8D3D6] hover:text-[#EDF2F4] cursor-pointer'
-                      }`}
-                      title={p.is_done === 1 ? p.title : 'Click to track live productive time on this priority'}
-                    >
-                      {p.title}
-                    </button>
-                    {isActive && (
-                      <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[#10B981]/14 text-[#34D399]">
-                        Active
+                <div key={p.id} className="py-2.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-3 group">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePriority(p.id)}
+                        className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                          p.is_done === 1
+                            ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
+                            : 'border-white/[0.2] hover:border-[#10B981]'
+                        }`}
+                        aria-label={p.is_done === 1 ? `Mark "${p.title}" undone` : `Mark "${p.title}" done`}
+                      >
+                        {p.is_done === 1 && <Check className="w-3 h-3 stroke-[3]" />}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={p.is_done === 1}
+                        onClick={() => handleSetActivePriority(p.id)}
+                        className={`text-[13px] truncate text-left ${
+                          p.is_done === 1
+                            ? 'line-through text-[#5C6B73] cursor-default'
+                            : isActive
+                              ? 'text-[#EDF2F4] font-medium cursor-pointer'
+                              : 'text-[#C8D3D6] hover:text-[#EDF2F4] cursor-pointer'
+                        }`}
+                        title={p.is_done === 1 ? p.title : 'Click to track live productive time on this mission'}
+                      >
+                        {p.title}
+                      </button>
+                      {isActive && (
+                        <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[#10B981]/14 text-[#34D399]">
+                          Active
+                        </span>
+                      )}
+                      {subs.length > 0 && (
+                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] text-[#8A99A0] tabular-nums">
+                          {subsDone}/{subs.length} steps
+                        </span>
+                      )}
+                      {p.is_done === 1 && p.earned_pass_min > 0 && (
+                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] text-[#86EFAC] tabular-nums">
+                          +{p.earned_pass_min}m
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedPriorities((prev) => ({ ...prev, [p.id]: !subsOpen }))}
+                        className="text-[11px] text-[#8A99A0] hover:text-[#EDF2F4] px-1.5 py-0.5 rounded-md hover:bg-white/[0.05] cursor-pointer"
+                      >
+                        {subsOpen ? 'Hide steps' : '+ Steps'}
+                      </button>
+                      <span className="text-[12px] text-[#8A99A0] tabular-nums min-w-[38px] text-right">
+                        {liveTrackedMs > 0 ? formatDuration(liveTrackedMs) : '—'}
                       </span>
-                    )}
-                    {p.is_done === 1 && p.earned_pass_min > 0 && (
-                      <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] text-[#86EFAC] tabular-nums">
-                        +{p.earned_pass_min}m
-                      </span>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePriority(p.id)}
+                        className="p-1 rounded-md text-[#5C6B73] opacity-0 group-hover:opacity-100 hover:text-[#F87171] hover:bg-[#F87171]/10 transition-opacity cursor-pointer"
+                        aria-label={`Remove "${p.title}"`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="text-[12px] text-[#8A99A0] tabular-nums">
-                      {liveTrackedMs > 0 ? formatDuration(liveTrackedMs) : '—'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePriority(p.id)}
-                      className="p-1 rounded-md text-[#5C6B73] opacity-0 group-hover:opacity-100 hover:text-[#F87171] hover:bg-[#F87171]/10 transition-opacity cursor-pointer"
-                      aria-label={`Remove "${p.title}"`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+
+                  {subsOpen && (
+                    <div className="pl-6 flex flex-col gap-1.5 border-l border-white/[0.07] ml-2">
+                      {subs.map((sub) => (
+                        <div key={sub.id} className="flex items-center justify-between gap-2 text-[12px] group/sub">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSubtask(sub.id)}
+                            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <span
+                              className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                                sub.is_done === 1
+                                  ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
+                                  : 'border-white/[0.2] hover:border-[#10B981]'
+                              }`}
+                            >
+                              {sub.is_done === 1 && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                            </span>
+                            <span className={sub.is_done === 1 ? 'line-through text-[#5C6B73] truncate' : 'text-[#C8D3D6] truncate'}>
+                              {sub.title}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSubtask(sub.id)}
+                            className="p-0.5 rounded text-[#5C6B73] opacity-0 group-hover/sub:opacity-100 hover:text-[#F87171] cursor-pointer"
+                            aria-label={`Remove step ${sub.title}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handleAddSubtask(p.id);
+                        }}
+                        className="flex items-center gap-1.5 pt-0.5"
+                      >
+                        <input
+                          type="text"
+                          value={subtaskDrafts[p.id] ?? ''}
+                          onChange={(e) => setSubtaskDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                          placeholder="Add a subtask..."
+                          maxLength={100}
+                          className="flex-1 px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.07] focus:border-[#10B981]/50 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!(subtaskDrafts[p.id] ?? '').trim()}
+                          className="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 text-[11px] text-[#EDF2F4] cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </form>
+                    </div>
+                  )}
                 </div>
               );
             })}

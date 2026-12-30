@@ -30,6 +30,7 @@ import type {
   DailyPriority,
   DaySummary,
   Mode,
+  PrioritySubtask,
   ReportData,
   ReportRange,
   Rule,
@@ -208,6 +209,15 @@ CREATE TABLE IF NOT EXISTS daily_priorities (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS priority_subtasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  priority_id INTEGER NOT NULL REFERENCES daily_priorities(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  is_done INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_activity_start_ts ON activity_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_activity_domain ON activity_events(domain);
 CREATE INDEX IF NOT EXISTS idx_activity_app ON activity_events(app_name);
@@ -216,6 +226,7 @@ CREATE INDEX IF NOT EXISTS idx_rules_priority ON rules(priority DESC);
 CREATE INDEX IF NOT EXISTS idx_blocker_ts ON blocker_events(ts);
 CREATE INDEX IF NOT EXISTS idx_cal_events_start ON calendar_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_priorities_day ON daily_priorities(day, position);
+CREATE INDEX IF NOT EXISTS idx_subtasks_priority ON priority_subtasks(priority_id, position);
 CREATE INDEX IF NOT EXISTS idx_ctx_target ON context_classifications(target_key, item_title);
 `;
 
@@ -1445,25 +1456,43 @@ export class FlowlineDB {
     );
   }
 
+  private attachSubtasks(rows: Omit<DailyPriority, 'subtasks'>[]): DailyPriority[] {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
+    const placeholders = ids.map(() => '?').join(',');
+    const subs = this.queryAll<PrioritySubtask>(
+      `SELECT * FROM priority_subtasks WHERE priority_id IN (${placeholders}) ORDER BY position ASC, id ASC`,
+      ...ids,
+    );
+    const byPid = new Map<number, PrioritySubtask[]>();
+    for (const s of subs) {
+      const list = byPid.get(s.priority_id);
+      if (list) list.push(s);
+      else byPid.set(s.priority_id, [s]);
+    }
+    return rows.map((r) => ({ ...r, subtasks: byPid.get(r.id) ?? [] }));
+  }
+
   public getDayPriorities(dayKey: string): DailyPriority[] {
-    return this.queryAll<DailyPriority>(
+    const rows = this.queryAll<Omit<DailyPriority, 'subtasks'>>(
       'SELECT * FROM daily_priorities WHERE day = ? ORDER BY position ASC, id ASC',
       dayKey,
     );
+    return this.attachSubtasks(rows);
   }
 
   public getActivePriority(dayKey: string): DailyPriority | null {
-    return (
-      this.queryGet<DailyPriority>(
+    const row =
+      this.queryGet<Omit<DailyPriority, 'subtasks'>>(
         'SELECT * FROM daily_priorities WHERE day = ? AND is_done = 0 AND is_active = 1 ORDER BY position ASC LIMIT 1',
         dayKey,
       ) ??
-      this.queryGet<DailyPriority>(
+      this.queryGet<Omit<DailyPriority, 'subtasks'>>(
         'SELECT * FROM daily_priorities WHERE day = ? AND is_done = 0 ORDER BY position ASC, id ASC LIMIT 1',
         dayKey,
-      ) ??
-      null
-    );
+      );
+    if (!row) return null;
+    return this.attachSubtasks([row])[0] ?? null;
   }
 
   public getCarryOverPriorities(dayKey: string): DailyPriority[] {
@@ -1472,10 +1501,11 @@ export class FlowlineDB {
       dayKey,
     )?.day;
     if (!prevDay) return [];
-    return this.queryAll<DailyPriority>(
+    const rows = this.queryAll<Omit<DailyPriority, 'subtasks'>>(
       'SELECT * FROM daily_priorities WHERE day = ? AND is_done = 0 ORDER BY position ASC, id ASC LIMIT 3',
       prevDay,
     );
+    return this.attachSubtasks(rows);
   }
 
   public saveMorningPlan(dayKey: string, titles: string[]): DailyPriority[] {
@@ -1495,9 +1525,13 @@ export class FlowlineDB {
          (day, title, position, is_active, is_done, tracked_ms, earned_pass_min, completed_at, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
+      const insSub = this.db.prepare(
+        `INSERT INTO priority_subtasks (priority_id, title, is_done, position, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      );
       cleaned.forEach((title, idx) => {
         const prev = existingMap.get(title.toLowerCase());
-        ins.run(
+        const res = ins.run(
           dayKey,
           title,
           idx,
@@ -1508,6 +1542,12 @@ export class FlowlineDB {
           prev?.completed_at ?? null,
           prev?.created_at ?? now,
         );
+        const newPid = Number(res.lastInsertRowid);
+        if (prev?.subtasks?.length) {
+          prev.subtasks.forEach((sub, sIdx) => {
+            insSub.run(newPid, sub.title, sub.is_done, sIdx, sub.created_at);
+          });
+        }
       });
     });
 
@@ -1531,7 +1571,51 @@ export class FlowlineDB {
       )
       .run(dayKey, title, existing.length, hasUndoneActive ? 0 : 1, now);
     this.updateSettings({ morning_plan_dismissed_day: dayKey });
-    return this.queryGet<DailyPriority>('SELECT * FROM daily_priorities WHERE id = ?', Number(res.lastInsertRowid)) ?? null;
+    const row = this.queryGet<Omit<DailyPriority, 'subtasks'>>(
+      'SELECT * FROM daily_priorities WHERE id = ?',
+      Number(res.lastInsertRowid),
+    );
+    return row ? { ...row, subtasks: [] } : null;
+  }
+
+  public addPrioritySubtask(priorityId: number, rawTitle: string): DailyPriority[] {
+    const title = rawTitle.trim();
+    const parent = this.queryGet<{ id: number; day: string }>(
+      'SELECT id, day FROM daily_priorities WHERE id = ?',
+      priorityId,
+    );
+    if (!parent || !title) return parent ? this.getDayPriorities(parent.day) : [];
+    const count = Number(
+      this.queryGet<{ c: number }>('SELECT COUNT(*) AS c FROM priority_subtasks WHERE priority_id = ?', priorityId)?.c ?? 0,
+    );
+    this.db
+      .prepare('INSERT INTO priority_subtasks (priority_id, title, is_done, position, created_at) VALUES (?, ?, 0, ?, ?)')
+      .run(priorityId, title, count, Date.now());
+    return this.getDayPriorities(parent.day);
+  }
+
+  public togglePrioritySubtask(subtaskId: number): DailyPriority[] {
+    const sub = this.queryGet<{ id: number; priority_id: number; is_done: number }>(
+      'SELECT id, priority_id, is_done FROM priority_subtasks WHERE id = ?',
+      subtaskId,
+    );
+    if (!sub) return [];
+    const parent = this.queryGet<{ day: string }>('SELECT day FROM daily_priorities WHERE id = ?', sub.priority_id);
+    this.db
+      .prepare('UPDATE priority_subtasks SET is_done = ? WHERE id = ?')
+      .run(sub.is_done === 1 ? 0 : 1, subtaskId);
+    return parent ? this.getDayPriorities(parent.day) : [];
+  }
+
+  public deletePrioritySubtask(subtaskId: number): DailyPriority[] {
+    const sub = this.queryGet<{ id: number; priority_id: number }>(
+      'SELECT id, priority_id FROM priority_subtasks WHERE id = ?',
+      subtaskId,
+    );
+    if (!sub) return [];
+    const parent = this.queryGet<{ day: string }>('SELECT day FROM daily_priorities WHERE id = ?', sub.priority_id);
+    this.db.prepare('DELETE FROM priority_subtasks WHERE id = ?').run(subtaskId);
+    return parent ? this.getDayPriorities(parent.day) : [];
   }
 
   public setActivePriority(dayKey: string, id: number): DailyPriority[] {

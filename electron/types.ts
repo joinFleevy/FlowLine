@@ -115,6 +115,15 @@ export interface BlockerEvent {
   waited_urge_sec: number;
 }
 
+export interface PrioritySubtask {
+  id: number;
+  priority_id: number;
+  title: string;
+  is_done: number;
+  position: number;
+  created_at: number;
+}
+
 export interface DailyPriority {
   id: number;
   day: string;
@@ -126,6 +135,7 @@ export interface DailyPriority {
   earned_pass_min: number;
   completed_at: number | null;
   created_at: number;
+  subtasks: PrioritySubtask[];
 }
 
 export interface AppSettings {
@@ -241,6 +251,7 @@ export interface LiveState {
   guard_active: boolean;
   is_day_off: boolean;
   active_priority: DailyPriority | null;
+  today_priorities: DailyPriority[];
   priorities_done_count: number;
   priorities_total_count: number;
   earned_pass_min: number;
@@ -418,6 +429,8 @@ export interface FlowlineApi {
   setPillVisible: (visible: boolean) => Promise<void>;
   getPillBounds: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
   setPillPosition: (x: number, y: number) => Promise<void>;
+  setPillExpanded: (expanded: boolean, contentHeight?: number) => Promise<{ direction: 'down' | 'up' }>;
+  focusPill: () => Promise<void>;
   showDashboard: () => Promise<void>;
   showPillMenu: () => Promise<void>;
   respondBlocker: (
@@ -458,6 +471,9 @@ export interface FlowlineApi {
   setActivePriority: (day: string, id: number) => Promise<DailyPriority[]>;
   togglePriorityDone: (id: number) => Promise<DailyPriority[]>;
   deletePriority: (id: number) => Promise<DailyPriority[]>;
+  addPrioritySubtask: (priorityId: number, title: string) => Promise<DailyPriority[]>;
+  togglePrioritySubtask: (subtaskId: number) => Promise<DailyPriority[]>;
+  deletePrioritySubtask: (subtaskId: number) => Promise<DailyPriority[]>;
   toggleDayOff: (day?: string) => Promise<boolean>;
   onLiveState: (cb: (state: LiveState) => void) => () => void;
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;

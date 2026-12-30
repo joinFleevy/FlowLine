@@ -155,6 +155,46 @@ function createPillWindow(): BrowserWindow {
 }
 
 let pillSaveTimer: NodeJS.Timeout | null = null;
+let pillExpanded = false;
+let pillCollapsedBounds: { x: number; y: number; width: number; height: number } | null = null;
+let pillExpandDirection: 'down' | 'up' = 'down';
+
+function applyPillExpanded(expanded: boolean, contentHeight = 290): { direction: 'down' | 'up' } {
+  if (!pillWindow || pillWindow.isDestroyed()) return { direction: 'down' };
+  const settings = db.getSettings();
+  const baseSize = pillSizeForMode(settings.pill_mode);
+
+  if (expanded) {
+    if (!pillExpanded) {
+      const cur = pillWindow.getBounds();
+      pillCollapsedBounds = { x: cur.x, y: cur.y, width: baseSize.width, height: baseSize.height };
+    }
+    const anchor = pillCollapsedBounds ?? pillWindow.getBounds();
+    const { workArea } = screen.getDisplayMatching(anchor);
+    const expandedW = Math.max(308, baseSize.width);
+    const expandedH = Math.max(168, Math.min(430, Math.round(contentHeight)));
+
+    // Expand downward if there's room below; otherwise expand upward keeping the header pinned at the bottom
+    const fitsBelow = anchor.y + expandedH <= workArea.y + workArea.height - 8;
+    const direction: 'down' | 'up' = fitsBelow ? 'down' : 'up';
+    const rawY = direction === 'down' ? anchor.y : anchor.y + anchor.height - expandedH;
+    const clamped = clampToWorkArea(anchor.x, rawY, expandedW, expandedH);
+
+    pillExpanded = true;
+    pillExpandDirection = direction;
+    pillWindow.setFocusable(true);
+    pillWindow.setBounds({ x: clamped.x, y: clamped.y, width: expandedW, height: expandedH }, false);
+    return { direction };
+  }
+
+  pillExpanded = false;
+  pillWindow.setFocusable(false);
+  const restore = pillCollapsedBounds ?? pillWindow.getBounds();
+  const clamped = clampToWorkArea(restore.x, restore.y, baseSize.width, baseSize.height);
+  pillWindow.setBounds({ x: clamped.x, y: clamped.y, width: baseSize.width, height: baseSize.height }, false);
+  pillCollapsedBounds = null;
+  return { direction: pillExpandDirection };
+}
 
 function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
   const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
@@ -284,7 +324,10 @@ function showDashboard(): void {
 
 function setPillMode(mode: PillMode): void {
   db.updateSettings({ pill_mode: mode });
+  pillExpanded = false;
+  pillCollapsedBounds = null;
   if (pillWindow && !pillWindow.isDestroyed()) {
+    pillWindow.setFocusable(false);
     const { width, height } = pillSizeForMode(mode);
     pillWindow.setSize(width, height, true);
   }
@@ -373,13 +416,30 @@ function registerIpc(): void {
   });
   ipcMain.handle('flowline:set-pill-bounds', (_e, x: number, y: number) => {
     if (!pillWindow || pillWindow.isDestroyed()) return;
-    const { width, height } = pillSizeForMode(db.getSettings().pill_mode);
+    const cur = pillWindow.getBounds();
+    const { width, height } = pillExpanded
+      ? { width: cur.width, height: cur.height }
+      : pillSizeForMode(db.getSettings().pill_mode);
     const { x: nx, y: ny } = clampToWorkArea(x, y, width, height);
     pillWindow.setBounds({ x: nx, y: ny, width, height });
+    if (pillExpanded && pillCollapsedBounds) {
+      const baseSize = pillSizeForMode(db.getSettings().pill_mode);
+      const anchorY = pillExpandDirection === 'down' ? ny : ny + height - baseSize.height;
+      pillCollapsedBounds = { x: nx, y: anchorY, width: baseSize.width, height: baseSize.height };
+    }
     if (pillSaveTimer) clearTimeout(pillSaveTimer);
     pillSaveTimer = setTimeout(() => {
-      db.updateSettings({ pill_position: { x: nx, y: ny } });
+      const savePos = pillExpanded && pillCollapsedBounds ? { x: pillCollapsedBounds.x, y: pillCollapsedBounds.y } : { x: nx, y: ny };
+      db.updateSettings({ pill_position: savePos });
     }, 250);
+  });
+  ipcMain.handle('flowline:set-pill-expanded', (_e, expanded: boolean, contentHeight?: number) =>
+    applyPillExpanded(expanded, contentHeight),
+  );
+  ipcMain.handle('flowline:focus-pill', () => {
+    if (!pillWindow || pillWindow.isDestroyed()) return;
+    pillWindow.setFocusable(true);
+    pillWindow.focus();
   });
   ipcMain.handle('flowline:show-dashboard', () => showDashboard());
   ipcMain.handle('flowline:show-pill-menu', () => {
@@ -519,6 +579,21 @@ function registerIpc(): void {
   });
   ipcMain.handle('flowline:delete-priority', (_e, id: number) => {
     const list = db.deletePriority(id);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:add-priority-subtask', (_e, priorityId: number, title: string) => {
+    const list = db.addPrioritySubtask(priorityId, title);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:toggle-priority-subtask', (_e, subtaskId: number) => {
+    const list = db.togglePrioritySubtask(subtaskId);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:delete-priority-subtask', (_e, subtaskId: number) => {
+    const list = db.deletePrioritySubtask(subtaskId);
     tracker.emitLiveState();
     return list;
   });

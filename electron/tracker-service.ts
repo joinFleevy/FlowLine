@@ -878,9 +878,12 @@ export class TrackerService {
     const activeSession = this.db.getActiveSession();
     const priorities = this.db.getDayPriorities(todayKey);
     const activePriority = priorities.find((p) => p.is_done === 0 && p.is_active === 1) ?? priorities.find((p) => p.is_done === 0) ?? null;
-    const pendingForActive = activePriority ? (this.pendingPriorityMs.get(activePriority.id) ?? 0) : 0;
+    const prioritiesWithPending = priorities.map((p) => {
+      const pending = this.pendingPriorityMs.get(p.id) ?? 0;
+      return pending > 0 ? { ...p, tracked_ms: p.tracked_ms + pending } : p;
+    });
     const activePriorityWithPending = activePriority
-      ? { ...activePriority, tracked_ms: activePriority.tracked_ms + pendingForActive }
+      ? prioritiesWithPending.find((p) => p.id === activePriority.id) ?? activePriority
       : null;
 
     const focusSessionActive = activeSession?.kind === 'focus' && activeSession.blocker_enabled === 1;
@@ -935,6 +938,7 @@ export class TrackerService {
       guard_active: guardActive,
       is_day_off: schedule.isDayOff,
       active_priority: activePriorityWithPending,
+      today_priorities: prioritiesWithPending,
       priorities_done_count: priorities.filter((p) => p.is_done === 1).length,
       priorities_total_count: priorities.length,
       earned_pass_min: priorities.reduce((sum, p) => sum + (p.is_done ? p.earned_pass_min : 0), 0),
