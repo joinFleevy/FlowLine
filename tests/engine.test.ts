@@ -329,6 +329,7 @@ describe('title cleaning and activity kind classification', () => {
       ),
     ).toBe('Hikaru Puts Down Money vs South African Chess Hustler');
     expect(cleanWindowTitle('\u200e(6) Ahmed — Telegram', 'AyuGram.exe', null)).toBe('Ahmed');
+    expect(cleanWindowTitle('RADAN @ عزيز (885386)', 'AyuGram.exe', null)).toBe('RADAN @ عزيز');
   });
 
   it('classifies video, messaging, and work activities accurately', () => {

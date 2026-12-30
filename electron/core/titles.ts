@@ -7,6 +7,7 @@ const SITE_SUFFIX_RE =
   /\s+(?:[-—–]\s+(?:YouTube|Twitch|Netflix|Discord|Telegram|WhatsApp|Reddit|LinkedIn|GitHub|Notion|Linear|Figma|Spotify)|\/\s*X)$/i;
 
 const UNREAD_PREFIX_RE = /^(?:\(\d+\+?\)|\[\d+\+?\]|•)\s+/;
+const UNREAD_SUFFIX_RE = /\s+(?:\(\d+\+?\)|\[\d+\+?\])$/;
 const BIDI_MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
 const VIDEO_DOMAINS = new Set([
@@ -51,6 +52,7 @@ export function cleanWindowTitle(rawTitle: string, appName: string, domain: stri
   title = title.replace(BROWSER_SUFFIX_RE, '');
   title = title.replace(SITE_SUFFIX_RE, '');
   title = title.replace(UNREAD_PREFIX_RE, '');
+  title = title.replace(UNREAD_SUFFIX_RE, '');
   title = title.replace(/\s+/g, ' ').trim();
 
   if (title) return title;

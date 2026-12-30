@@ -82,6 +82,8 @@ export class TrackerService {
   private contextDwellMs = 0;
   private aiClassifyingKeys = new Set<string>();
   private aiSkippedKeys = new Set<string>();
+  private aiCallsDay = '';
+  private aiCallsToday = 0;
 
   private activeBreakPrompt: BreakPrompt | null = null;
 
@@ -551,10 +553,18 @@ export class TrackerService {
     const cacheKey = `${targetKey}|${cleaned.toLowerCase()}`;
     if (this.aiClassifyingKeys.has(cacheKey) || this.aiSkippedKeys.has(cacheKey)) return;
 
+    const today = localDayKey(Date.now());
+    if (this.aiCallsDay !== today) {
+      this.aiCallsDay = today;
+      this.aiCallsToday = 0;
+    }
+    if (this.aiCallsToday >= 25) return;
+
     this.contextDwellMs = this.contextDwellKey === cacheKey ? this.contextDwellMs + deltaMs : deltaMs;
     this.contextDwellKey = cacheKey;
     if (this.contextDwellMs < 6_000) return;
 
+    this.aiCallsToday += 1;
     this.aiClassifyingKeys.add(cacheKey);
     void classifyContextItemWithAi(this.db, { app_name: appName, domain, url, window_title: windowTitle })
       .then((saved) => {
