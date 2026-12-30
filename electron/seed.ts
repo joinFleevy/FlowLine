@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   overwork_alert: true,
   start_with_windows: false,
   openrouter_api_key: '',
-  openrouter_model: 'openai/gpt-4o-mini',
+  openrouter_model: 'nvidia/nemotron-3-ultra-550b-a55b:free',
   ai_context_classifier: true,
 };
 

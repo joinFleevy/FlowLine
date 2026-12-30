@@ -37,7 +37,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
   const [summary, setSummary] = useState<AiSummary | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [hasKey, setHasKey] = useState(true);
-  const [model, setModel] = useState('openai/gpt-4o-mini');
+  const [model, setModel] = useState('nvidia/nemotron-3-ultra-550b-a55b:free');
   const [input, setInput] = useState('');
   const [genLoading, setGenLoading] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
@@ -49,7 +49,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
     window.flowline.getAiMessages().then(setMessages);
     window.flowline.getSettings().then((s) => {
       setHasKey(Boolean(s.openrouter_api_key?.trim()));
-      setModel(s.openrouter_model || 'openai/gpt-4o-mini');
+      setModel(s.openrouter_model || 'nvidia/nemotron-3-ultra-550b-a55b:free');
     });
   }, [day]);
 

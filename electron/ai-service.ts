@@ -4,6 +4,13 @@ import type { FlowlineDB } from './db';
 import type { AiMessage, AiSummary, ContextClassification, Mode } from './types';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+export const DEFAULT_FREE_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
+const FREE_FALLBACK_MODELS = [
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'google/gemma-4-31b-it:free',
+  'openrouter/free',
+];
 
 function fmtMin(ms: number): string {
   const m = Math.round(ms / 60_000);
@@ -68,27 +75,52 @@ async function callOpenRouter(
   apiKey: string,
   model: string,
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-  opts?: { temperature?: number; maxTokens?: number },
+  opts?: { temperature?: number; maxTokens?: number; disableReasoning?: boolean },
 ): Promise<string> {
   if (!apiKey || !apiKey.trim()) {
     throw new Error('OpenRouter API key is not set. Add it in Settings → AI Coach.');
   }
 
-  const res = await fetch(OPENROUTER_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey.trim()}`,
-      'HTTP-Referer': 'https://github.com/joinFleevy/FlowLine',
-      'X-Title': 'Flowline',
-    },
-    body: JSON.stringify({
-      model: model.trim() || 'openai/gpt-4o-mini',
+  const selectedModel = model.trim() || DEFAULT_FREE_MODEL;
+  const isFree = selectedModel.endsWith(':free') || selectedModel === 'openrouter/free';
+  const fallbackChain = isFree
+    ? [selectedModel, ...FREE_FALLBACK_MODELS.filter((m) => m !== selectedModel)].slice(0, 3)
+    : undefined;
+
+  const sendRequest = async (disableReasoning: boolean) => {
+    const body: Record<string, unknown> = {
+      model: selectedModel,
       messages,
       temperature: opts?.temperature ?? 0.4,
       max_tokens: opts?.maxTokens ?? 700,
-    }),
-  });
+    };
+    if (fallbackChain && fallbackChain.length > 1) {
+      body.models = fallbackChain;
+    }
+    if (disableReasoning) {
+      body.reasoning = { enabled: false };
+    }
+    return fetch(OPENROUTER_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey.trim()}`,
+        'HTTP-Referer': 'https://github.com/joinFleevy/FlowLine',
+        'X-Title': 'Flowline',
+      },
+      body: JSON.stringify(body),
+    });
+  };
+
+  let res = await sendRequest(opts?.disableReasoning ?? true);
+  if (res.status === 400 && (opts?.disableReasoning ?? true)) {
+    const firstErr = await res.text().catch(() => '');
+    if (/reasoning/i.test(firstErr)) {
+      res = await sendRequest(false);
+    } else {
+      throw new Error(`OpenRouter error (400): ${firstErr.slice(0, 240)}`);
+    }
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -105,7 +137,7 @@ async function callOpenRouter(
 
 export async function generateDailySummary(db: FlowlineDB, day: string): Promise<AiSummary> {
   const settings = db.getSettings();
-  const model = settings.openrouter_model || 'openai/gpt-4o-mini';
+  const model = settings.openrouter_model || DEFAULT_FREE_MODEL;
   const digest = buildContextDigest(db, day);
 
   const text = await callOpenRouter(settings.openrouter_api_key, model, [
@@ -128,7 +160,7 @@ export async function sendAiChat(db: FlowlineDB, userMessage: string, anchorDay:
   if (!trimmed) throw new Error('Message cannot be empty.');
 
   const settings = db.getSettings();
-  const model = settings.openrouter_model || 'openai/gpt-4o-mini';
+  const model = settings.openrouter_model || DEFAULT_FREE_MODEL;
   const digest = buildContextDigest(db, anchorDay);
   const history = db.getAiMessages(10);
 
@@ -164,7 +196,7 @@ export async function classifyContextItemWithAi(
       ? priorities.map((p) => `${p.is_active ? '[ACTIVE] ' : ''}${p.title}`).join('; ')
       : 'Agency work, software development, design, client outreach & marketing';
 
-  const model = settings.openrouter_model || 'openai/gpt-4o-mini';
+  const model = settings.openrouter_model || DEFAULT_FREE_MODEL;
   const raw = await callOpenRouter(
     settings.openrouter_api_key,
     model,
@@ -184,7 +216,7 @@ export async function classifyContextItemWithAi(
         content: `Priorities today: ${priorityContext}\nApp: ${input.app_name}\nDomain: ${input.domain ?? 'none'}\nURL: ${input.url ?? 'none'}\nTitle: ${cleaned}`,
       },
     ],
-    { temperature: 0, maxTokens: 70 },
+    { temperature: 0, maxTokens: 120, disableReasoning: true },
   );
 
   const jsonMatch = raw.match(/\{[\s\S]*\}/);

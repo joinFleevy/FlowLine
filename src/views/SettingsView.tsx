@@ -19,10 +19,11 @@ const WEEKDAYS = [
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 const AI_MODEL_PRESETS = [
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'google/gemma-4-31b-it:free',
+  'openrouter/free',
   'openai/gpt-4o-mini',
-  'google/gemini-3.1-flash-lite',
-  'deepseek/deepseek-v3.2',
-  'google/gemini-3-flash-preview',
 ];
 
 interface SettingsViewProps {
