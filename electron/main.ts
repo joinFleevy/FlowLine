@@ -139,11 +139,12 @@ function createPillWindow(): BrowserWindow {
 
   win.setMenu(null);
   win.setMenuBarVisibility(false);
-  win.setAlwaysOnTop(true, 'floating');
+  win.setAlwaysOnTop(true, 'screen-saver');
   const hwnd = getWin32Hwnd(win);
   tracker?.registerFramelessWindow(hwnd);
   win.on('blur', () => {
     pillInputFocused = false;
+    if (!win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
   });
   win.on('closed', () => tracker?.unregisterFramelessWindow(hwnd));
   win.loadURL(getRendererUrl('/pill'));
@@ -153,6 +154,7 @@ function createPillWindow(): BrowserWindow {
     setTimeout(() => {
       if (!win.isDestroyed() && db.getSettings().pill_visible) {
         win.showInactive();
+        win.setAlwaysOnTop(true, 'screen-saver');
         startPillHoverLoop();
       }
     }, 80);
@@ -193,6 +195,7 @@ function setPillBoundsIfChanged(next: { x: number; y: number; width: number; hei
     return;
   }
   pillWindow.setBounds(next, false);
+  pillWindow.setAlwaysOnTop(true, 'screen-saver');
 }
 
 function emitPillState(): void {
@@ -419,6 +422,9 @@ function showDashboard(): void {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+  if (pillWindow && !pillWindow.isDestroyed() && pillWindow.isVisible()) {
+    pillWindow.setAlwaysOnTop(true, 'screen-saver');
+  }
 }
 
 function setPillMode(mode: PillMode): void {
@@ -526,6 +532,7 @@ function registerIpc(): void {
     const { width, height } = { width: cur.width, height: cur.height };
     const { x: nx, y: ny } = clampToWorkArea(x, y, width, height);
     pillWindow.setBounds({ x: nx, y: ny, width, height }, false);
+    pillWindow.setAlwaysOnTop(true, 'screen-saver');
     if (pillExpanded && pillCollapsedBounds) {
       const baseSize = pillSizeForMode(db.getSettings().pill_mode);
       const anchorY = pillExpandDirection === 'down' ? ny : ny + height - baseSize.height;

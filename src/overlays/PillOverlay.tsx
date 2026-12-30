@@ -34,7 +34,15 @@ export function PillOverlay() {
   const [newSubtask, setNewSubtask] = useState('');
   const [newMission, setNewMission] = useState('');
 
-  const dragRef = useRef<{ startX: number; startY: number; winX: number; winY: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    winX: number | null;
+    winY: number | null;
+    moved: boolean;
+  } | null>(null);
   const lastMetricsRef = useRef<string>('');
 
   useEffect(() => {
@@ -113,28 +121,44 @@ export function PillOverlay() {
     window.flowline.showPillMenu();
   };
 
-  const onHeaderPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
+  const onHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest('button, input')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const bounds = await window.flowline.getPillBounds();
-    if (!bounds) return;
-    dragRef.current = {
+    const drag = {
       startX: e.screenX,
       startY: e.screenY,
-      winX: bounds.x,
-      winY: bounds.y,
+      lastX: e.screenX,
+      lastY: e.screenY,
+      winX: null as number | null,
+      winY: null as number | null,
       moved: false,
     };
+    dragRef.current = drag;
+    void window.flowline.getPillBounds().then((bounds) => {
+      if (!bounds || dragRef.current !== drag) return;
+      drag.winX = bounds.x;
+      drag.winY = bounds.y;
+      if (drag.moved) {
+        void window.flowline.setPillPosition(
+          bounds.x + (drag.lastX - drag.startX),
+          bounds.y + (drag.lastY - drag.startY),
+        );
+      }
+    });
   };
 
   const onHeaderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
+    drag.lastX = e.screenX;
+    drag.lastY = e.screenY;
     const dx = e.screenX - drag.startX;
     const dy = e.screenY - drag.startY;
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
-    window.flowline.setPillPosition(drag.winX + dx, drag.winY + dy);
+    if (drag.winX !== null && drag.winY !== null) {
+      void window.flowline.setPillPosition(drag.winX + dx, drag.winY + dy);
+    }
   };
 
   const onHeaderPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
