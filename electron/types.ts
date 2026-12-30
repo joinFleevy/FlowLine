@@ -337,6 +337,7 @@ export interface ReportData {
   totals: {
     focus_ms: number;
     work_ms: number;
+    neutral_ms: number;
     distraction_ms: number;
     break_ms: number;
     meeting_ms: number;
@@ -344,6 +345,26 @@ export interface ReportData {
     context_switches: number;
     avg_focus_score: number | null;
   };
+  previous_totals: {
+    focus_ms: number;
+    work_ms: number;
+    distraction_ms: number;
+    context_switches: number;
+    avg_focus_score: number | null;
+  };
+  insights: {
+    active_days: number;
+    avg_daily_focus_ms: number;
+    longest_streak_ms: number;
+    focus_sessions_count: number;
+    peak_focus_hour: { hour: number; focus_min: number } | null;
+    worst_leak_hour: { hour: number; distraction_min: number } | null;
+    priorities_done: number;
+    priorities_total: number;
+    blocker_saves: number;
+    blocker_triggers: number;
+  };
+  daily_priorities: Record<string, { done: number; total: number }>;
   categories: Array<{
     category_id: number;
     slug: string;
@@ -359,6 +380,8 @@ export interface ReportData {
     work_min: number;
     distraction_min: number;
   }>;
+  top_productive: AppStat[];
+  top_wasters: AppStat[];
   top_apps: AppStat[];
   activity_breakdown: ActivityBreakdownItem[];
 }

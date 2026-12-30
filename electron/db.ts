@@ -1196,14 +1196,70 @@ export class FlowlineDB {
     }
 
     const scores = dailySeries.map((d) => d.focus_score).filter((s): s is number => s !== null);
+    const activeDaysList = dailySeries.filter((d) => d.work_ms + d.distraction_ms > 0);
+    const totalFocusMs = dailySeries.reduce((s, d) => s + d.focus_ms, 0);
+
+    // Previous period totals (same length immediately preceding startDay) for period-over-period deltas
+    const prevStartDay = shiftDayKey(startDay, -numDays);
+    const prevSeries: DailyMetrics[] = [];
+    for (let i = 0; i < numDays; i++) {
+      prevSeries.push(this.getDailyMetrics(shiftDayKey(prevStartDay, i)));
+    }
+    const prevScores = prevSeries.map((d) => d.focus_score).filter((s): s is number => s !== null);
+
+    // Priorities & blocker stats inside the selected range
+    const priRows = this.queryAll<{ day: string; is_done: number }>(
+      'SELECT day, is_done FROM daily_priorities WHERE day >= ? AND day <= ?',
+      startDay,
+      anchorDay,
+    );
+    const dailyPriorities: Record<string, { done: number; total: number }> = {};
+    let prioritiesDone = 0;
+    for (const pr of priRows) {
+      if (!dailyPriorities[pr.day]) dailyPriorities[pr.day] = { done: 0, total: 0 };
+      dailyPriorities[pr.day].total += 1;
+      if (pr.is_done === 1) {
+        dailyPriorities[pr.day].done += 1;
+        prioritiesDone += 1;
+      }
+    }
+
+    const focusSessionsCount = Number(
+      this.queryGet<{ c: number }>(
+        "SELECT COUNT(*) AS c FROM sessions WHERE kind = 'focus' AND start_ts >= ? AND start_ts <= ?",
+        startTs,
+        endTs,
+      )?.c ?? 0,
+    );
+
+    const blockerRows = this.queryAll<{ action: BlockerAction }>(
+      'SELECT action FROM blocker_events WHERE ts >= ? AND ts <= ?',
+      startTs,
+      endTs,
+    );
+    const blockerTriggers = blockerRows.filter((b) => b.action === 'triggered').length;
+    const blockerSaves = blockerRows.filter((b) => b.action === 'back_to_work' || b.action === 'auto_minimized').length;
+
+    const peakHours = hourBuckets.map((b) => ({
+      hour: b.hour,
+      focus_min: Math.round(b.focus_ms / 60_000),
+      work_min: Math.round(b.work_ms / 60_000),
+      distraction_min: Math.round(b.distraction_ms / 60_000),
+    }));
+
+    const bestFocusBucket = [...peakHours].sort((a, b) => b.focus_min - a.focus_min)[0];
+    const worstLeakBucket = [...peakHours].sort((a, b) => b.distraction_min - a.distraction_min)[0];
+    const allApps = this.aggregateApps(startTs, endTs);
+
     return {
       range,
       start_day: startDay,
       end_day: anchorDay,
       daily_series: dailySeries,
       totals: {
-        focus_ms: dailySeries.reduce((s, d) => s + d.focus_ms, 0),
+        focus_ms: totalFocusMs,
         work_ms: dailySeries.reduce((s, d) => s + d.work_ms, 0),
+        neutral_ms: dailySeries.reduce((s, d) => s + d.neutral_ms, 0),
         distraction_ms: dailySeries.reduce((s, d) => s + d.distraction_ms, 0),
         break_ms: dailySeries.reduce((s, d) => s + d.break_ms, 0),
         meeting_ms: dailySeries.reduce((s, d) => s + d.meeting_ms, 0),
@@ -1211,14 +1267,37 @@ export class FlowlineDB {
         context_switches: dailySeries.reduce((s, d) => s + d.context_switches, 0),
         avg_focus_score: scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
       },
+      previous_totals: {
+        focus_ms: prevSeries.reduce((s, d) => s + d.focus_ms, 0),
+        work_ms: prevSeries.reduce((s, d) => s + d.work_ms, 0),
+        distraction_ms: prevSeries.reduce((s, d) => s + d.distraction_ms, 0),
+        context_switches: prevSeries.reduce((s, d) => s + d.context_switches, 0),
+        avg_focus_score: prevScores.length > 0 ? Math.round(prevScores.reduce((a, b) => a + b, 0) / prevScores.length) : null,
+      },
+      insights: {
+        active_days: activeDaysList.length,
+        avg_daily_focus_ms: activeDaysList.length > 0 ? Math.round(totalFocusMs / activeDaysList.length) : 0,
+        longest_streak_ms: dailySeries.reduce((max, d) => Math.max(max, d.longest_streak_ms), 0),
+        focus_sessions_count: focusSessionsCount,
+        peak_focus_hour:
+          bestFocusBucket && bestFocusBucket.focus_min > 0
+            ? { hour: bestFocusBucket.hour, focus_min: bestFocusBucket.focus_min }
+            : null,
+        worst_leak_hour:
+          worstLeakBucket && worstLeakBucket.distraction_min > 0
+            ? { hour: worstLeakBucket.hour, distraction_min: worstLeakBucket.distraction_min }
+            : null,
+        priorities_done: prioritiesDone,
+        priorities_total: priRows.length,
+        blocker_saves: blockerSaves,
+        blocker_triggers: blockerTriggers,
+      },
+      daily_priorities: dailyPriorities,
       categories: this.aggregateCategories(startTs, endTs),
-      peak_hours: hourBuckets.map((b) => ({
-        hour: b.hour,
-        focus_min: Math.round(b.focus_ms / 60_000),
-        work_min: Math.round(b.work_ms / 60_000),
-        distraction_min: Math.round(b.distraction_ms / 60_000),
-      })),
-      top_apps: this.aggregateApps(startTs, endTs).slice(0, 25),
+      peak_hours: peakHours,
+      top_productive: allApps.filter((a) => a.mode === 'focus').slice(0, 8),
+      top_wasters: allApps.filter((a) => a.mode === 'distraction').slice(0, 8),
+      top_apps: allApps.slice(0, 25),
       activity_breakdown: this.aggregateActivityBreakdown(startTs, endTs),
     };
   }
