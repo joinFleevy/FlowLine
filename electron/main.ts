@@ -125,7 +125,7 @@ function createPillWindow(): BrowserWindow {
     roundedCorners: true,
     autoHideMenuBar: true,
     skipTaskbar: true,
-    focusable: false,
+    focusable: true,
     hasShadow: false,
     show: false,
     backgroundColor: '#111618',
@@ -142,6 +142,9 @@ function createPillWindow(): BrowserWindow {
   win.setAlwaysOnTop(true, 'floating');
   const hwnd = getWin32Hwnd(win);
   tracker?.registerFramelessWindow(hwnd);
+  win.on('blur', () => {
+    pillInputFocused = false;
+  });
   win.on('closed', () => tracker?.unregisterFramelessWindow(hwnd));
   win.loadURL(getRendererUrl('/pill'));
 
@@ -232,11 +235,7 @@ function setPillExpandedState(expanded: boolean): void {
 
   const wasExpanded = pillExpanded;
   pillExpanded = false;
-  if (pillInputFocused) {
-    pillInputFocused = false;
-    pillWindow.blur();
-    pillWindow.setFocusable(false);
-  }
+  pillInputFocused = false;
   const restore = pillCollapsedBounds ?? pillWindow.getBounds();
   const clamped = clampToWorkArea(restore.x, restore.y, targetCollapsedW, baseSize.height);
   setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: targetCollapsedW, height: baseSize.height });
@@ -428,7 +427,6 @@ function setPillMode(mode: PillMode): void {
   pillInputFocused = false;
   pillCollapsedBounds = null;
   if (pillWindow && !pillWindow.isDestroyed()) {
-    pillWindow.setFocusable(false);
     const { width, height } = pillSizeForMode(mode);
     pillWindow.setSize(width, height, true);
     emitPillState();
@@ -547,20 +545,11 @@ function registerIpc(): void {
     pillDesiredExpandedH = nextH;
     if (changed) setPillExpandedState(pillExpanded);
   });
+  ipcMain.handle('flowline:set-pill-input-focused', (_e, focused: boolean) => {
+    pillInputFocused = Boolean(focused);
+  });
   ipcMain.handle('flowline:collapse-pill', () => {
     setPillExpandedState(false);
-  });
-  ipcMain.handle('flowline:focus-pill', () => {
-    if (!pillWindow || pillWindow.isDestroyed()) return;
-    pillInputFocused = true;
-    pillWindow.setFocusable(true);
-    pillWindow.focus();
-  });
-  ipcMain.handle('flowline:blur-pill', () => {
-    if (!pillWindow || pillWindow.isDestroyed()) return;
-    pillInputFocused = false;
-    pillWindow.blur();
-    pillWindow.setFocusable(false);
   });
   ipcMain.handle('flowline:show-dashboard', () => showDashboard());
   ipcMain.handle('flowline:show-pill-menu', () => {

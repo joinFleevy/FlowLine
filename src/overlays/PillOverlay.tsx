@@ -58,17 +58,11 @@ export function PillOverlay() {
     ? 'Today'
     : live.is_day_off
       ? 'Day Off'
-      : session
-        ? session.kind === 'focus'
-          ? activePriority?.title || session.goal || 'Focus'
-          : session.kind === 'break'
-            ? 'Break'
-            : 'Meeting'
-        : live.status === 'distracted'
-          ? 'Distracted'
-          : live.status === 'idle'
-            ? 'Away'
-            : activePriority?.title || 'Today';
+      : session?.kind === 'break'
+        ? 'Break'
+        : session?.kind === 'meeting'
+          ? 'Meeting'
+          : activePriority?.title || session?.goal || 'Today';
 
   const desiredWidth = computePillWidth(primaryLabel);
   const desiredHeight = computeDropdownHeight(activePriority);
@@ -168,24 +162,18 @@ export function PillOverlay() {
     setNewMission('');
   };
 
-  const handleInputPointerDown = async (e: React.PointerEvent<HTMLInputElement>) => {
-    const el = e.currentTarget;
-    await window.flowline.focusPill();
-    el.focus();
-  };
-
   const handleInputFocus = () => {
-    void window.flowline.focusPill();
+    void window.flowline.setPillInputFocused(true);
   };
 
   const handleInputBlur = () => {
-    void window.flowline.blurPill();
+    void window.flowline.setPillInputFocused(false);
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.currentTarget.blur();
-      void window.flowline.blurPill();
+      void window.flowline.setPillInputFocused(false);
       void window.flowline.collapsePill();
     }
   };
@@ -325,7 +313,6 @@ export function PillOverlay() {
               type="text"
               value={newSubtask}
               onChange={(e) => setNewSubtask(e.target.value)}
-              onPointerDown={handleInputPointerDown}
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}
@@ -350,7 +337,6 @@ export function PillOverlay() {
               type="text"
               value={newMission}
               onChange={(e) => setNewMission(e.target.value)}
-              onPointerDown={handleInputPointerDown}
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}
