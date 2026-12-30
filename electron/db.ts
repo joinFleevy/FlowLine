@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (filename: string) => SqliteDb;
 };
 
-import { matchActivityRule } from './core/rules';
+import { buildTargetKey, matchActivityRule, normalizeUrlPath } from './core/rules';
 import { computeFocusScore } from './core/scorer';
 import { dayRangeBounds, IGNORED_SHELL_APPS, isIgnoredShellApp, isInternalFlowlineWindow, localDayKey, shiftDayKey } from './core/sessions';
 import { classifyActivityKind, cleanWindowTitle } from './core/titles';
@@ -25,6 +25,7 @@ import type {
   CalendarFeed,
   CalendarProvider,
   Category,
+  ContextClassification,
   DailyMetrics,
   DailyPriority,
   DaySummary,
@@ -81,7 +82,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE TABLE IF NOT EXISTS rules (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  match_type TEXT NOT NULL CHECK (match_type IN ('app', 'domain', 'title_keyword')),
+  match_type TEXT NOT NULL CHECK (match_type IN ('app', 'domain', 'url_path', 'title_keyword')),
   pattern TEXT NOT NULL,
   domain_scope TEXT,
   category_id INTEGER NOT NULL REFERENCES categories(id),
@@ -130,8 +131,21 @@ CREATE TABLE IF NOT EXISTS blocker_events (
   session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL,
   app_name TEXT NOT NULL,
   domain TEXT,
-  action TEXT NOT NULL CHECK (action IN ('triggered', 'back_to_work', 'allowlisted', 'session_ended', 'blocker_disabled', 'auto_minimized')),
+  action TEXT NOT NULL CHECK (action IN ('triggered', 'back_to_work', 'allowlisted', 'work_pass', 'session_ended', 'blocker_disabled', 'auto_minimized')),
   waited_urge_sec INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS context_classifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_key TEXT NOT NULL,
+  item_title TEXT NOT NULL,
+  url_path TEXT,
+  mode TEXT NOT NULL CHECK (mode IN ('focus', 'neutral', 'distraction')),
+  category_slug TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('manual', 'ai')),
+  reason TEXT,
+  updated_at INTEGER NOT NULL,
+  UNIQUE(target_key, item_title)
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -202,6 +216,7 @@ CREATE INDEX IF NOT EXISTS idx_rules_priority ON rules(priority DESC);
 CREATE INDEX IF NOT EXISTS idx_blocker_ts ON blocker_events(ts);
 CREATE INDEX IF NOT EXISTS idx_cal_events_start ON calendar_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_priorities_day ON daily_priorities(day, position);
+CREATE INDEX IF NOT EXISTS idx_ctx_target ON context_classifications(target_key, item_title);
 `;
 
 export class FlowlineDB {
@@ -216,6 +231,8 @@ export class FlowlineDB {
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.db.exec('PRAGMA busy_timeout = 5000;');
     this.db.exec(SCHEMA_SQL);
+    this.migrateRulesTableForUrlPath();
+    this.migrateBlockerEventsTable();
     this.seedIfEmpty();
     this.migrateCategoryColors();
     this.ensureNewSeededRules();
@@ -244,6 +261,66 @@ export class FlowlineDB {
 
   public close(): void {
     this.db.close();
+  }
+
+  private migrateRulesTableForUrlPath(): void {
+    const row = this.queryGet<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'rules'");
+    if (!row?.sql || row.sql.includes("'url_path'")) return;
+    this.db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      this.withTx(() => {
+        this.db.exec(`
+          CREATE TABLE rules_v2 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            match_type TEXT NOT NULL CHECK (match_type IN ('app', 'domain', 'url_path', 'title_keyword')),
+            pattern TEXT NOT NULL,
+            domain_scope TEXT,
+            category_id INTEGER NOT NULL REFERENCES categories(id),
+            mode TEXT NOT NULL CHECK (mode IN ('focus', 'neutral', 'distraction')),
+            block_policy TEXT NOT NULL DEFAULT 'never' CHECK (block_policy IN ('never', 'focus_only', 'always')),
+            priority INTEGER NOT NULL DEFAULT 100,
+            is_seeded INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            UNIQUE(match_type, pattern, domain_scope)
+          );
+          INSERT INTO rules_v2 (id, match_type, pattern, domain_scope, category_id, mode, block_policy, priority, is_seeded, created_at)
+          SELECT id, match_type, pattern, domain_scope, category_id, mode, block_policy, priority, is_seeded, created_at FROM rules;
+          DROP TABLE rules;
+          ALTER TABLE rules_v2 RENAME TO rules;
+          CREATE INDEX IF NOT EXISTS idx_rules_priority ON rules(priority DESC);
+        `);
+      });
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
+
+  private migrateBlockerEventsTable(): void {
+    const row = this.queryGet<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'blocker_events'");
+    if (!row?.sql || row.sql.includes("'work_pass'")) return;
+    this.db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      this.withTx(() => {
+        this.db.exec(`
+          CREATE TABLE blocker_events_v2 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts INTEGER NOT NULL,
+            session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL,
+            app_name TEXT NOT NULL,
+            domain TEXT,
+            action TEXT NOT NULL CHECK (action IN ('triggered', 'back_to_work', 'allowlisted', 'work_pass', 'session_ended', 'blocker_disabled', 'auto_minimized')),
+            waited_urge_sec INTEGER NOT NULL DEFAULT 0
+          );
+          INSERT INTO blocker_events_v2 (id, ts, session_id, app_name, domain, action, waited_urge_sec)
+          SELECT id, ts, session_id, app_name, domain, action, waited_urge_sec FROM blocker_events;
+          DROP TABLE blocker_events;
+          ALTER TABLE blocker_events_v2 RENAME TO blocker_events;
+          CREATE INDEX IF NOT EXISTS idx_blocker_ts ON blocker_events(ts);
+        `);
+      });
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON;');
+    }
   }
 
   private migrateCategoryColors(): void {
@@ -369,7 +446,13 @@ export class FlowlineDB {
     const domainScope = input.domain_scope ? input.domain_scope.trim().toLowerCase() : null;
     const priority =
       input.priority ??
-      (input.match_type === 'title_keyword' ? 200 : input.match_type === 'domain' ? 130 : 110);
+      (input.match_type === 'url_path'
+        ? 220
+        : input.match_type === 'title_keyword'
+          ? 200
+          : input.match_type === 'domain'
+            ? 130
+            : 110);
 
     let ruleId: number;
     if (input.id) {
@@ -427,13 +510,15 @@ export class FlowlineDB {
     const { startTs, endTs } = dayRangeBounds(dayKey);
     const rules = this.getRules();
     const cats = this.getCategories();
+    const contextMap = this.getContextClassificationMap();
     const rows = this.queryAll<{
       id: number;
       app_name: string;
       domain: string | null;
+      url: string | null;
       window_title: string;
     }>(
-      `SELECT id, app_name, domain, window_title
+      `SELECT id, app_name, domain, url, window_title
        FROM activity_events
        WHERE start_ts >= ? AND start_ts <= ? AND mode != 'idle'`,
       startTs,
@@ -443,10 +528,76 @@ export class FlowlineDB {
     const update = this.db.prepare('UPDATE activity_events SET category_id = ?, mode = ? WHERE id = ?');
     this.withTx(() => {
       for (const row of rows) {
-        const m = matchActivityRule(row, rules, cats);
+        const m = matchActivityRule(row, rules, cats, contextMap);
         update.run(m.category_id, m.mode, row.id);
       }
     });
+  }
+
+  public getContextClassifications(): ContextClassification[] {
+    return this.queryAll<ContextClassification>(
+      'SELECT * FROM context_classifications ORDER BY updated_at DESC LIMIT 500',
+    );
+  }
+
+  public getContextClassificationMap(): Map<string, ContextClassification> {
+    const rows = this.queryAll<ContextClassification>('SELECT * FROM context_classifications');
+    const map = new Map<string, ContextClassification>();
+    for (const r of rows) {
+      map.set(`${r.target_key}|${r.item_title.toLowerCase()}`, r);
+    }
+    return map;
+  }
+
+  public upsertContextClassification(input: {
+    app_name: string;
+    domain: string | null;
+    title: string;
+    url?: string | null;
+    mode: Mode;
+    category_slug?: string;
+    source: 'manual' | 'ai';
+    reason?: string | null;
+  }): ContextClassification {
+    const targetKey = buildTargetKey(input.app_name, input.domain);
+    const cleanedTitle = cleanWindowTitle(input.title, input.app_name, input.domain).trim();
+    const itemTitle = cleanedTitle || input.title.trim() || input.domain || input.app_name;
+    const urlPath = normalizeUrlPath(input.url);
+    const categorySlug =
+      input.category_slug ??
+      (input.mode === 'distraction' ? 'distractions' : input.mode === 'focus' ? 'writing' : 'browsing');
+    const now = Date.now();
+
+    this.db
+      .prepare(
+        `INSERT INTO context_classifications (target_key, item_title, url_path, mode, category_slug, source, reason, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(target_key, item_title) DO UPDATE SET
+           url_path = COALESCE(excluded.url_path, context_classifications.url_path),
+           mode = excluded.mode,
+           category_slug = excluded.category_slug,
+           source = excluded.source,
+           reason = excluded.reason,
+           updated_at = excluded.updated_at`,
+      )
+      .run(targetKey, itemTitle, urlPath, input.mode, categorySlug, input.source, input.reason ?? null, now);
+
+    const today = localDayKey(now);
+    this.retagDayEvents(today);
+    this.recomputeDailyMetrics(today);
+
+    return this.queryGet<ContextClassification>(
+      'SELECT * FROM context_classifications WHERE target_key = ? AND item_title = ?',
+      targetKey,
+      itemTitle,
+    )!;
+  }
+
+  public deleteContextClassification(id: number): void {
+    this.db.prepare('DELETE FROM context_classifications WHERE id = ?').run(id);
+    const today = localDayKey(Date.now());
+    this.retagDayEvents(today);
+    this.recomputeDailyMetrics(today);
   }
 
   public getSettings(): AppSettings {
@@ -759,9 +910,10 @@ export class FlowlineDB {
     );
   }
 
-  private aggregateApps(startTs: number, endTs: number): AppStat[] {
+  private aggregateApps(startTs: number, endTs: number, splitByMode = true): AppStat[] {
     const rules = this.getRules();
     const cats = this.getCategories();
+    const contextMap = this.getContextClassificationMap();
     const rows = this.queryAll<{
       app_name: string;
       domain: string | null;
@@ -783,13 +935,22 @@ export class FlowlineDB {
       endTs,
     );
 
-    const map = new Map<string, { stat: AppStat; titles: Map<string, AppTitleDetail> }>();
+    const map = new Map<string, { baseKey: string; bucket: 'work' | 'distraction'; stat: AppStat; titles: Map<string, AppTitleDetail> }>();
+    const baseBuckets = new Map<string, Set<'work' | 'distraction'>>();
+
     for (const r of rows) {
       if (isInternalFlowlineWindow(r.app_name, r.window_title) || isIgnoredShellApp(r.app_name)) continue;
-      const key = r.domain ? `domain:${r.domain}` : `app:${r.app_name.toLowerCase()}`;
+      const baseKey = buildTargetKey(r.app_name, r.domain);
+      const bucket: 'work' | 'distraction' = r.mode === 'distraction' ? 'distraction' : 'work';
+      const key = splitByMode ? `${baseKey}::${bucket}` : baseKey;
       const cleanedTitle = cleanWindowTitle(r.window_title, r.app_name, r.domain);
-      const entry = map.get(key);
+      const ctx = contextMap.get(`${baseKey}|${cleanedTitle.toLowerCase()}`);
+      const overrideSource = ctx?.source ?? null;
 
+      if (!baseBuckets.has(baseKey)) baseBuckets.set(baseKey, new Set());
+      baseBuckets.get(baseKey)!.add(bucket);
+
+      const entry = map.get(key);
       if (entry) {
         entry.stat.total_ms += r.duration_ms;
         entry.stat.sessions_count += 1;
@@ -798,23 +959,41 @@ export class FlowlineDB {
           entry.stat.category_id = r.category_id;
           entry.stat.category_name = r.category_name ?? entry.stat.category_name;
           entry.stat.category_color = r.category_color ?? entry.stat.category_color;
-          entry.stat.mode = r.mode;
+          if (r.mode === 'focus' || entry.stat.mode !== 'focus') entry.stat.mode = r.mode;
         }
         const tEntry = entry.titles.get(cleanedTitle);
         if (tEntry) {
           tEntry.total_ms += r.duration_ms;
           tEntry.visits += 1;
+          tEntry.mode = r.mode;
+          tEntry.override_source = overrideSource;
           if (!tEntry.url && r.url) tEntry.url = r.url;
         } else {
-          entry.titles.set(cleanedTitle, { title: cleanedTitle, url: r.url, total_ms: r.duration_ms, visits: 1 });
+          entry.titles.set(cleanedTitle, {
+            title: cleanedTitle,
+            url: r.url,
+            total_ms: r.duration_ms,
+            visits: 1,
+            mode: r.mode,
+            override_source: overrideSource,
+          });
         }
         continue;
       }
 
-      const matched = matchActivityRule(r, rules, cats);
+      const matched = matchActivityRule(r, rules, cats, contextMap);
       const titles = new Map<string, AppTitleDetail>();
-      titles.set(cleanedTitle, { title: cleanedTitle, url: r.url, total_ms: r.duration_ms, visits: 1 });
+      titles.set(cleanedTitle, {
+        title: cleanedTitle,
+        url: r.url,
+        total_ms: r.duration_ms,
+        visits: 1,
+        mode: r.mode,
+        override_source: overrideSource,
+      });
       map.set(key, {
+        baseKey,
+        bucket,
         stat: {
           key,
           app_name: r.app_name,
@@ -825,7 +1004,7 @@ export class FlowlineDB {
           category_name: r.category_name ?? matched.category_name,
           category_color: r.category_color ?? matched.category_color,
           mode: r.mode,
-          block_policy: matched.block_policy,
+          block_policy: bucket === 'distraction' ? matched.block_policy : 'never',
           last_title: cleanedTitle,
           details: [],
         },
@@ -834,10 +1013,14 @@ export class FlowlineDB {
     }
 
     return [...map.values()]
-      .map(({ stat, titles }) => ({
-        ...stat,
-        details: [...titles.values()].sort((a, b) => b.total_ms - a.total_ms).slice(0, 8),
-      }))
+      .map(({ baseKey, bucket, stat, titles }) => {
+        const isSplit = splitByMode && (baseBuckets.get(baseKey)?.size ?? 0) > 1;
+        return {
+          ...stat,
+          split_label: isSplit ? (bucket === 'distraction' ? ('Distracting' as const) : ('Work' as const)) : undefined,
+          details: [...titles.values()].sort((a, b) => b.total_ms - a.total_ms).slice(0, 8),
+        };
+      })
       .sort((a, b) => b.total_ms - a.total_ms);
   }
 
@@ -900,7 +1083,7 @@ export class FlowlineDB {
   }
 
   public getObservedApps(): AppStat[] {
-    return this.aggregateApps(Date.now() - 30 * 86_400_000, Date.now() + 86_400_000);
+    return this.aggregateApps(Date.now() - 30 * 86_400_000, Date.now() + 86_400_000, false);
   }
 
   public getWastedTodayForTarget(appName: string, domain: string | null): number {

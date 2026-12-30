@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { displayTarget, formatDuration } from '../lib/format';
-import type { AppStat, BlockPolicy, Category, MatchType, Mode, Rule } from '../types/flowline';
+import type { AppStat, BlockPolicy, Category, ContextClassification, MatchType, Mode, Rule } from '../types/flowline';
 
 interface RulesViewProps {
   refreshTick: number;
@@ -9,24 +9,26 @@ interface RulesViewProps {
 }
 
 export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
-  const [tab, setTab] = useState<'observed' | 'rules'>('observed');
+  const [tab, setTab] = useState<'observed' | 'rules' | 'learned'>('observed');
   const [observed, setObserved] = useState<AppStat[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
+  const [learned, setLearned] = useState<ContextClassification[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [matchType, setMatchType] = useState<MatchType>('domain');
+  const [matchType, setMatchType] = useState<MatchType>('url_path');
   const [pattern, setPattern] = useState('');
   const [domainScope, setDomainScope] = useState('');
   const [categoryId, setCategoryId] = useState<number>(1);
-  const [mode, setMode] = useState<Mode>('distraction');
-  const [blockPolicy, setBlockPolicy] = useState<BlockPolicy>('focus_only');
+  const [mode, setMode] = useState<Mode>('focus');
+  const [blockPolicy, setBlockPolicy] = useState<BlockPolicy>('never');
 
   useEffect(() => {
     window.flowline.getObservedApps().then(setObserved);
     window.flowline.getRules().then(setRules);
+    window.flowline.getContextClassifications().then(setLearned);
     window.flowline.getCategories().then((cats) => {
       setCategories(cats);
       if (cats.length > 0) setCategoryId((prev) => prev || cats[0].id);
@@ -54,6 +56,13 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       r.pattern.toLowerCase().includes(q) ||
       (r.domain_scope ?? '').toLowerCase().includes(q) ||
       (r.category_name ?? '').toLowerCase().includes(q),
+  );
+  const filteredLearned = learned.filter(
+    (c) =>
+      !q ||
+      c.item_title.toLowerCase().includes(q) ||
+      c.target_key.toLowerCase().includes(q) ||
+      (c.reason ?? '').toLowerCase().includes(q),
   );
 
   const updateObserved = async (
@@ -121,16 +130,16 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
   return (
     <div className="max-w-[1040px] mx-auto flex flex-col gap-4">
       <p className="text-[13px] text-[#8A99A0]">
-        Choose which apps and websites count as Productive, Neutral, or Distracting. Changing a category updates today&apos;s stats right away.
+        Control how apps, domains, URL paths (like <code className="text-[#EDF2F4]">instagram.com/direct</code> vs <code className="text-[#EDF2F4]">instagram.com/reels</code>), and AI-learned pages are classified.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-[#0F1315] border border-white/[0.065] rounded-xl p-1">
+        <div className="flex items-center gap-1 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1">
           <button
             type="button"
             onClick={() => setTab('observed')}
             className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === 'observed' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8D9A9E] hover:text-[#EEF2F3]'
+              tab === 'observed' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
             }`}
           >
             Observed Apps ({observed.length})
@@ -139,10 +148,19 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('rules')}
             className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === 'rules' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8D9A9E] hover:text-[#EEF2F3]'
+              tab === 'rules' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
             }`}
           >
             All Rules ({rules.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('learned')}
+            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+              tab === 'learned' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+            }`}
+          >
+            Learned Items ({learned.length})
           </button>
         </div>
 
@@ -249,8 +267,14 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                       {r.pattern}
                       {r.domain_scope && <span className="ml-2 text-[11px] text-[#8D9A9E]">on {r.domain_scope}</span>}
                     </td>
-                    <td data-label="Type" className="text-[#8D9A9E] text-[12px]">
-                      {r.match_type === 'title_keyword' ? 'Title Keyword' : r.match_type === 'domain' ? 'Domain' : 'App'}
+                    <td data-label="Type" className="text-[#8A99A0] text-[12px]">
+                      {r.match_type === 'url_path'
+                        ? 'URL Path'
+                        : r.match_type === 'title_keyword'
+                          ? 'Title Keyword'
+                          : r.match_type === 'domain'
+                            ? 'Domain'
+                            : 'App'}
                     </td>
                     <td data-label="Category">
                       <select
@@ -298,6 +322,74 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               </tbody>
             </table>
           )}
+          {tab === 'learned' && (
+            <table className="data-table responsive-stack">
+              <thead>
+                <tr>
+                  <th>Page / Video / Chat</th>
+                  <th>Site / App</th>
+                  <th>Source</th>
+                  <th>Impact</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredLearned.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center text-[#8A99A0] py-10">
+                      Specific videos, chats, and pages you flip (or AI classifies on dual-use sites) appear here.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLearned.map((item) => {
+                    const isDomain = item.target_key.startsWith('domain:');
+                    const target = item.target_key.replace(/^(domain|app):/, '');
+                    return (
+                      <tr key={item.id}>
+                        <td data-label="Item" className="font-medium text-[#EDF2F4]">
+                          <div className="truncate max-w-[340px]" title={item.item_title}>{item.item_title}</div>
+                          {item.reason && <div className="text-[11px] text-[#8A99A0]">{item.reason}</div>}
+                        </td>
+                        <td data-label="Site / App" className="text-[#8A99A0] text-[12px]">{target}</td>
+                        <td data-label="Source" className="text-[12px] text-[#8A99A0]">
+                          {item.source === 'ai' ? 'AI (cached)' : 'Manual'}
+                        </td>
+                        <td data-label="Impact">
+                          <select
+                            value={item.mode}
+                            onChange={async (e) => {
+                              await window.flowline.setContextOverride({
+                                app_name: isDomain ? 'chrome.exe' : target,
+                                domain: isDomain ? target : null,
+                                title: item.item_title,
+                                mode: e.target.value as Mode,
+                              });
+                              onRefresh();
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                          >
+                            <option value="focus">Productive</option>
+                            <option value="neutral">Neutral</option>
+                            <option value="distraction">Distracting</option>
+                          </select>
+                        </td>
+                        <td data-label="Actions" style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={() => window.flowline.deleteContextClassification(item.id).then(onRefresh)}
+                            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer"
+                            aria-label={`Remove learned classification for ${item.item_title}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
@@ -315,20 +407,21 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             </button>
           </div>
 
-          <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
             Match Type
             <select
               value={matchType}
               onChange={(e) => setMatchType(e.target.value as MatchType)}
-              className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[13px]"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
             >
+              <option value="url_path">URL path (e.g. instagram.com/direct, youtube.com/shorts)</option>
               <option value="domain">Website domain (e.g. reddit.com)</option>
               <option value="app">Desktop app (e.g. Discord.exe)</option>
               <option value="title_keyword">Window title keyword override (e.g. tutorial)</option>
             </select>
           </label>
 
-          <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
             Pattern
             <input
               autoFocus
@@ -336,8 +429,16 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               type="text"
               value={pattern}
               onChange={(e) => setPattern(e.target.value)}
-              placeholder={matchType === 'domain' ? 'example.com' : matchType === 'app' ? 'MyApp.exe' : 'tutorial'}
-              className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[13px]"
+              placeholder={
+                matchType === 'url_path'
+                  ? 'instagram.com/direct'
+                  : matchType === 'domain'
+                    ? 'example.com'
+                    : matchType === 'app'
+                      ? 'MyApp.exe'
+                      : 'tutorial'
+              }
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
             />
           </label>
 

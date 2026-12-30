@@ -1,5 +1,7 @@
+import { cleanWindowTitle } from './core/titles';
+import { localDayKey } from './core/sessions';
 import type { FlowlineDB } from './db';
-import type { AiMessage, AiSummary } from './types';
+import type { AiMessage, AiSummary, ContextClassification, Mode } from './types';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -66,6 +68,7 @@ async function callOpenRouter(
   apiKey: string,
   model: string,
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  opts?: { temperature?: number; maxTokens?: number },
 ): Promise<string> {
   if (!apiKey || !apiKey.trim()) {
     throw new Error('OpenRouter API key is not set. Add it in Settings → AI Coach.');
@@ -82,8 +85,8 @@ async function callOpenRouter(
     body: JSON.stringify({
       model: model.trim() || 'openai/gpt-4o-mini',
       messages,
-      temperature: 0.4,
-      max_tokens: 700,
+      temperature: opts?.temperature ?? 0.4,
+      max_tokens: opts?.maxTokens ?? 700,
     }),
   });
 
@@ -142,4 +145,79 @@ export async function sendAiChat(db: FlowlineDB, userMessage: string, anchorDay:
 
   const reply = await callOpenRouter(settings.openrouter_api_key, model, messages);
   return db.addAiMessage('assistant', reply, model);
+}
+
+export async function classifyContextItemWithAi(
+  db: FlowlineDB,
+  input: { app_name: string; domain: string | null; url: string | null; window_title: string },
+): Promise<ContextClassification | null> {
+  const settings = db.getSettings();
+  if (!settings.ai_context_classifier || !settings.openrouter_api_key?.trim()) return null;
+
+  const cleaned = cleanWindowTitle(input.window_title, input.app_name, input.domain).trim();
+  if (!cleaned || cleaned.length < 3) return null;
+
+  const today = localDayKey(Date.now());
+  const priorities = db.getDayPriorities(today);
+  const priorityContext =
+    priorities.length > 0
+      ? priorities.map((p) => `${p.is_active ? '[ACTIVE] ' : ''}${p.title}`).join('; ')
+      : 'Agency work, software development, design, client outreach & marketing';
+
+  const model = settings.openrouter_model || 'openai/gpt-4o-mini';
+  const raw = await callOpenRouter(
+    settings.openrouter_api_key,
+    model,
+    [
+      {
+        role: 'system',
+        content:
+          'Classify a single browser page, video, or chat on a dual-use platform as strictly one JSON object: {"mode":"focus"|"neutral"|"distraction","category":"coding"|"design"|"writing"|"meetings"|"browsing"|"distractions","reason":"4 words max"}.\n' +
+          'Rules:\n' +
+          '- "focus": directly productive work, coding/design/marketing tutorials, client/agency accounts, business research, work messages.\n' +
+          '- "neutral": quick utility/login/settings or ambiguous chat.\n' +
+          '- "distraction": entertainment, gaming, chess, memes, vlogs, scrolling feeds, personal stories/reels.\n' +
+          '- Be strict: if unsure on YouTube/Instagram/X/Reddit, lean "distraction". Output JSON only.',
+      },
+      {
+        role: 'user',
+        content: `Priorities today: ${priorityContext}\nApp: ${input.app_name}\nDomain: ${input.domain ?? 'none'}\nURL: ${input.url ?? 'none'}\nTitle: ${cleaned}`,
+      },
+    ],
+    { temperature: 0, maxTokens: 70 },
+  );
+
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+  let parsed: { mode?: string; category?: string; reason?: string };
+  try {
+    parsed = JSON.parse(jsonMatch[0]) as { mode?: string; category?: string; reason?: string };
+  } catch {
+    return null;
+  }
+
+  const mode: Mode =
+    parsed.mode === 'focus' || parsed.mode === 'neutral' || parsed.mode === 'distraction'
+      ? parsed.mode
+      : 'distraction';
+  const allowedCats = new Set(['coding', 'design', 'writing', 'meetings', 'browsing', 'distractions']);
+  const categorySlug =
+    parsed.category && allowedCats.has(parsed.category)
+      ? parsed.category
+      : mode === 'distraction'
+        ? 'distractions'
+        : mode === 'focus'
+          ? 'writing'
+          : 'browsing';
+
+  return db.upsertContextClassification({
+    app_name: input.app_name,
+    domain: input.domain,
+    title: cleaned,
+    url: input.url,
+    mode,
+    category_slug: categorySlug,
+    source: 'ai',
+    reason: parsed.reason ? String(parsed.reason).slice(0, 80) : null,
+  });
 }

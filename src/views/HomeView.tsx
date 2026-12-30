@@ -176,6 +176,11 @@ export function HomeView({
                   : `Work hours guarded until ${formatShortHour(settings?.work_end_hour ?? 18)}`}
               </span>
             ) : null}
+            {live.active_work_pass && (
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#60A5FA]/14 text-[#93C5FD] tabular-nums">
+                Work pass · {live.active_work_pass.target} ({Math.max(1, Math.ceil(live.active_work_pass.remaining_sec / 60))}m left)
+              </span>
+            )}
             {live.blocker_grace_remaining_sec > 0 && (
               <span className="ml-1 px-2 py-0.5 rounded-full bg-[#F87171]/15 text-[#FCA5A5] tabular-nums">
                 Blocking in {live.blocker_grace_remaining_sec}s
@@ -562,6 +567,17 @@ export function HomeView({
                           <span className="font-medium text-[#EDF2F4] truncate">
                             {displayTarget(item.app_name, item.domain)}
                           </span>
+                          {item.split_label && (
+                            <span
+                              className={`shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md ${
+                                item.split_label === 'Distracting'
+                                  ? 'bg-[#F87171]/14 text-[#FCA5A5]'
+                                  : 'bg-[#10B981]/14 text-[#34D399]'
+                              }`}
+                            >
+                              {item.split_label}
+                            </span>
+                          )}
                           <span className="text-[11px] text-[#8A99A0] shrink-0">{item.category_name}</span>
                           {item.mode === 'distraction' && (
                             item.block_policy === 'never' ? (
@@ -598,12 +614,48 @@ export function HomeView({
 
                     {isOpen && hasDetails && (
                       <div className="mt-2.5 pl-6 flex flex-col gap-1.5 border-l border-white/[0.07]">
-                        {item.details.map((d) => (
-                          <div key={d.title} className="flex items-center justify-between gap-3 text-[12px]">
-                            <span className="text-[#C8D3D6] truncate" title={d.title}>{d.title}</span>
-                            <span className="text-[#8A99A0] tabular-nums shrink-0">{formatDuration(d.total_ms)}</span>
-                          </div>
-                        ))}
+                        {item.details.map((d) => {
+                          const isDist = d.mode === 'distraction';
+                          return (
+                            <div key={d.title} className="flex items-center justify-between gap-3 text-[12px] group">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[#C8D3D6] truncate" title={d.title}>{d.title}</span>
+                                {d.override_source && (
+                                  <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] text-[#8A99A0]">
+                                    {d.override_source === 'ai' ? 'AI' : 'Custom'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    await window.flowline.setContextOverride({
+                                      app_name: item.app_name,
+                                      domain: item.domain,
+                                      title: d.title,
+                                      url: d.url,
+                                      mode: isDist ? 'focus' : 'distraction',
+                                    });
+                                    onRefresh();
+                                  }}
+                                  className={`text-[11px] px-2 py-0.5 rounded-md border border-white/[0.07] transition-colors cursor-pointer ${
+                                    isDist
+                                      ? 'text-[#8A99A0] hover:text-[#34D399] hover:border-[#10B981]/35'
+                                      : 'text-[#8A99A0] hover:text-[#FCA5A5] hover:border-[#F87171]/35'
+                                  }`}
+                                  title={isDist ? 'Always count this item as Work' : 'Always count this item as Distracting'}
+                                >
+                                  {isDist ? 'Mark Work' : 'Mark Distraction'}
+                                </button>
+                                <span className="text-[#8A99A0] tabular-nums min-w-[40px] text-right">
+                                  {formatDuration(d.total_ms)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

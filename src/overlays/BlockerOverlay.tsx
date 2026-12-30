@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Briefcase, ShieldAlert } from 'lucide-react';
 import { displayTarget, formatDuration } from '../lib/format';
 import type { BlockerPrompt } from '../types/flowline';
 
@@ -34,32 +34,32 @@ export function BlockerOverlay() {
 
   const target = displayTarget(prompt.app_name, prompt.domain);
   const locked = remaining > 0;
-  const totalUrge = Math.max(1, prompt.urge_surfing_sec);
-  const ringPct = prompt.urge_surfing_sec > 0 ? ((totalUrge - remaining) / totalUrge) * 100 : 100;
-  const r = 28;
+  const totalPause = Math.max(1, prompt.urge_surfing_sec);
+  const ringPct = prompt.urge_surfing_sec > 0 ? ((totalPause - remaining) / totalPause) * 100 : 100;
+  const r = 26;
   const circ = 2 * Math.PI * r;
   const offset = circ - (ringPct / 100) * circ;
 
   return (
     <div
       className="w-screen h-screen flex items-center justify-center p-6 select-none"
-      style={{ background: 'rgba(8, 11, 12, 0.90)', backdropFilter: 'blur(14px)' }}
+      style={{ background: 'rgba(8, 11, 13, 0.90)', backdropFilter: 'blur(14px)' }}
     >
-      <div className="panel-surface w-full max-w-[460px] p-7 text-center shadow-2xl" style={{ borderColor: 'rgba(244, 63, 94, 0.35)' }}>
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-[#F43F5E]/15 flex items-center justify-center mb-4">
-          <ShieldAlert className="w-6 h-6 text-[#FB7185]" />
+      <div className="panel-surface w-full max-w-[460px] p-7 text-center shadow-2xl" style={{ borderColor: 'rgba(248, 113, 113, 0.32)' }}>
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-[#F87171]/14 flex items-center justify-center mb-4">
+          <ShieldAlert className="w-6 h-6 text-[#F87171]" />
         </div>
 
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#EEF2F3]">
-          Pause — {target} is blocked
+        <h1 className="text-[21px] font-semibold tracking-tight text-[#EDF2F4]">
+          Pause — {target} is guarded
         </h1>
-        <p className="mt-2 text-[14px] text-[#8D9A9E] leading-relaxed">
+        <p className="mt-2 text-[13px] text-[#8A99A0] leading-relaxed">
           {prompt.goal ? (
-            <>You are in a Focus session for <span className="text-[#EEF2F3] font-medium">{prompt.goal}</span>.</>
+            <>Current priority: <span className="text-[#EDF2F4] font-medium">{prompt.goal}</span>.</>
           ) : (
-            <>This site is marked as a distraction during deep work.</>
+            <>This app is guarded during focus and work hours.</>
           )}{' '}
-          You have spent <span className="text-[#FB7185] font-medium tabular-nums">{formatDuration(prompt.wasted_today_ms)}</span> here today.
+          You&apos;ve spent <span className="text-[#F87171] font-medium tabular-nums">{formatDuration(prompt.wasted_today_ms)}</span> here today.
         </p>
 
         {prompt.urge_surfing_sec > 0 && (
@@ -72,7 +72,7 @@ export function BlockerOverlay() {
                   cy={32}
                   r={r}
                   fill="none"
-                  stroke={locked ? '#F59E0B' : '#10B981'}
+                  stroke={locked ? '#FBBF24' : '#10B981'}
                   strokeWidth={5}
                   strokeLinecap="round"
                   strokeDasharray={circ}
@@ -80,12 +80,12 @@ export function BlockerOverlay() {
                   style={{ transition: 'stroke-dashoffset 900ms linear' }}
                 />
               </svg>
-              <span className="absolute text-[16px] font-semibold tabular-nums text-[#EEF2F3]">
+              <span className="absolute text-[15px] font-semibold tabular-nums text-[#EDF2F4]">
                 {locked ? remaining : 'OK'}
               </span>
             </div>
-            <span className="text-[12px] text-[#8D9A9E]">
-              {locked ? 'Urge surfing — overrides unlock shortly' : 'Overrides unlocked'}
+            <span className="text-[12px] text-[#8A99A0]">
+              {locked ? `Take a breath — overrides unlock in ${remaining}s` : 'Overrides unlocked'}
             </span>
           </div>
         )}
@@ -100,31 +100,45 @@ export function BlockerOverlay() {
             Back to work
           </button>
 
-          <button
-            type="button"
-            disabled={locked}
-            onClick={() => window.flowline.respondBlocker('allowlist', elapsed)}
-            className="w-full py-2.5 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 disabled:cursor-not-allowed text-[#EEF2F3] text-[13px] transition-colors cursor-pointer"
-          >
-            This is not a distraction (allow this session)
-          </button>
+          {prompt.is_dual_use && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => window.flowline.respondBlocker('work_pass_5', elapsed)}
+                className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 disabled:cursor-not-allowed text-[#EDF2F4] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-[#34D399]" />
+                5m Work Pass
+              </button>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => window.flowline.respondBlocker('work_pass_10', elapsed)}
+                className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 disabled:cursor-not-allowed text-[#EDF2F4] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-[#34D399]" />
+                10m Work Pass
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               disabled={locked}
-              onClick={() => window.flowline.respondBlocker('disable_blocker', elapsed)}
-              className="py-2.5 px-3 rounded-xl border border-white/[0.08] hover:bg-white/[0.05] disabled:opacity-40 disabled:cursor-not-allowed text-[#8D9A9E] hover:text-[#EEF2F3] text-[12px] transition-colors cursor-pointer"
+              onClick={() => window.flowline.respondBlocker('allowlist', elapsed)}
+              className="py-2.5 px-3 rounded-xl border border-white/[0.08] hover:bg-white/[0.05] disabled:opacity-40 disabled:cursor-not-allowed text-[#8A99A0] hover:text-[#EDF2F4] text-[12px] transition-colors cursor-pointer"
             >
-              Mute blocker
+              Allow for session
             </button>
             <button
               type="button"
               disabled={locked}
-              onClick={() => window.flowline.respondBlocker('end_session', elapsed)}
-              className="py-2.5 px-3 rounded-xl border border-white/[0.08] hover:bg-[#F43F5E]/15 disabled:opacity-40 disabled:cursor-not-allowed text-[#8D9A9E] hover:text-[#FB7185] text-[12px] transition-colors cursor-pointer"
+              onClick={() => window.flowline.respondBlocker(prompt.session_id ? 'end_session' : 'disable_blocker', elapsed)}
+              className="py-2.5 px-3 rounded-xl border border-white/[0.08] hover:bg-[#F87171]/14 disabled:opacity-40 disabled:cursor-not-allowed text-[#8A99A0] hover:text-[#FCA5A5] text-[12px] transition-colors cursor-pointer"
             >
-              End focus session
+              {prompt.session_id ? 'End Focus session' : 'Mute guard today'}
             </button>
           </div>
         </div>

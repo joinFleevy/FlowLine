@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Notification } from 'electron';
 
-import { matchActivityRule } from './core/rules';
+import { classifyContextItemWithAi } from './ai-service';
+import { buildTargetKey, isDualUseTarget, matchActivityRule } from './core/rules';
 import { evaluateWorkSchedule, type WorkScheduleState } from './core/schedule';
 import { computeFocusScore } from './core/scorer';
+import { cleanWindowTitle } from './core/titles';
 import {
   capDeltaMs,
   countSwitchesInWindow,
@@ -73,7 +75,13 @@ export class TrackerService {
   private blockedDwellMs = 0;
   private activeBlockerPrompt: BlockerPrompt | null = null;
   private sessionAllowlist = new Set<string>();
+  private timedPasses = new Map<string, number>();
   private blockerDisabledForSession = false;
+
+  private contextDwellKey: string | null = null;
+  private contextDwellMs = 0;
+  private aiClassifyingKeys = new Set<string>();
+  private aiSkippedKeys = new Set<string>();
 
   private activeBreakPrompt: BreakPrompt | null = null;
 
@@ -382,11 +390,20 @@ export class TrackerService {
     const isShell = isIgnoredShellApp(appName);
     const isIdle = (ev.idle_ms ?? 0) >= settings.idle_threshold_sec * 1000;
 
-    const matched = matchActivityRule({ app_name: appName, domain, window_title: windowTitle }, this.db.getRules(), this.db.getCategories());
+    const matched = matchActivityRule(
+      { app_name: appName, domain, url: isIncognito ? null : ev.url ?? null, window_title: windowTitle },
+      this.db.getRules(),
+      this.db.getCategories(),
+      this.db.getContextClassificationMap(),
+    );
     const effectiveMode: ActivityMode = isIdle ? 'idle' : matched.mode;
     this.currentCatName = isIdle ? 'Idle' : matched.category_name;
     this.currentCatColor = isIdle ? '#64748B' : matched.category_color;
     this.currentMode = effectiveMode;
+
+    if (!isIdle && !isInternal && !isShell && !isIncognito) {
+      this.maybeTriggerAiClassification(deltaMs, appName, domain, ev.url ?? null, windowTitle, matched.matched_by, settings);
+    }
 
     if (!isInternal && !isShell) {
       this.lastExternalEvent = ev;
@@ -510,6 +527,48 @@ export class TrackerService {
     return 'neutral';
   }
 
+  private maybeTriggerAiClassification(
+    deltaMs: number,
+    appName: string,
+    domain: string | null,
+    url: string | null,
+    windowTitle: string,
+    matchedBy: string,
+    settings: AppSettings,
+  ): void {
+    if (!settings.ai_context_classifier || !settings.openrouter_api_key?.trim()) return;
+    if (!isDualUseTarget(appName, domain)) return;
+    // Only ask AI when neither manual override, url_path, title_keyword, nor cached AI already decided
+    if (matchedBy === 'manual_override' || matchedBy === 'url_path' || matchedBy === 'title_keyword' || matchedBy === 'ai_override') {
+      return;
+    }
+
+    const cleaned = cleanWindowTitle(windowTitle, appName, domain).trim();
+    const genericTitles = new Set(['instagram', 'youtube', 'x', 'twitter', 'reddit', 'facebook', 'linkedin', 'tiktok', 'home', 'new tab']);
+    if (!cleaned || cleaned.length < 4 || genericTitles.has(cleaned.toLowerCase())) return;
+
+    const targetKey = buildTargetKey(appName, domain);
+    const cacheKey = `${targetKey}|${cleaned.toLowerCase()}`;
+    if (this.aiClassifyingKeys.has(cacheKey) || this.aiSkippedKeys.has(cacheKey)) return;
+
+    this.contextDwellMs = this.contextDwellKey === cacheKey ? this.contextDwellMs + deltaMs : deltaMs;
+    this.contextDwellKey = cacheKey;
+    if (this.contextDwellMs < 6_000) return;
+
+    this.aiClassifyingKeys.add(cacheKey);
+    void classifyContextItemWithAi(this.db, { app_name: appName, domain, url, window_title: windowTitle })
+      .then((saved) => {
+        if (!saved) this.aiSkippedKeys.add(cacheKey);
+        this.emitLiveState();
+      })
+      .catch(() => {
+        this.aiSkippedKeys.add(cacheKey);
+      })
+      .finally(() => {
+        this.aiClassifyingKeys.delete(cacheKey);
+      });
+  }
+
   private evaluateBlocker(ctx: {
     now: number;
     deltaMs: number;
@@ -535,9 +594,15 @@ export class TrackerService {
     const shouldEnforce =
       !this.blockerDisabledForSession &&
       (blockPolicy === 'always' || (blockPolicy === 'focus_only' && guardActive));
-    const targetKey = domain ? `domain:${domain}` : `app:${appName.toLowerCase()}`;
+    const targetKey = buildTargetKey(appName, domain);
 
-    if (!shouldEnforce || this.sessionAllowlist.has(targetKey)) {
+    // Clean expired work passes
+    for (const [k, exp] of this.timedPasses.entries()) {
+      if (exp <= now) this.timedPasses.delete(k);
+    }
+    const hasWorkPass = (this.timedPasses.get(targetKey) ?? 0) > now;
+
+    if (!shouldEnforce || this.sessionAllowlist.has(targetKey) || hasWorkPass) {
       this.blockedKey = null;
       this.blockedDwellMs = 0;
       return;
@@ -559,6 +624,7 @@ export class TrackerService {
       wasted_today_ms: this.db.getWastedTodayForTarget(appName, domain),
       urge_surfing_sec: settings.urge_surfing_enabled ? Math.max(1, settings.urge_surfing_sec) : 0,
       hard_mode: settings.hard_mode_minimize,
+      is_dual_use: isDualUseTarget(appName, domain),
       session_id: activeSession?.id ?? null,
     };
     this.activeBlockerPrompt = prompt;
@@ -717,14 +783,19 @@ export class TrackerService {
     return this.activeBreakPrompt;
   }
 
-  public respondBlocker(choice: 'back_to_work' | 'allowlist' | 'end_session' | 'disable_blocker', waitedSec: number): void {
+  public respondBlocker(
+    choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+    waitedSec: number,
+  ): void {
     const prompt = this.activeBlockerPrompt;
     const now = Date.now();
     if (prompt) {
-      const key = prompt.domain ? `domain:${prompt.domain}` : `app:${prompt.app_name.toLowerCase()}`;
+      const key = buildTargetKey(prompt.app_name, prompt.domain);
       const actionMap = {
         back_to_work: 'back_to_work',
         allowlist: 'allowlisted',
+        work_pass_5: 'work_pass',
+        work_pass_10: 'work_pass',
         end_session: 'session_ended',
         disable_blocker: 'blocker_disabled',
       } as const;
@@ -741,6 +812,10 @@ export class TrackerService {
         this.sendCommand({ cmd: 'focus', hwnd: this.lastFocusHwnd });
       } else if (choice === 'allowlist') {
         this.sessionAllowlist.add(key);
+      } else if (choice === 'work_pass_5') {
+        this.timedPasses.set(key, now + 5 * 60_000);
+      } else if (choice === 'work_pass_10') {
+        this.timedPasses.set(key, now + 10 * 60_000);
       } else if (choice === 'end_session') {
         this.endActiveSession();
       } else if (choice === 'disable_blocker') {
@@ -819,6 +894,14 @@ export class TrackerService {
     const displayEvent = this.lastExternalEvent ?? this.lastEvent;
     const useExternal = Boolean(this.lastExternalEvent);
 
+    let activeWorkPass: { target: string; remaining_sec: number } | null = null;
+    for (const [k, exp] of this.timedPasses.entries()) {
+      if (exp > now) {
+        activeWorkPass = { target: k.replace(/^(domain|app):/, ''), remaining_sec: Math.ceil((exp - now) / 1000) };
+        break;
+      }
+    }
+
     return {
       ts: now,
       status: this.currentStatus,
@@ -846,6 +929,7 @@ export class TrackerService {
       priorities_total_count: priorities.length,
       earned_pass_min: priorities.reduce((sum, p) => sum + (p.is_done ? p.earned_pass_min : 0), 0),
       morning_plan_due: morningPlanDue,
+      active_work_pass: activeWorkPass,
     };
   }
 

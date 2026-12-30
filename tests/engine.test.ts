@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchActivityRule, normalizeDomain } from '../electron/core/rules';
+import { isDualUseTarget, matchActivityRule, normalizeDomain, urlPathMatches } from '../electron/core/rules';
 import { evaluateWorkSchedule } from '../electron/core/schedule';
 import { computeFocusScore, computeFocusScoreBreakdown } from '../electron/core/scorer';
 import {
@@ -97,6 +97,103 @@ describe('rules engine', () => {
     );
     expect(res.category_slug).toBe('browsing');
     expect(res.mode).toBe('neutral');
+  });
+
+  it('splits dual-use sites via url_path rules, cached AI, and manual overrides', () => {
+    const dualRules: Rule[] = [
+      ...rules,
+      {
+        id: 10,
+        match_type: 'domain',
+        pattern: 'instagram.com',
+        domain_scope: null,
+        category_id: 4,
+        mode: 'distraction',
+        block_policy: 'focus_only',
+        priority: 120,
+        is_seeded: 1,
+        created_at: 0,
+      },
+      {
+        id: 11,
+        match_type: 'url_path',
+        pattern: 'instagram.com/direct',
+        domain_scope: null,
+        category_id: 2,
+        mode: 'focus',
+        block_policy: 'never',
+        priority: 220,
+        is_seeded: 1,
+        created_at: 0,
+      },
+      {
+        id: 12,
+        match_type: 'url_path',
+        pattern: 'instagram.com/reels',
+        domain_scope: null,
+        category_id: 4,
+        mode: 'distraction',
+        block_policy: 'focus_only',
+        priority: 230,
+        is_seeded: 1,
+        created_at: 0,
+      },
+    ];
+
+    expect(urlPathMatches('https://www.instagram.com/direct/inbox/', 'instagram.com/direct')).toBe(true);
+    expect(urlPathMatches('https://instagram.com/reels/abc123/', 'instagram.com/reels')).toBe(true);
+    expect(urlPathMatches('https://instagram.com/mindak.agency/', 'instagram.com/direct')).toBe(false);
+    expect(isDualUseTarget('chrome.exe', 'instagram.com')).toBe(true);
+    expect(isDualUseTarget('RainbowSix.exe', null)).toBe(false);
+
+    // DMs match work url_path
+    const dm = matchActivityRule(
+      { app_name: 'chrome.exe', domain: 'instagram.com', url: 'https://instagram.com/direct/inbox/', window_title: '(3) Instagram • Messages - Google Chrome' },
+      dualRules,
+      categories,
+    );
+    expect(dm.mode).toBe('focus');
+    expect(dm.block_policy).toBe('never');
+    expect(dm.matched_by).toBe('url_path');
+
+    // Unclassified root feed stays strict distraction by default
+    const feed = matchActivityRule(
+      { app_name: 'chrome.exe', domain: 'instagram.com', url: 'https://instagram.com', window_title: '(3) Instagram - Google Chrome' },
+      dualRules,
+      categories,
+    );
+    expect(feed.mode).toBe('distraction');
+
+    // Cached AI classification lifts an agency profile page to Work
+    const ctxMap = new Map([
+      [
+        'domain:instagram.com|mindak agency (@mindak.agency) • instagram photos and videos',
+        {
+          id: 1,
+          target_key: 'domain:instagram.com',
+          item_title: 'Mindak agency (@mindak.agency) • Instagram photos and videos',
+          url_path: 'instagram.com/mindak.agency',
+          mode: 'focus' as const,
+          category_slug: 'coding',
+          source: 'ai' as const,
+          reason: 'Agency research',
+          updated_at: 0,
+        },
+      ],
+    ]);
+    const profile = matchActivityRule(
+      {
+        app_name: 'chrome.exe',
+        domain: 'instagram.com',
+        url: 'https://instagram.com/mindak.agency/',
+        window_title: 'Mindak agency (@mindak.agency) • Instagram photos and videos - Google Chrome',
+      },
+      dualRules,
+      categories,
+      ctxMap,
+    );
+    expect(profile.mode).toBe('focus');
+    expect(profile.matched_by).toBe('ai_override');
   });
 });
 

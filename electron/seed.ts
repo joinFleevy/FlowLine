@@ -57,9 +57,26 @@ export const DEFAULT_SETTINGS: AppSettings = {
   start_with_windows: false,
   openrouter_api_key: '',
   openrouter_model: 'openai/gpt-4o-mini',
+  ai_context_classifier: true,
 };
 
 export const DEFAULT_RULES: SeedRule[] = [
+  // High-priority URL-path rules separating Work surfaces from Scrolling traps on dual-use sites
+  { match_type: 'url_path', pattern: 'instagram.com/direct', category_slug: 'meetings', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'instagram.com/reels', category_slug: 'distractions', mode: 'distraction', block_policy: 'focus_only', priority: 230 },
+  { match_type: 'url_path', pattern: 'instagram.com/explore', category_slug: 'distractions', mode: 'distraction', block_policy: 'focus_only', priority: 230 },
+  { match_type: 'url_path', pattern: 'instagram.com/stories', category_slug: 'distractions', mode: 'distraction', block_policy: 'focus_only', priority: 230 },
+  { match_type: 'url_path', pattern: 'youtube.com/shorts', category_slug: 'distractions', mode: 'distraction', block_policy: 'focus_only', priority: 230 },
+  { match_type: 'url_path', pattern: 'studio.youtube.com', category_slug: 'design', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'x.com/messages', category_slug: 'meetings', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'x.com/compose', category_slug: 'writing', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'twitter.com/messages', category_slug: 'meetings', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'linkedin.com/messaging', category_slug: 'meetings', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'linkedin.com/feed', category_slug: 'distractions', mode: 'distraction', block_policy: 'focus_only', priority: 220 },
+  { match_type: 'url_path', pattern: 'business.facebook.com', category_slug: 'writing', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'adsmanager.facebook.com', category_slug: 'writing', mode: 'focus', block_policy: 'never', priority: 220 },
+  { match_type: 'url_path', pattern: 'facebook.com/reel', category_slug: 'distractions', mode: 'distraction', block_policy: 'focus_only', priority: 230 },
+
   // High-priority educational overrides on YouTube
   { match_type: 'title_keyword', pattern: 'tutorial', domain_scope: 'youtube.com', category_slug: 'coding', mode: 'focus', block_policy: 'never', priority: 200 },
   { match_type: 'title_keyword', pattern: 'course', domain_scope: 'youtube.com', category_slug: 'coding', mode: 'focus', block_policy: 'never', priority: 200 },

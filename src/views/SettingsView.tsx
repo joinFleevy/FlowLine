@@ -398,6 +398,20 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               ))}
             </datalist>
           </label>
+
+          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-classify dual-use pages &amp; videos</div>
+              <div className="text-[12px] text-[#8A99A0]">
+                Checks unknown YouTube videos, chats, and social pages once using today&apos;s priorities, then caches locally forever
+              </div>
+            </div>
+            <Switch
+              checked={settings.ai_context_classifier}
+              onChange={(v) => update('ai_context_classifier', v)}
+              label="Auto-classify dual-use pages and videos"
+            />
+          </div>
         </section>
       )}
 

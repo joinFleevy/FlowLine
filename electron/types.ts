@@ -2,7 +2,7 @@ export type Mode = 'focus' | 'neutral' | 'distraction';
 export type ActivityMode = Mode | 'idle';
 export type ActivityKind = 'video' | 'messaging' | 'work' | 'other';
 export type BlockPolicy = 'never' | 'focus_only' | 'always';
-export type MatchType = 'app' | 'domain' | 'title_keyword';
+export type MatchType = 'app' | 'domain' | 'url_path' | 'title_keyword';
 export type SessionKind = 'focus' | 'break' | 'meeting';
 export type SessionSource = 'auto' | 'manual';
 export type SessionStatus = 'active' | 'completed' | 'cancelled';
@@ -12,9 +12,22 @@ export type BlockerAction =
   | 'triggered'
   | 'back_to_work'
   | 'allowlisted'
+  | 'work_pass'
   | 'session_ended'
   | 'blocker_disabled'
   | 'auto_minimized';
+
+export interface ContextClassification {
+  id: number;
+  target_key: string;
+  item_title: string;
+  url_path: string | null;
+  mode: Mode;
+  category_slug: string;
+  source: 'manual' | 'ai';
+  reason: string | null;
+  updated_at: number;
+}
 
 export interface Category {
   id: number;
@@ -143,6 +156,7 @@ export interface AppSettings {
   start_with_windows: boolean;
   openrouter_api_key: string;
   openrouter_model: string;
+  ai_context_classifier: boolean;
 }
 
 export interface AiSummary {
@@ -231,6 +245,7 @@ export interface LiveState {
   priorities_total_count: number;
   earned_pass_min: number;
   morning_plan_due: boolean;
+  active_work_pass: { target: string; remaining_sec: number } | null;
 }
 
 export interface BlockerPrompt {
@@ -242,6 +257,7 @@ export interface BlockerPrompt {
   wasted_today_ms: number;
   urge_surfing_sec: number;
   hard_mode: boolean;
+  is_dual_use: boolean;
   session_id: number | null;
 }
 
@@ -256,6 +272,8 @@ export interface AppTitleDetail {
   url: string | null;
   total_ms: number;
   visits: number;
+  mode: ActivityMode;
+  override_source: 'manual' | 'ai' | null;
 }
 
 export interface ActivityBreakdownItem {
@@ -285,6 +303,7 @@ export interface AppStat {
   mode: ActivityMode;
   block_policy: BlockPolicy;
   last_title: string;
+  split_label?: 'Work' | 'Distracting';
   details: AppTitleDetail[];
 }
 
@@ -378,7 +397,19 @@ export interface FlowlineApi {
   setPillPosition: (x: number, y: number) => Promise<void>;
   showDashboard: () => Promise<void>;
   showPillMenu: () => Promise<void>;
-  respondBlocker: (choice: 'back_to_work' | 'allowlist' | 'end_session' | 'disable_blocker', waitedSec: number) => Promise<void>;
+  respondBlocker: (
+    choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+    waitedSec: number,
+  ) => Promise<void>;
+  setContextOverride: (input: {
+    app_name: string;
+    domain: string | null;
+    title: string;
+    url?: string | null;
+    mode: Mode;
+  }) => Promise<void>;
+  getContextClassifications: () => Promise<ContextClassification[]>;
+  deleteContextClassification: (id: number) => Promise<void>;
   getBlockerPrompt: () => Promise<BlockerPrompt | null>;
   respondBreak: (choice: 'extend' | 'skip' | 'done') => Promise<void>;
   getBreakPrompt: () => Promise<BreakPrompt | null>;

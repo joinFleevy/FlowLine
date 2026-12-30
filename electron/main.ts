@@ -8,7 +8,7 @@ import { FlowlineDB } from './db';
 import { localDayKey } from './core/sessions';
 import { TrackerService } from './tracker-service';
 import { createStatusTrayIcon, statusColor } from './tray';
-import type { AppSettings, BlockerPrompt, BreakPrompt, CalendarProvider, LiveState, PillMode, ReportRange, UpsertRuleInput } from './types';
+import type { AppSettings, BlockerPrompt, BreakPrompt, CalendarProvider, LiveState, Mode, PillMode, ReportRange, UpsertRuleInput } from './types';
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(APP_ROOT, 'data');
@@ -390,10 +390,33 @@ function registerIpc(): void {
   ipcMain.handle('flowline:get-blocker-prompt', () => tracker.getBlockerPrompt());
   ipcMain.handle(
     'flowline:respond-blocker',
-    (_e, choice: 'back_to_work' | 'allowlist' | 'end_session' | 'disable_blocker', waitedSec: number) => {
+    (
+      _e,
+      choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+      waitedSec: number,
+    ) => {
       tracker.respondBlocker(choice, waitedSec);
     },
   );
+  ipcMain.handle(
+    'flowline:set-context-override',
+    (_e, input: { app_name: string; domain: string | null; title: string; url?: string | null; mode: Mode }) => {
+      db.upsertContextClassification({
+        app_name: input.app_name,
+        domain: input.domain,
+        title: input.title,
+        url: input.url ?? null,
+        mode: input.mode,
+        source: 'manual',
+      });
+      tracker.emitLiveState();
+    },
+  );
+  ipcMain.handle('flowline:get-context-classifications', () => db.getContextClassifications());
+  ipcMain.handle('flowline:delete-context-classification', (_e, id: number) => {
+    db.deleteContextClassification(id);
+    tracker.emitLiveState();
+  });
   ipcMain.handle('flowline:get-break-prompt', () => tracker.getBreakPrompt());
   ipcMain.handle('flowline:respond-break', (_e, choice: 'extend' | 'skip' | 'done') => tracker.respondBreak(choice));
   ipcMain.handle('flowline:export-data', async (_e, format: 'csv' | 'json', range: ReportRange, anchorDay: string) => {
