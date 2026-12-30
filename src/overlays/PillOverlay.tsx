@@ -40,12 +40,23 @@ export function PillOverlay() {
   const inputFocusedRef = useRef(false);
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
-  const lastWidthRef = useRef<number>(0);
+  const lastDimsRef = useRef<string>('');
+  const collapsedAtRef = useRef<number>(0);
 
   useEffect(() => {
     window.flowline.getLiveState().then(setLive);
     window.flowline.getSettings().then((s) => setTargetMin(s.daily_target_min));
-    return window.flowline.onLiveState((state) => setLive(state));
+    const unsubLive = window.flowline.onLiveState((state) => setLive(state));
+    const unsubCollapse = window.flowline.onPillCollapsed(() => {
+      hoveredRef.current = false;
+      inputFocusedRef.current = false;
+      collapsedAtRef.current = Date.now();
+      setExpanded(false);
+    });
+    return () => {
+      unsubLive();
+      unsubCollapse();
+    };
   }, []);
 
   const activePriority = live?.active_priority ?? null;
@@ -71,26 +82,31 @@ export function PillOverlay() {
   const desiredHeight = computeDropdownHeight(activePriority);
 
   const expandNow = useCallback(async () => {
+    if (Date.now() - collapsedAtRef.current < 260) return;
     const res = await window.flowline.setPillExpanded(true, desiredHeight, desiredWidth);
     if (res?.direction) setDirection(res.direction);
+    lastDimsRef.current = `1:${desiredWidth}:${desiredHeight}`;
     setExpanded(true);
   }, [desiredHeight, desiredWidth]);
 
   const collapseNow = useCallback(async () => {
+    collapsedAtRef.current = Date.now();
     setExpanded(false);
+    lastDimsRef.current = `0:${desiredWidth}:0`;
     await window.flowline.setPillExpanded(false, undefined, desiredWidth);
   }, [desiredWidth]);
 
-  // Keep collapsed width sized to fit the full task title whenever it changes
+  // Only resize native window when width or expanded height actually changes
   useEffect(() => {
     if (!live || live.pill_mode === 'minimal') return;
+    const dimKey = `${expanded ? 1 : 0}:${desiredWidth}:${expanded ? desiredHeight : 0}`;
+    if (lastDimsRef.current === dimKey) return;
+    lastDimsRef.current = dimKey;
     if (expanded) {
       void window.flowline.setPillExpanded(true, desiredHeight, desiredWidth).then((res) => {
         if (res?.direction) setDirection(res.direction);
       });
-      lastWidthRef.current = desiredWidth;
-    } else if (lastWidthRef.current !== desiredWidth) {
-      lastWidthRef.current = desiredWidth;
+    } else {
       void window.flowline.setPillExpanded(false, undefined, desiredWidth);
     }
   }, [live?.pill_mode, expanded, desiredHeight, desiredWidth]);
@@ -216,6 +232,13 @@ export function PillOverlay() {
     setNewMission('');
   };
 
+  const handleInputPointerDown = async (e: React.PointerEvent<HTMLInputElement>) => {
+    const el = e.currentTarget;
+    inputFocusedRef.current = true;
+    await window.flowline.focusPill();
+    el.focus();
+  };
+
   const handleInputFocus = () => {
     inputFocusedRef.current = true;
     void window.flowline.focusPill();
@@ -223,6 +246,7 @@ export function PillOverlay() {
 
   const handleInputBlur = () => {
     inputFocusedRef.current = false;
+    void window.flowline.blurPill();
     if (!hoveredRef.current) {
       if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = window.setTimeout(() => {
@@ -379,6 +403,7 @@ export function PillOverlay() {
               type="text"
               value={newSubtask}
               onChange={(e) => setNewSubtask(e.target.value)}
+              onPointerDown={handleInputPointerDown}
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}
@@ -403,6 +428,7 @@ export function PillOverlay() {
               type="text"
               value={newMission}
               onChange={(e) => setNewMission(e.target.value)}
+              onPointerDown={handleInputPointerDown}
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}

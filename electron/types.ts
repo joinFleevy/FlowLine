@@ -431,6 +431,7 @@ export interface FlowlineApi {
   setPillPosition: (x: number, y: number) => Promise<void>;
   setPillExpanded: (expanded: boolean, contentHeight?: number, width?: number) => Promise<{ direction: 'down' | 'up' }>;
   focusPill: () => Promise<void>;
+  blurPill: () => Promise<void>;
   showDashboard: () => Promise<void>;
   showPillMenu: () => Promise<void>;
   respondBlocker: (
@@ -479,4 +480,5 @@ export interface FlowlineApi {
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
   onBreakPrompt: (cb: (prompt: BreakPrompt | null) => void) => () => void;
   onNavigate: (cb: (view: string) => void) => () => void;
+  onPillCollapsed: (cb: () => void) => () => void;
 }

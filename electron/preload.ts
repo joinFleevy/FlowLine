@@ -32,6 +32,7 @@ const api: FlowlineApi = {
   setPillPosition: (x, y) => ipcRenderer.invoke('flowline:set-pill-bounds', x, y),
   setPillExpanded: (expanded, contentHeight, width) => ipcRenderer.invoke('flowline:set-pill-expanded', expanded, contentHeight, width),
   focusPill: () => ipcRenderer.invoke('flowline:focus-pill'),
+  blurPill: () => ipcRenderer.invoke('flowline:blur-pill'),
   showDashboard: () => ipcRenderer.invoke('flowline:show-dashboard'),
   showPillMenu: () => ipcRenderer.invoke('flowline:show-pill-menu'),
   respondBlocker: (choice, waitedSec) => ipcRenderer.invoke('flowline:respond-blocker', choice, waitedSec),
@@ -71,6 +72,7 @@ const api: FlowlineApi = {
   onBlockerPrompt: (cb) => subscribe<BlockerPrompt | null>('flowline:blocker-prompt', cb),
   onBreakPrompt: (cb) => subscribe<BreakPrompt | null>('flowline:break-prompt', cb),
   onNavigate: (cb) => subscribe<string>('flowline:navigate', cb),
+  onPillCollapsed: (cb) => subscribe<void>('flowline:pill-collapsed', cb),
 };
 
 contextBridge.exposeInMainWorld('flowline', api);
