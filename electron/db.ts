@@ -1576,7 +1576,7 @@ export class FlowlineDB {
     const title = rawTitle.trim();
     if (!title) return null;
     const existing = this.getDayPriorities(dayKey);
-    if (existing.length >= 3) return null;
+    if (existing.length >= 8) return null;
     const hasUndoneActive = existing.some((p) => p.is_done === 0 && p.is_active === 1);
     const now = Date.now();
     const res = this.db

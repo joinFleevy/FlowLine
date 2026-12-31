@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, X } from 'lucide-react';
 import { formatClockTimer, formatDuration, localDayKey } from '../lib/format';
 import type { DailyPriority, LiveState } from '../types/flowline';
 
@@ -17,8 +17,16 @@ function computePillWidth(label: string): number {
   return Math.max(250, Math.min(390, estimated));
 }
 
-function computeDropdownHeight(priority: DailyPriority | null): number {
+function computeDropdownHeight(
+  priority: DailyPriority | null,
+  pickerOpen: boolean,
+  goalsCount: number,
+): number {
   const headerH = 50;
+  if (pickerOpen) {
+    const rows = Math.max(1, Math.min(6, goalsCount));
+    return Math.min(350, Math.max(168, headerH + 92 + rows * 32));
+  }
   if (!priority) return headerH + 92;
   const subCount = Math.min(6, priority.subtasks?.length ?? 0);
   const subRowsH = subCount > 0 ? subCount * 28 : 22;
@@ -26,10 +34,13 @@ function computeDropdownHeight(priority: DailyPriority | null): number {
 }
 
 export function PillOverlay() {
-  const initialExpanded = new URLSearchParams(window.location.search).get('expanded') === '1';
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialExpanded = initialParams.get('expanded') === '1';
+  const initialPicker = initialParams.get('picker') === '1';
   const [live, setLive] = useState<LiveState | null>(null);
   const [targetMin, setTargetMin] = useState(480);
   const [expanded, setExpanded] = useState(initialExpanded);
+  const [pickerOpen, setPickerOpen] = useState(initialPicker);
   const [direction, setDirection] = useState<'down' | 'up'>('down');
   const [newSubtask, setNewSubtask] = useState('');
   const [newMission, setNewMission] = useState('');
@@ -52,6 +63,7 @@ export function PillOverlay() {
     const unsubPill = window.flowline.onPillState((s) => {
       setExpanded(s.expanded);
       setDirection(s.direction);
+      if (!s.expanded) setPickerOpen(false);
     });
     return () => {
       unsubLive();
@@ -61,6 +73,11 @@ export function PillOverlay() {
 
   const activePriority = live?.active_priority ?? null;
   const session = live?.active_session ?? null;
+  const allGoals = live?.today_priorities ?? [];
+  const sortedGoals = [
+    ...allGoals.filter((g) => g.is_done === 0),
+    ...allGoals.filter((g) => g.is_done === 1),
+  ];
 
   const primaryLabel = !live
     ? 'Today'
@@ -73,9 +90,9 @@ export function PillOverlay() {
           : activePriority?.title || session?.goal || 'Today';
 
   const desiredWidth = computePillWidth(primaryLabel);
-  const desiredHeight = computeDropdownHeight(activePriority);
+  const desiredHeight = computeDropdownHeight(activePriority, pickerOpen, sortedGoals.length);
 
-  // Sync desired pill dimensions to main process ONLY when title or subtask count actually changes
+  // Sync desired pill dimensions to main process ONLY when title, view, or row count actually changes
   useEffect(() => {
     if (!live || live.pill_mode === 'minimal') return;
     const key = `${desiredWidth}:${desiredHeight}`;
@@ -181,9 +198,23 @@ export function PillOverlay() {
 
   const handleAddMission = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMission.trim()) return;
-    await window.flowline.addDayPriority(localDayKey(), newMission.trim());
+    const title = newMission.trim();
+    if (!title) return;
+    const created = await window.flowline.addDayPriority(localDayKey(), title);
+    if (created) {
+      await window.flowline.setActivePriority(localDayKey(), created.id);
+    }
     setNewMission('');
+    setPickerOpen(false);
+  };
+
+  const handleSelectGoal = async (goal: DailyPriority) => {
+    const dayKey = localDayKey();
+    if (goal.is_done === 1) {
+      await window.flowline.togglePriorityDone(goal.id);
+    }
+    await window.flowline.setActivePriority(dayKey, goal.id);
+    setPickerOpen(false);
   };
 
   const handleInputFocus = () => {
@@ -198,7 +229,11 @@ export function PillOverlay() {
     if (e.key === 'Escape') {
       e.currentTarget.blur();
       void window.flowline.setPillInputFocused(false);
-      void window.flowline.collapsePill();
+      if (pickerOpen && activePriority) {
+        setPickerOpen(false);
+      } else {
+        void window.flowline.collapsePill();
+      }
     }
   };
 
@@ -277,15 +312,26 @@ export function PillOverlay() {
         direction === 'down' ? 'border-t border-white/[0.07]' : 'border-b border-white/[0.07]'
       }`}
     >
-      {activePriority ? (
+      {activePriority && !pickerOpen ? (
         <>
-          <div className="flex items-center justify-between shrink-0">
-            <span className="text-[12px] font-medium text-[#8A99A0]">Subtasks</span>
-            {subtasks.length > 0 && (
-              <span className="text-[12px] tabular-nums text-[#5C6B73]">
-                {subtasksDone}/{subtasks.length}
-              </span>
-            )}
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[12px] font-medium text-[#8A99A0]">Subtasks</span>
+              {subtasks.length > 0 && (
+                <span className="text-[12px] tabular-nums text-[#5C6B73]">
+                  {subtasksDone}/{subtasks.length}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-[#B8C7CE] hover:text-[#EDF2F4] transition-colors cursor-pointer shrink-0"
+              title="Switch or add a goal"
+            >
+              <span>Switch goal</span>
+              <ArrowLeftRight className="w-3 h-3" />
+            </button>
           </div>
 
           <div className="flex flex-col gap-1 min-h-0 flex-1 overflow-y-auto flow-scroll pr-0.5">
@@ -354,9 +400,68 @@ export function PillOverlay() {
           </form>
         </>
       ) : (
-        <form onSubmit={handleAddMission} className="flex flex-col gap-2">
-          <span className="text-[12px] font-medium text-[#8A99A0]">Main goal</span>
-          <div className="flex items-center gap-1.5">
+        <>
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <span className="text-[12px] font-medium text-[#8A99A0]">
+              {activePriority ? 'Switch Goal' : 'Main goal'}
+            </span>
+            {activePriority && (
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="inline-flex items-center gap-1 text-[12px] text-[#34D399] hover:underline cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>Back</span>
+              </button>
+            )}
+          </div>
+
+          {sortedGoals.length > 0 && (
+            <div className="flex flex-col gap-1 min-h-0 flex-1 overflow-y-auto flow-scroll pr-0.5">
+              {sortedGoals.map((goal) => {
+                const isAct = activePriority?.id === goal.id;
+                const isDone = goal.is_done === 1;
+                const gDone = goal.subtasks?.filter((s) => s.is_done === 1).length ?? 0;
+                const gTotal = goal.subtasks?.length ?? 0;
+                return (
+                  <button
+                    key={goal.id}
+                    type="button"
+                    onClick={() => void handleSelectGoal(goal)}
+                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                      isAct
+                        ? 'bg-[#10B981]/14'
+                        : 'hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: isAct ? '#10B981' : isDone ? '#3F4B51' : '#5C6B73' }}
+                      />
+                      <span
+                        className={`text-[12px] truncate ${
+                          isAct
+                            ? 'text-[#EDF2F4] font-medium'
+                            : isDone
+                              ? 'line-through text-[#5C6B73]'
+                              : 'text-[#B8C7CE]'
+                        }`}
+                      >
+                        {goal.title}
+                      </span>
+                    </span>
+                    <span className="text-[11px] tabular-nums text-[#5C6B73] shrink-0">
+                      {gTotal > 0 ? `${gDone}/${gTotal}` : isDone ? 'Done' : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <form onSubmit={handleAddMission} className="flex items-center gap-1.5 pt-0.5 shrink-0">
             <input
               type="text"
               value={newMission}
@@ -364,7 +469,7 @@ export function PillOverlay() {
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}
-              placeholder="Set today's main goal..."
+              placeholder={activePriority ? 'Add new goal...' : "Set today's main goal..."}
               maxLength={120}
               className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0E10] border border-white/[0.09] focus:border-[#10B981]/60 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73] outline-none"
             />
@@ -375,8 +480,8 @@ export function PillOverlay() {
             >
               Add
             </button>
-          </div>
-        </form>
+          </form>
+        </>
       )}
     </div>
   );
