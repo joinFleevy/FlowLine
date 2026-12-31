@@ -8,6 +8,7 @@ import {
   Clock,
   Coffee,
   Home,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
@@ -23,6 +24,7 @@ import { MorningPlanModal } from './MorningPlanModal';
 import { HomeView } from '../views/HomeView';
 import { TimelineView } from '../views/TimelineView';
 import { FocusView } from '../views/FocusView';
+import { NotesView } from '../views/NotesView';
 import { ReportsView } from '../views/ReportsView';
 import { AssistantView } from '../views/AssistantView';
 import { RulesView } from '../views/RulesView';
@@ -30,12 +32,13 @@ import { SettingsView } from '../views/SettingsView';
 import { formatClockTimer, formatDayLabel, formatShortDate, localDayKey, shiftDayKey } from '../lib/format';
 import type { LiveState, PillMode } from '../types/flowline';
 
-type ViewId = 'home' | 'timeline' | 'focus' | 'reports' | 'assistant' | 'rules' | 'settings';
+type ViewId = 'home' | 'timeline' | 'focus' | 'notes' | 'reports' | 'assistant' | 'rules' | 'settings';
 
 const PRIMARY_NAV: Array<{ id: ViewId; label: string; icon: typeof Home }> = [
   { id: 'home', label: 'Today', icon: Home },
   { id: 'timeline', label: 'Timeline', icon: Clock },
   { id: 'focus', label: 'Focus', icon: Target },
+  { id: 'notes', label: 'Notes', icon: NotebookPen },
 ];
 
 const REVIEW_NAV: Array<{ id: ViewId; label: string; icon: typeof Home }> = [
@@ -330,7 +333,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 flow-scroll px-7 py-6">
+        <main className={view === 'notes' ? 'flex-1 overflow-hidden min-h-0' : 'flex-1 flow-scroll px-7 py-6'}>
           {view === 'home' && (
             <HomeView
               day={selectedDay}
@@ -353,6 +356,7 @@ export function AppShell() {
               onEndSession={handleEndSession}
             />
           )}
+          {view === 'notes' && <NotesView onRefresh={bumpRefresh} />}
           {view === 'reports' && <ReportsView anchorDay={selectedDay} refreshTick={refreshTick} />}
           {view === 'assistant' && <AssistantView day={selectedDay} onNavigate={(v) => setView(v as ViewId)} />}
           {view === 'rules' && <RulesView refreshTick={refreshTick} onRefresh={bumpRefresh} />}

@@ -8,7 +8,7 @@ import { FlowlineDB } from './db';
 import { localDayKey } from './core/sessions';
 import { TrackerService } from './tracker-service';
 import { createStatusTrayIcon, statusColor } from './tray';
-import type { AppSettings, BlockerPrompt, BreakPrompt, CalendarProvider, LiveState, Mode, PillMode, ReportRange, UpsertRuleInput } from './types';
+import type { AppSettings, BlockerPrompt, BreakPrompt, CalendarProvider, LiveState, Mode, PillMode, ReportRange, UpsertNoteInput, UpsertRuleInput } from './types';
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(APP_ROOT, 'data');
@@ -713,6 +713,15 @@ function registerIpc(): void {
     const list = db.deletePrioritySubtask(subtaskId);
     tracker.emitLiveState();
     return list;
+  });
+  ipcMain.handle('flowline:get-notes', () => db.getNotes());
+  ipcMain.handle('flowline:create-note', (_e, input?: Partial<UpsertNoteInput>) => db.createNote(input));
+  ipcMain.handle('flowline:update-note', (_e, id: number, patch: Partial<UpsertNoteInput>) => db.updateNote(id, patch));
+  ipcMain.handle('flowline:delete-note', (_e, id: number) => db.deleteNote(id));
+  ipcMain.handle('flowline:send-note-to-mission', (_e, noteId: number, day?: string) => {
+    const p = db.sendNoteToMission(noteId, day || localDayKey(Date.now()));
+    tracker.emitLiveState();
+    return p;
   });
   ipcMain.handle('flowline:toggle-day-off', (_e, day?: string) => {
     const targetDay = day || localDayKey(Date.now());

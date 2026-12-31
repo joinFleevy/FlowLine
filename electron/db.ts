@@ -30,6 +30,7 @@ import type {
   DailyPriority,
   DaySummary,
   Mode,
+  NoteItem,
   PrioritySubtask,
   ReportData,
   ReportRange,
@@ -38,6 +39,7 @@ import type {
   SessionKind,
   SessionSource,
   SessionStatus,
+  UpsertNoteInput,
   UpsertRuleInput,
 } from './types';
 import type { ParsedCalendarEvent } from './core/calendar';
@@ -218,6 +220,19 @@ CREATE TABLE IF NOT EXISTS priority_subtasks (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL DEFAULT '',
+  content_html TEXT NOT NULL DEFAULT '',
+  plain_text TEXT NOT NULL DEFAULT '',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  is_pinned INTEGER NOT NULL DEFAULT 0,
+  is_favorite INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_activity_start_ts ON activity_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_activity_domain ON activity_events(domain);
 CREATE INDEX IF NOT EXISTS idx_activity_app ON activity_events(app_name);
@@ -227,6 +242,7 @@ CREATE INDEX IF NOT EXISTS idx_blocker_ts ON blocker_events(ts);
 CREATE INDEX IF NOT EXISTS idx_cal_events_start ON calendar_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_priorities_day ON daily_priorities(day, position);
 CREATE INDEX IF NOT EXISTS idx_subtasks_priority ON priority_subtasks(priority_id, position);
+CREATE INDEX IF NOT EXISTS idx_notes_updated ON notes(is_archived, is_pinned DESC, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ctx_target ON context_classifications(target_key, item_title);
 `;
 
@@ -1663,6 +1679,169 @@ export class FlowlineDB {
     if (!firstUndone) return;
     this.db.prepare('UPDATE daily_priorities SET is_active = 0 WHERE day = ?').run(dayKey);
     this.db.prepare('UPDATE daily_priorities SET is_active = 1 WHERE id = ?').run(firstUndone.id);
+  }
+
+  private mapNoteRow(row: {
+    id: number;
+    title: string;
+    content_html: string;
+    plain_text: string;
+    tags_json: string;
+    is_pinned: number;
+    is_favorite: number;
+    is_archived: number;
+    created_at: number;
+    updated_at: number;
+  }): NoteItem {
+    let tags: string[] = [];
+    try {
+      const parsed = JSON.parse(row.tags_json);
+      if (Array.isArray(parsed)) tags = parsed.map((t) => String(t).trim()).filter(Boolean);
+    } catch {
+      tags = [];
+    }
+    return {
+      id: row.id,
+      title: row.title,
+      content_html: row.content_html,
+      plain_text: row.plain_text,
+      tags,
+      is_pinned: row.is_pinned,
+      is_favorite: row.is_favorite,
+      is_archived: row.is_archived,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    };
+  }
+
+  public getNotes(): NoteItem[] {
+    const rows = this.queryAll<{
+      id: number;
+      title: string;
+      content_html: string;
+      plain_text: string;
+      tags_json: string;
+      is_pinned: number;
+      is_favorite: number;
+      is_archived: number;
+      created_at: number;
+      updated_at: number;
+    }>('SELECT * FROM notes ORDER BY is_pinned DESC, updated_at DESC, id DESC');
+    return rows.map((r) => this.mapNoteRow(r));
+  }
+
+  public getNote(id: number): NoteItem | null {
+    const row = this.queryGet<{
+      id: number;
+      title: string;
+      content_html: string;
+      plain_text: string;
+      tags_json: string;
+      is_pinned: number;
+      is_favorite: number;
+      is_archived: number;
+      created_at: number;
+      updated_at: number;
+    }>('SELECT * FROM notes WHERE id = ?', id);
+    return row ? this.mapNoteRow(row) : null;
+  }
+
+  public createNote(input?: Partial<UpsertNoteInput>): NoteItem {
+    const now = Date.now();
+    const title = (input?.title ?? '').trim();
+    const contentHtml =
+      input?.content_html ??
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li></ul>';
+    const plainText = input?.plain_text ?? '';
+    const tags = Array.isArray(input?.tags) ? input.tags.map((t) => t.trim()).filter(Boolean) : [];
+    const res = this.db
+      .prepare(
+        `INSERT INTO notes (title, content_html, plain_text, tags_json, is_pinned, is_favorite, is_archived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        title,
+        contentHtml,
+        plainText,
+        JSON.stringify(tags),
+        input?.is_pinned ? 1 : 0,
+        input?.is_favorite ? 1 : 0,
+        input?.is_archived ? 1 : 0,
+        now,
+        now,
+      );
+    return this.getNote(Number(res.lastInsertRowid))!;
+  }
+
+  public updateNote(id: number, patch: Partial<UpsertNoteInput>): NoteItem | null {
+    const existing = this.getNote(id);
+    if (!existing) return null;
+    const now = Date.now();
+    const title = patch.title !== undefined ? patch.title : existing.title;
+    const contentHtml = patch.content_html !== undefined ? patch.content_html : existing.content_html;
+    const plainText = patch.plain_text !== undefined ? patch.plain_text : existing.plain_text;
+    const tags = patch.tags !== undefined ? patch.tags.map((t) => t.trim()).filter(Boolean) : existing.tags;
+    const isPinned = patch.is_pinned !== undefined ? (patch.is_pinned ? 1 : 0) : existing.is_pinned;
+    const isFavorite = patch.is_favorite !== undefined ? (patch.is_favorite ? 1 : 0) : existing.is_favorite;
+    const isArchived = patch.is_archived !== undefined ? (patch.is_archived ? 1 : 0) : existing.is_archived;
+
+    this.db
+      .prepare(
+        `UPDATE notes
+         SET title = ?, content_html = ?, plain_text = ?, tags_json = ?, is_pinned = ?, is_favorite = ?, is_archived = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(title, contentHtml, plainText, JSON.stringify(tags), isPinned, isFavorite, isArchived, now, id);
+    return this.getNote(id);
+  }
+
+  public deleteNote(id: number): void {
+    this.db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+  }
+
+  public sendNoteToMission(noteId: number, dayKey: string): DailyPriority | null {
+    const note = this.getNote(noteId);
+    if (!note) return null;
+    const title = note.title.trim() || note.plain_text.split(/\r?\n/)[0]?.trim().slice(0, 80) || 'Untitled Mission';
+
+    const unchecked: string[] = [];
+    const taskItemRe = /<li[^>]*data-type="taskItem"[^>]*>([\s\S]*?)<\/li>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = taskItemRe.exec(note.content_html)) !== null) {
+      const fullTag = m[0];
+      if (/data-checked="true"/i.test(fullTag)) continue;
+      const text = m[1]
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text) unchecked.push(text.slice(0, 100));
+    }
+
+    const existing = this.getDayPriorities(dayKey);
+    let target = existing.find((p) => p.title.toLowerCase() === title.toLowerCase()) ?? null;
+
+    if (!target) {
+      if (existing.length >= 3) {
+        const removable = existing.find((p) => p.is_done === 1) ?? existing[existing.length - 1];
+        if (removable) this.deletePriority(removable.id);
+      }
+      target = this.addDayPriority(dayKey, title);
+    }
+    if (!target) return null;
+
+    this.setActivePriority(dayKey, target.id);
+    const existingSubs = new Set((target.subtasks ?? []).map((s) => s.title.toLowerCase()));
+    for (const subTitle of unchecked.slice(0, 12)) {
+      if (!existingSubs.has(subTitle.toLowerCase())) {
+        this.addPrioritySubtask(target.id, subTitle);
+        existingSubs.add(subTitle.toLowerCase());
+      }
+    }
+    return this.getDayPriorities(dayKey).find((p) => p.id === target!.id) ?? target;
   }
 
   public resetAllData(): void {

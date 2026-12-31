@@ -124,6 +124,30 @@ export interface PrioritySubtask {
   created_at: number;
 }
 
+export interface NoteItem {
+  id: number;
+  title: string;
+  content_html: string;
+  plain_text: string;
+  tags: string[];
+  is_pinned: number;
+  is_favorite: number;
+  is_archived: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface UpsertNoteInput {
+  id?: number;
+  title?: string;
+  content_html?: string;
+  plain_text?: string;
+  tags?: string[];
+  is_pinned?: number;
+  is_favorite?: number;
+  is_archived?: number;
+}
+
 export interface DailyPriority {
   id: number;
   day: string;
@@ -475,6 +499,11 @@ export interface FlowlineApi {
   addPrioritySubtask: (priorityId: number, title: string) => Promise<DailyPriority[]>;
   togglePrioritySubtask: (subtaskId: number) => Promise<DailyPriority[]>;
   deletePrioritySubtask: (subtaskId: number) => Promise<DailyPriority[]>;
+  getNotes: () => Promise<NoteItem[]>;
+  createNote: (input?: Partial<UpsertNoteInput>) => Promise<NoteItem>;
+  updateNote: (id: number, patch: Partial<UpsertNoteInput>) => Promise<NoteItem | null>;
+  deleteNote: (id: number) => Promise<void>;
+  sendNoteToMission: (noteId: number, day?: string) => Promise<DailyPriority | null>;
   toggleDayOff: (day?: string) => Promise<boolean>;
   onLiveState: (cb: (state: LiveState) => void) => () => void;
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
