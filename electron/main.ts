@@ -101,17 +101,6 @@ function applyTheme(theme: ThemeMode): void {
   nativeTheme.themeSource = theme;
   const isDark = resolveTheme(theme) === 'dark';
   tracker?.setGlassTheme(isDark);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    try {
-      mainWindow.setTitleBarOverlay({
-        color: '#00000000',
-        symbolColor: isDark ? '#B8C4CC' : '#1E293B',
-        height: 56,
-      });
-    } catch {
-      // Ignore if platform rejects runtime overlay update
-    }
-  }
   updateTrayMenu();
   tracker?.emitLiveState();
 }
@@ -137,15 +126,11 @@ function createMainWindow(): BrowserWindow {
     height: 820,
     minWidth: 960,
     minHeight: 640,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
     backgroundColor: '#00000000',
-    backgroundMaterial: 'acrylic',
     title: 'Flowline',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#00000000',
-      symbolColor: getCurrentResolvedTheme() === 'dark' ? '#B8C4CC' : '#1E293B',
-      height: 56,
-    },
     show: false,
     autoHideMenuBar: true,
     icon: createStatusTrayIcon('#10B981'),
@@ -159,22 +144,28 @@ function createMainWindow(): BrowserWindow {
 
   win.loadURL(getRendererUrl(''));
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
+  tracker?.registerOwnWindow(hwnd);
   win.once('ready-to-show', () => {
-    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
     win.show();
     win.focus();
+  });
+  win.on('maximize', () => {
+    if (!win.isDestroyed()) win.webContents.send('flowline:window-maximized', true);
+  });
+  win.on('unmaximize', () => {
+    if (!win.isDestroyed()) win.webContents.send('flowline:window-maximized', false);
   });
   win.on('show', () => {
     mainIdleTimer = clearIdleTimer(mainIdleTimer);
     if (tracker && !win.isDestroyed()) {
       tracker.flushPendingWrites(true);
       win.webContents.send('flowline:live-state', tracker.getLiveState());
+      win.webContents.send('flowline:window-maximized', win.isMaximized());
     }
   });
   win.on('closed', () => {
     mainIdleTimer = clearIdleTimer(mainIdleTimer);
-    tracker?.unregisterGlassWindow(hwnd);
+    tracker?.unregisterOwnWindow(hwnd);
     if (mainWindow === win) mainWindow = null;
   });
   win.on('close', (e) => {
@@ -480,8 +471,8 @@ function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
 
 function showQuickCaptureWindow(): void {
   const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const width = 540;
-  const height = 178;
+  const width = 564;
+  const height = 202;
   const x = Math.round(workArea.x + (workArea.width - width) / 2);
   const y = Math.round(workArea.y + Math.min(180, Math.max(48, workArea.height * 0.16)));
 
@@ -493,20 +484,19 @@ function showQuickCaptureWindow(): void {
       height,
       title: 'Flowline — Quick Capture',
       frame: false,
-      transparent: false,
+      transparent: true,
       alwaysOnTop: true,
       resizable: false,
       maximizable: false,
       minimizable: false,
       fullscreenable: false,
       thickFrame: false,
-      roundedCorners: true,
+      roundedCorners: false,
       autoHideMenuBar: true,
       skipTaskbar: true,
-      hasShadow: true,
+      hasShadow: false,
       show: false,
       backgroundColor: '#00000000',
-      backgroundMaterial: 'acrylic',
       webPreferences: {
         preload: getPreloadPath(),
         contextIsolation: true,
@@ -518,7 +508,7 @@ function showQuickCaptureWindow(): void {
     captureWindow.setMenuBarVisibility(false);
     captureWindow.setAlwaysOnTop(true, 'screen-saver');
     const hwnd = getWin32Hwnd(captureWindow);
-    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
+    tracker?.registerOwnWindow(hwnd);
     captureWindow.on('blur', () => {
       if (captureWindow && !captureWindow.isDestroyed()) {
         captureWindow.hide();
@@ -534,12 +524,11 @@ function showQuickCaptureWindow(): void {
     });
     captureWindow.on('closed', () => {
       captureIdleTimer = clearIdleTimer(captureIdleTimer);
-      tracker?.unregisterGlassWindow(hwnd);
+      tracker?.unregisterOwnWindow(hwnd);
       captureWindow = null;
     });
     captureWindow.loadURL(getRendererUrl('/capture'));
     captureWindow.once('ready-to-show', () => {
-      tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
       captureWindow?.setBounds({ x, y, width, height });
       captureWindow?.show();
       captureWindow?.focus();
@@ -1121,6 +1110,21 @@ function registerIpc(): void {
   ipcMain.handle('flowline:open-data-folder', () => {
     void shell.openPath(DATA_DIR);
   });
+  ipcMain.handle('flowline:window-minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+  });
+  ipcMain.handle('flowline:window-toggle-maximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+    return mainWindow.isMaximized();
+  });
+  ipcMain.handle('flowline:window-close', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+  });
+  ipcMain.handle('flowline:get-window-maximized', () => {
+    return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized());
+  });
 }
 
 app.on('second-instance', () => showDashboard());
@@ -1248,7 +1252,7 @@ app.whenReady().then(() => {
   tracker.start();
   const isDarkInit = resolveTheme(initSettings.theme) === 'dark';
   if (mainWindow && !mainWindow.isDestroyed()) {
-    tracker.registerGlassWindow(getWin32Hwnd(mainWindow), { rounded: true, backdrop: 3, dark: isDarkInit });
+    tracker.registerOwnWindow(getWin32Hwnd(mainWindow));
   }
   if (pillWindow && !pillWindow.isDestroyed()) {
     tracker.registerOwnWindow(getWin32Hwnd(pillWindow));

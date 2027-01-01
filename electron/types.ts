@@ -604,10 +604,15 @@ export interface FlowlineApi {
   sendTestScorecard: (day?: string) => Promise<{ ok: boolean; telegram?: string; webhook?: string; error?: string }>;
   getDataInfo: () => Promise<DataInfo>;
   openDataFolder: () => Promise<void>;
+  windowMinimize: () => Promise<void>;
+  windowToggleMaximize: () => Promise<boolean>;
+  windowClose: () => Promise<void>;
+  getWindowMaximized: () => Promise<boolean>;
   onLiveState: (cb: (state: LiveState) => void) => () => void;
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
   onBreakPrompt: (cb: (prompt: BreakPrompt | null) => void) => () => void;
   onNavigate: (cb: (view: string) => void) => () => void;
   onPillState: (cb: (state: { expanded: boolean; direction: 'down' | 'up' }) => void) => () => void;
   onOpenWrapUp: (cb: () => void) => () => void;
+  onWindowMaximized: (cb: (maximized: boolean) => void) => () => void;
 }

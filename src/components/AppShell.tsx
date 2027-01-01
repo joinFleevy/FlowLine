@@ -8,6 +8,9 @@ import {
   Clock,
   Coffee,
   Home,
+  Maximize2,
+  Minimize2,
+  Minus,
   Moon,
   NotebookPen,
   PanelLeftClose,
@@ -20,6 +23,7 @@ import {
   Square,
   Sun,
   Target,
+  X,
 } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
 import { MorningPlanModal } from './MorningPlanModal';
@@ -76,6 +80,7 @@ export function AppShell() {
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [live, setLive] = useState<LiveState | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [maximized, setMaximized] = useState(false);
 
   const bumpRefresh = useCallback(() => setRefreshTick((t) => t + 1), []);
 
@@ -84,15 +89,18 @@ export function AppShell() {
       setLive(s);
       if (s.current_day) setSelectedDay(s.current_day);
     });
+    window.flowline.getWindowMaximized().then(setMaximized);
     const unsubLive = window.flowline.onLiveState((s) => setLive(s));
     const unsubNav = window.flowline.onNavigate((v) => {
       if (ALL_NAV.some((n) => n.id === v)) setView(v as ViewId);
     });
     const unsubWrap = window.flowline.onOpenWrapUp(() => setWrapUpOpen(true));
+    const unsubMax = window.flowline.onWindowMaximized((m) => setMaximized(m));
     return () => {
       unsubLive();
       unsubNav();
       unsubWrap();
+      unsubMax();
     };
   }, []);
 
@@ -188,7 +196,7 @@ export function AppShell() {
           key={id}
           type="button"
           onClick={() => setView(id)}
-          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-[background-color,color,box-shadow,transform] duration-200 ease-[var(--ease-apple-spring)] active:scale-[0.97] cursor-pointer ${
+          className={`flex items-center gap-3 px-3 py-2 rounded-[10px] text-[13px] font-medium transition-[background-color,color,box-shadow,transform] duration-200 ease-[var(--ease-apple-spring)] active:scale-[0.97] cursor-pointer ${
             active
               ? 'glass-nav-active'
               : 'text-fg-secondary hover:text-fg hover:bg-tint-sm'
@@ -202,9 +210,12 @@ export function AppShell() {
     });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden glass-app-shell text-fg">
+    <div
+      data-maximized={maximized ? 'true' : 'false'}
+      className="flex h-screen w-screen overflow-hidden glass-app-shell glass-window-frame text-fg"
+    >
       <aside
-        className="shrink-0 m-3 mr-0 rounded-[20px] flex flex-col glass-sidebar transition-[width] duration-300 ease-[var(--ease-apple-fluid)] overflow-hidden"
+        className="shrink-0 m-2.5 mr-0 rounded-[16px] flex flex-col glass-sidebar transition-[width] duration-300 ease-[var(--ease-apple-fluid)] overflow-hidden"
         style={{ width: collapsed ? 64 : 216 }}
       >
         <div className="h-14 px-3.5 flex items-center justify-between border-b border-line-xs pill-drag">
@@ -269,7 +280,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 shrink-0 pl-7 pr-[148px] flex items-center justify-between gap-4 glass-header pill-drag">
+        <header className="h-14 shrink-0 pl-6 pr-4 flex items-center justify-between gap-4 glass-header pill-drag">
           <div className="flex items-center gap-3 min-w-0 pill-no-drag">
             <h1 className="text-[16px] font-semibold tracking-tight text-fg truncate">
               {ALL_NAV.find((n) => n.id === view)?.label}
@@ -379,6 +390,36 @@ export function AppShell() {
                 <span>Start Focus</span>
               </button>
             ) : null}
+
+            <div className="flex items-center gap-1 ml-1 pl-2 border-l border-line-xs">
+              <button
+                type="button"
+                onClick={() => void window.flowline.windowMinimize()}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-fg-secondary hover:text-fg hover:bg-tint-md transition-[background-color,color,transform] duration-150 active:scale-95 cursor-pointer"
+                title="Minimize"
+                aria-label="Minimize"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void window.flowline.windowToggleMaximize().then(setMaximized)}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-fg-secondary hover:text-fg hover:bg-tint-md transition-[background-color,color,transform] duration-150 active:scale-95 cursor-pointer"
+                title={maximized ? 'Restore' : 'Maximize'}
+                aria-label={maximized ? 'Restore' : 'Maximize'}
+              >
+                {maximized ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => void window.flowline.windowClose()}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-fg-secondary hover:text-danger-accent hover:bg-[#F87171]/16 transition-[background-color,color,transform] duration-150 active:scale-95 cursor-pointer"
+                title="Close to tray"
+                aria-label="Close to tray"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </header>
 

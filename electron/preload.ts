@@ -85,12 +85,17 @@ const api: FlowlineApi = {
   sendTestScorecard: (day) => ipcRenderer.invoke('flowline:send-test-scorecard', day),
   getDataInfo: () => ipcRenderer.invoke('flowline:get-data-info'),
   openDataFolder: () => ipcRenderer.invoke('flowline:open-data-folder'),
+  windowMinimize: () => ipcRenderer.invoke('flowline:window-minimize'),
+  windowToggleMaximize: () => ipcRenderer.invoke('flowline:window-toggle-maximize'),
+  windowClose: () => ipcRenderer.invoke('flowline:window-close'),
+  getWindowMaximized: () => ipcRenderer.invoke('flowline:get-window-maximized'),
   onLiveState: (cb) => subscribe<LiveState>('flowline:live-state', cb),
   onBlockerPrompt: (cb) => subscribe<BlockerPrompt | null>('flowline:blocker-prompt', cb),
   onBreakPrompt: (cb) => subscribe<BreakPrompt | null>('flowline:break-prompt', cb),
   onNavigate: (cb) => subscribe<string>('flowline:navigate', cb),
   onPillState: (cb) => subscribe<{ expanded: boolean; direction: 'down' | 'up' }>('flowline:pill-state', cb),
   onOpenWrapUp: (cb) => subscribe<void>('flowline:open-wrapup', cb),
+  onWindowMaximized: (cb) => subscribe<boolean>('flowline:window-maximized', cb),
 };
 
 contextBridge.exposeInMainWorld('flowline', api);

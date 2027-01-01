@@ -224,14 +224,46 @@
   animation: fl-dot-pulse 2.2s var(--ease-apple-fluid) infinite;
 }
 
-/* ===== Apple Liquid Glass Specular Bevel Rim (Directional Light Source) ===== */
+/* ===== Apple Liquid Glass Specular Bevel Rim & Concentric Squircle Corners ===== */
+.glass-window-frame,
 .glass-sidebar,
 .panel-surface,
 .glass-modal,
 .glass-tray {
   position: relative;
+  corner-shape: squircle;
 }
 
+.glass-input,
+.btn-glass,
+.btn-brand {
+  corner-shape: squircle;
+}
+
+.glass-window-frame {
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.glass-window-frame[data-maximized='true'] {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.glass-window-frame[data-maximized='true']::before {
+  display: none;
+}
+
+:root[data-theme='light'] .glass-window-frame {
+  box-shadow:
+    inset 0 1px 0 0 #FFFFFF,
+    inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+.glass-window-frame::before,
 .glass-sidebar::before,
 .panel-surface::before,
 .glass-modal::before,
@@ -240,6 +272,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   padding: 1px;
   background: linear-gradient(
     145deg,
@@ -255,6 +288,7 @@
   z-index: 2;
 }
 
+:root[data-theme='light'] .glass-window-frame::before,
 :root[data-theme='light'] .glass-sidebar::before,
 :root[data-theme='light'] .panel-surface::before,
 :root[data-theme='light'] .glass-modal::before,
@@ -307,10 +341,10 @@
 /* ===== Apple Liquid Glass Surfaces (Dark) ===== */
 .glass-app-shell {
   background:
-    radial-gradient(ellipse 68% 52% at 8% -6%, rgba(16, 185, 129, 0.1), transparent 62%),
-    radial-gradient(ellipse 56% 48% at 94% 106%, rgba(96, 165, 250, 0.08), transparent 60%),
-    radial-gradient(ellipse 42% 36% at 52% 45%, rgba(255, 255, 255, 0.025), transparent 70%),
-    rgba(10, 14, 18, 0.64);
+    radial-gradient(ellipse 68% 52% at 8% -6%, rgba(16, 185, 129, 0.13), transparent 62%),
+    radial-gradient(ellipse 56% 48% at 94% 106%, rgba(96, 165, 250, 0.11), transparent 60%),
+    radial-gradient(ellipse 46% 38% at 52% 45%, rgba(255, 255, 255, 0.03), transparent 70%),
+    rgba(11, 15, 20, 0.94);
 }
 
 /* macOS Tahoe Floating Liquid Glass Sidebar */
@@ -483,10 +517,10 @@
 /* ===== Apple Liquid Glass Surfaces (Light / White) ===== */
 :root[data-theme='light'] .glass-app-shell {
   background:
-    radial-gradient(ellipse 68% 52% at 8% -8%, rgba(16, 185, 129, 0.11), transparent 60%),
-    radial-gradient(ellipse 58% 48% at 94% 106%, rgba(56, 189, 248, 0.1), transparent 60%),
-    radial-gradient(ellipse 46% 38% at 50% 42%, rgba(255, 255, 255, 0.34), transparent 72%),
-    rgba(241, 245, 249, 0.72);
+    radial-gradient(ellipse 68% 52% at 8% -8%, rgba(16, 185, 129, 0.13), transparent 60%),
+    radial-gradient(ellipse 58% 48% at 94% 106%, rgba(56, 189, 248, 0.12), transparent 60%),
+    radial-gradient(ellipse 46% 38% at 50% 42%, rgba(255, 255, 255, 0.55), transparent 72%),
+    rgba(241, 245, 249, 0.96);
 }
 
 :root[data-theme='light'] .glass-sidebar {
