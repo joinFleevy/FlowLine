@@ -110,9 +110,9 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
             What matters most today?
           </h2>
           <p className="mt-1 text-[13px] text-fg-secondary">
-            Pick 1 to 3 priorities before diving in.
+            Pick 1 to 3 goals for today.
             {settings?.auto_guard_work_hours
-              ? ` Work-hour protection runs automatically until ${formatShortHour(settings.work_end_hour)}.`
+              ? ` Work-hour guard runs until ${formatShortHour(settings.work_end_hour)}.`
               : ''}
           </p>
         </div>
@@ -136,10 +136,10 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
                 onChange={(e) => setSlot(idx, e.target.value)}
                 placeholder={
                   idx === 0
-                    ? 'Main priority (pinned to Today & floating pill)'
+                    ? 'Main goal (shown on Today & pill)'
                     : idx === 1
-                      ? 'Second priority (optional)'
-                      : 'Third priority (optional)'
+                      ? 'Second goal (optional)'
+                      : 'Third goal (optional)'
                 }
                 maxLength={120}
                 className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] placeholder:text-fg-muted"

@@ -5,7 +5,7 @@ interface FocusGaugeProps {
 }
 
 export function focusVerdict(score: number | null): string {
-  if (score === null) return 'Warming up (needs 5m)';
+  if (score === null) return 'Needs 5m tracked';
   if (score >= 80) return 'Deep focus day';
   if (score >= 60) return 'Solid focus';
   if (score >= 40) return 'Mixed focus';

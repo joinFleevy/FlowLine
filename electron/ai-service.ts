@@ -213,7 +213,7 @@ export async function classifyContextItemWithAi(
   const priorityContext =
     priorities.length > 0
       ? priorities.map((p) => `${p.is_active ? '[ACTIVE] ' : ''}${p.title}`).join('; ')
-      : 'Agency work, software development, design, client outreach & marketing';
+      : 'Focused work, coding, design, writing, and business tasks';
 
   const model = settings.openrouter_model || DEFAULT_FREE_MODEL;
   const raw = await callOpenRouter(
@@ -232,7 +232,7 @@ export async function classifyContextItemWithAi(
       },
       {
         role: 'user',
-        content: `Priorities today: ${priorityContext}\nApp: ${input.app_name}\nDomain: ${input.domain ?? 'none'}\nURL: ${input.url ?? 'none'}\nTitle: ${cleaned}`,
+        content: `Goals today: ${priorityContext}\nApp: ${input.app_name}\nDomain: ${input.domain ?? 'none'}\nURL: ${input.url ?? 'none'}\nTitle: ${cleaned}`,
       },
     ],
     { temperature: 0, maxTokens: 120, disableReasoning: true },

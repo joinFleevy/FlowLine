@@ -37,7 +37,6 @@ import type {
   PrioritySubtask,
   ProjectBreakdownItem,
   ProjectItem,
-  QuickFiller,
   ReportData,
   ReportRange,
   Rule,
@@ -718,6 +717,9 @@ export class FlowlineDB {
       } catch {
         // Keep default if a stored setting value is corrupted
       }
+    }
+    if (out.pill_mode === 'expanded') {
+      out.pill_mode = 'timer';
     }
     return out as unknown as AppSettings;
   }
@@ -1782,10 +1784,10 @@ export class FlowlineDB {
     this.db
       .prepare(
         `UPDATE daily_priorities
-         SET is_done = ?, is_active = ?, earned_pass_min = ?, completed_at = ?
+         SET is_done = ?, is_active = ?, earned_pass_min = 0, completed_at = ?
          WHERE id = ?`,
       )
-      .run(nextDone, nextDone === 1 ? 0 : row.is_active, nextDone === 1 ? 15 : 0, nextDone === 1 ? now : null, id);
+      .run(nextDone, nextDone === 1 ? 0 : row.is_active, nextDone === 1 ? now : null, id);
     this.ensureOneActivePriority(row.day);
     return this.getDayPriorities(row.day);
   }
@@ -2038,42 +2040,6 @@ export class FlowlineDB {
     this.recomputeDailyMetrics(today);
   }
 
-  public getQuickFillers(): QuickFiller[] {
-    return this.queryAll<QuickFiller>(
-      'SELECT * FROM quick_fillers ORDER BY is_done ASC, position ASC, id DESC',
-    );
-  }
-
-  public addQuickFiller(rawTitle: string): QuickFiller[] {
-    const title = rawTitle.trim().slice(0, 120);
-    if (!title) return this.getQuickFillers();
-    const count = Number(this.queryGet<{ c: number }>('SELECT COUNT(*) AS c FROM quick_fillers')?.c ?? 0);
-    this.db
-      .prepare('INSERT INTO quick_fillers (title, is_done, position, created_at, completed_at) VALUES (?, 0, ?, ?, NULL)')
-      .run(title, count, Date.now());
-    return this.getQuickFillers();
-  }
-
-  public toggleQuickFiller(id: number): QuickFiller[] {
-    const row = this.queryGet<QuickFiller>('SELECT * FROM quick_fillers WHERE id = ?', id);
-    if (!row) return this.getQuickFillers();
-    const nextDone = row.is_done === 1 ? 0 : 1;
-    this.db
-      .prepare('UPDATE quick_fillers SET is_done = ?, completed_at = ? WHERE id = ?')
-      .run(nextDone, nextDone === 1 ? Date.now() : null, id);
-    return this.getQuickFillers();
-  }
-
-  public deleteQuickFiller(id: number): QuickFiller[] {
-    this.db.prepare('DELETE FROM quick_fillers WHERE id = ?').run(id);
-    return this.getQuickFillers();
-  }
-
-  public clearDoneFillers(): QuickFiller[] {
-    this.db.prepare('DELETE FROM quick_fillers WHERE is_done = 1').run();
-    return this.getQuickFillers();
-  }
-
   public getWrapUp(dayKey: string): WrapUpRecord | null {
     return this.queryGet<WrapUpRecord>('SELECT * FROM wrap_ups WHERE day = ?', dayKey) ?? null;
   }
@@ -2145,7 +2111,6 @@ export class FlowlineDB {
       this.db.exec('DELETE FROM daily_priorities;');
       this.db.exec('DELETE FROM rules;');
       this.db.exec('DELETE FROM context_classifications;');
-      this.db.exec('DELETE FROM quick_fillers;');
       this.db.exec('DELETE FROM wrap_ups;');
       this.db.exec('DELETE FROM projects;');
     });

@@ -125,7 +125,7 @@ export function computeChronotype(
 
   let advice = 'Keep tracking for a few days to map your strongest focus window and distraction cliff.';
   if (peakWindow && cliffWindow) {
-    advice = `Protect ${fmtHour(peakWindow.start_hour)}–${fmtHour(peakWindow.end_hour)} for your #1 priority and keep distractions guarded around ${fmtHour(cliffWindow.start_hour)}–${fmtHour(cliffWindow.end_hour)}.`;
+    advice = `Protect ${fmtHour(peakWindow.start_hour)}–${fmtHour(peakWindow.end_hour)} for your #1 goal and keep distractions guarded around ${fmtHour(cliffWindow.start_hour)}–${fmtHour(cliffWindow.end_hour)}.`;
   } else if (peakWindow) {
     advice = `Your sharpest stretch is ${fmtHour(peakWindow.start_hour)}–${fmtHour(peakWindow.end_hour)} (${peakWindow.focus_min}m productive). Schedule hard work there.`;
   } else if (cliffWindow) {

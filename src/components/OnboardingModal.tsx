@@ -64,10 +64,10 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
             <span>Welcome to Flowline</span>
           </div>
           <h2 id="onboarding-title" className="text-[19px] font-semibold text-fg">
-            Quick setup (30 seconds)
+            Set up Flowline
           </h2>
           <p className="mt-1 text-[13px] text-fg-secondary">
-            100% local tracking — your data and keys stay encrypted on this device.
+            Local-only tracking. Data and keys stay on this PC.
           </p>
         </div>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -28,13 +28,14 @@ import { WrapUpModal } from './WrapUpModal';
 import { HomeView } from '../views/HomeView';
 import { TimelineView } from '../views/TimelineView';
 import { FocusView } from '../views/FocusView';
-import { NotesView } from '../views/NotesView';
-import { ReportsView } from '../views/ReportsView';
 import { AssistantView } from '../views/AssistantView';
 import { RulesView } from '../views/RulesView';
 import { SettingsView } from '../views/SettingsView';
 import { formatClockTimer, formatDayLabel, formatShortDate, localDayKey, shiftDayKey } from '../lib/format';
 import type { LiveState, PillMode } from '../types/flowline';
+
+const NotesView = lazy(() => import('../views/NotesView').then((m) => ({ default: m.NotesView })));
+const ReportsView = lazy(() => import('../views/ReportsView').then((m) => ({ default: m.ReportsView })));
 
 type ViewId = 'home' | 'timeline' | 'focus' | 'notes' | 'reports' | 'assistant' | 'rules' | 'settings';
 
@@ -289,7 +290,7 @@ export function AppShell() {
                   onClick={() => setSelectedDay(todayKey)}
                   className="px-2.5 py-1 text-[12px] font-medium text-fg hover:bg-tint-md rounded-full tabular-nums cursor-pointer"
                 >
-                  {view === 'home' && isToday ? formatShortDate(selectedDay) : formatDayLabel(selectedDay)}
+                  {view === 'home' && isToday ? formatShortDate(selectedDay) : formatDayLabel(selectedDay, todayKey)}
                 </button>
                 <button
                   type="button"
@@ -412,9 +413,19 @@ export function AppShell() {
               onEndSession={handleEndSession}
             />
           )}
-          {view === 'notes' && <NotesView onRefresh={bumpRefresh} />}
-          {view === 'reports' && <ReportsView anchorDay={selectedDay} refreshTick={refreshTick} />}
-          {view === 'assistant' && <AssistantView day={selectedDay} onNavigate={(v) => setView(v as ViewId)} />}
+          {view === 'notes' && (
+            <Suspense fallback={null}>
+              <NotesView onRefresh={bumpRefresh} />
+            </Suspense>
+          )}
+          {view === 'reports' && (
+            <Suspense fallback={null}>
+              <ReportsView anchorDay={selectedDay} refreshTick={refreshTick} />
+            </Suspense>
+          )}
+          {view === 'assistant' && (
+            <AssistantView day={selectedDay} todayKey={todayKey} onNavigate={(v) => setView(v as ViewId)} />
+          )}
           {view === 'rules' && <RulesView refreshTick={refreshTick} onRefresh={bumpRefresh} />}
           {view === 'settings' && <SettingsView onRefresh={bumpRefresh} />}
         </main>

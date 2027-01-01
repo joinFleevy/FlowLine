@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Briefcase, ShieldAlert, Zap } from 'lucide-react';
+import { ArrowLeft, Briefcase, ShieldAlert } from 'lucide-react';
 import { displayTarget, formatDuration } from '../lib/format';
 import type { BlockerPrompt } from '../types/flowline';
 
@@ -57,11 +57,11 @@ export function BlockerOverlay() {
         )}
 
         <h1 className="text-[21px] font-semibold tracking-tight text-fg">
-          Pause — {target} is guarded
+          {target} is blocked
         </h1>
         <p className="mt-2 text-[13px] text-fg-secondary leading-relaxed">
           {prompt.goal ? (
-            <>Current priority: <span className="text-fg font-medium">{prompt.goal}</span>.</>
+            <>Current goal: <span className="text-fg font-medium">{prompt.goal}</span>.</>
           ) : (
             <>This app is guarded during focus and work hours.</>
           )}{' '}
@@ -94,7 +94,7 @@ export function BlockerOverlay() {
               </span>
             </div>
             <span className="text-[12px] text-fg-secondary">
-              {locked ? `Take a breath — overrides unlock in ${remaining}s` : 'Overrides unlocked'}
+              {locked ? `Overrides unlock in ${remaining}s` : 'Overrides unlocked'}
             </span>
           </div>
         )}
@@ -108,17 +108,6 @@ export function BlockerOverlay() {
             <ArrowLeft className="w-4 h-4" />
             Back to work
           </button>
-
-          {prompt.next_filler && (
-            <button
-              type="button"
-              onClick={() => window.flowline.respondBlocker('do_filler', elapsed)}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#10B981]/12 hover:bg-[#10B981]/22 border border-[#10B981]/30 text-emerald-accent text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Zap className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Do 2m filler instead: {prompt.next_filler.title}</span>
-            </button>
-          )}
 
           {prompt.is_dual_use && (
             <div className="grid grid-cols-2 gap-2.5">

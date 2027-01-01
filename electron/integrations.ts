@@ -24,7 +24,7 @@ export function formatDailyScorecardText(db: FlowlineDB, day: string): string {
     `Flowline Daily Scorecard · ${day}`,
     `Focus Score: ${score}`,
     `Productive: ${fmtDur(summary.metrics.focus_ms)} | Distracting: ${fmtDur(summary.metrics.distraction_ms)} | Switches: ${summary.metrics.context_switches}`,
-    `Priorities: ${prioritiesTotal > 0 ? `${prioritiesDone}/${prioritiesTotal} done` : 'None set'}`,
+    `Goals: ${prioritiesTotal > 0 ? `${prioritiesDone}/${prioritiesTotal} done` : 'None set'}`,
   ];
   if (topProj) {
     lines.push(`Top project: ${topProj.name} (${fmtDur(topProj.total_ms)})`);

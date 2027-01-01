@@ -6,7 +6,7 @@ export type MatchType = 'app' | 'domain' | 'url_path' | 'title_keyword';
 export type SessionKind = 'focus' | 'break' | 'meeting';
 export type SessionSource = 'auto' | 'manual';
 export type SessionStatus = 'active' | 'completed' | 'cancelled';
-export type PillMode = 'timer' | 'work' | 'expanded' | 'minimal';
+export type PillMode = 'timer' | 'work' | 'minimal';
 export type ThemeMode = 'dark' | 'light' | 'system';
 export type ReportRange = 'day' | 'week' | 'month';
 export type BlockerAction =
@@ -188,15 +188,6 @@ export interface ProjectBreakdownItem {
   pct: number;
 }
 
-export interface QuickFiller {
-  id: number;
-  title: string;
-  is_done: number;
-  position: number;
-  created_at: number;
-  completed_at: number | null;
-}
-
 export interface WrapUpRecord {
   day: string;
   focus_score: number | null;
@@ -373,7 +364,6 @@ export interface LiveState {
   active_work_pass: { target: string; remaining_sec: number } | null;
   comms_window: { active: boolean; remaining_sec: number; next_in_min: number } | null;
   comms_radar_count_15m: number;
-  quick_fillers: QuickFiller[];
 }
 
 export interface BlockerPrompt {
@@ -387,7 +377,6 @@ export interface BlockerPrompt {
   hard_mode: boolean;
   is_dual_use: boolean;
   session_id: number | null;
-  next_filler?: { id: number; title: string } | null;
   comms_next_window_min?: number | null;
   reason_banner?: string | null;
 }
@@ -557,7 +546,7 @@ export interface FlowlineApi {
   showDashboard: () => Promise<void>;
   showPillMenu: () => Promise<void>;
   respondBlocker: (
-    choice: 'back_to_work' | 'do_filler' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+    choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
     waitedSec: number,
   ) => Promise<void>;
   setContextOverride: (input: {
@@ -606,16 +595,11 @@ export interface FlowlineApi {
   getProjects: () => Promise<ProjectItem[]>;
   upsertProject: (input: UpsertProjectInput) => Promise<ProjectItem>;
   deleteProject: (id: number) => Promise<void>;
-  getQuickFillers: () => Promise<QuickFiller[]>;
-  addQuickFiller: (title: string) => Promise<QuickFiller[]>;
-  toggleQuickFiller: (id: number) => Promise<QuickFiller[]>;
-  deleteQuickFiller: (id: number) => Promise<QuickFiller[]>;
-  clearDoneFillers: () => Promise<QuickFiller[]>;
   getWrapUp: (day: string) => Promise<WrapUpRecord | null>;
   completeWrapUp: (input: { day: string; tomorrow_titles: string[]; ai_suggestion?: string | null }) => Promise<WrapUpRecord>;
   dismissWrapUp: (day: string) => Promise<void>;
   generateWrapUpSuggestion: (day: string) => Promise<string>;
-  submitQuickCapture: (dest: 'filler' | 'priority' | 'note', text: string) => Promise<{ ok: boolean; error?: string }>;
+  submitQuickCapture: (dest: 'goal' | 'note', text: string) => Promise<{ ok: boolean; error?: string }>;
   closeQuickCapture: () => Promise<void>;
   sendTestScorecard: (day?: string) => Promise<{ ok: boolean; telegram?: string; webhook?: string; error?: string }>;
   getDataInfo: () => Promise<DataInfo>;
@@ -624,6 +608,6 @@ export interface FlowlineApi {
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
   onBreakPrompt: (cb: (prompt: BreakPrompt | null) => void) => () => void;
   onNavigate: (cb: (view: string) => void) => () => void;
-  onPillState: (cb: (state: { expanded: boolean; direction: 'down' | 'up'; tab?: 'subtasks' | 'fillers' }) => void) => () => void;
+  onPillState: (cb: (state: { expanded: boolean; direction: 'down' | 'up' }) => void) => () => void;
   onOpenWrapUp: (cb: () => void) => () => void;
 }

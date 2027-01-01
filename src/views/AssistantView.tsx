@@ -5,6 +5,7 @@ import type { AiMessage, AiSummary } from '../types/flowline';
 
 interface AssistantViewProps {
   day: string;
+  todayKey?: string;
   onNavigate: (view: string) => void;
 }
 
@@ -33,7 +34,7 @@ function renderSimpleMarkdown(text: string) {
   });
 }
 
-export function AssistantView({ day, onNavigate }: AssistantViewProps) {
+export function AssistantView({ day, todayKey, onNavigate }: AssistantViewProps) {
   const [summary, setSummary] = useState<AiSummary | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [hasKey, setHasKey] = useState(true);
@@ -128,7 +129,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-4 h-4 text-[#10B981]" />
             <h2 className="text-[14px] font-semibold text-fg">
-              Daily Review · {formatDayLabel(day)}
+              Daily Review · {formatDayLabel(day, todayKey)}
             </h2>
             {summary && (
               <span className="text-[11px] text-fg-muted tabular-nums">
@@ -151,7 +152,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
           <div className="flex flex-col gap-1">{renderSimpleMarkdown(summary.summary_md)}</div>
         ) : (
           <p className="text-[13px] text-fg-secondary">
-            Click <strong className="text-fg font-medium">Generate review</strong> for a plain-English summary of {formatDayLabel(day).toLowerCase()} using <code className="text-emerald-accent">{model}</code>.
+            Click <strong className="text-fg font-medium">Generate review</strong> for a plain-English summary of {formatDayLabel(day, todayKey).toLowerCase()} using <code className="text-emerald-accent">{model}</code>.
           </p>
         )}
       </div>

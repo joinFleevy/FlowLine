@@ -200,7 +200,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('observed')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'observed' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
+              tab === 'observed' ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             Observed Apps ({observed.length})
@@ -209,7 +209,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('rules')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'rules' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
+              tab === 'rules' ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             All Rules ({rules.length})
@@ -218,7 +218,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('learned')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'learned' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
+              tab === 'learned' ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             Learned Items ({learned.length})
@@ -227,7 +227,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('projects')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'projects' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
+              tab === 'projects' ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             Projects ({projects.length})

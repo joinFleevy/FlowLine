@@ -1,30 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, NotebookPen, Target, X, Zap } from 'lucide-react';
+import { Check, NotebookPen, Target, X } from 'lucide-react';
 
-type CaptureDest = 'filler' | 'priority' | 'note';
+type CaptureDest = 'goal' | 'note';
 
-const DEST_ORDER: CaptureDest[] = ['filler', 'priority', 'note'];
+const DEST_ORDER: CaptureDest[] = ['goal', 'note'];
 
-const DEST_META: Record<CaptureDest, { label: string; placeholder: string; icon: typeof Zap }> = {
-  filler: {
-    label: '2m Filler',
-    placeholder: 'Quick task while waiting on AI or builds (e.g. Send 1 outreach DM)...',
-    icon: Zap,
-  },
-  priority: {
-    label: 'Today Priority',
-    placeholder: 'Add a priority to today’s plan...',
+const DEST_META: Record<CaptureDest, { label: string; placeholder: string; icon: typeof Target }> = {
+  goal: {
+    label: "Today's Goal",
+    placeholder: 'Add a goal for today...',
     icon: Target,
   },
   note: {
     label: 'Quick Note',
-    placeholder: 'Jot a raw thought into Quick Inbox...',
+    placeholder: 'Jot a note into Quick Inbox...',
     icon: NotebookPen,
   },
 };
 
 export function QuickCaptureOverlay() {
-  const [dest, setDest] = useState<CaptureDest>('filler');
+  const [dest, setDest] = useState<CaptureDest>('goal');
   const [text, setText] = useState('');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);

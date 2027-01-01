@@ -343,22 +343,17 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Section 2: Today's Priorities (1–3 outcomes, live tracked time, +15m earned per completion) */}
+      {/* Section 2: Today's Goals (1–3 outcomes with live tracked time) */}
       <section className="panel-surface px-5 py-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Target className="w-4 h-4 text-[#10B981] shrink-0" />
             <h2 className="text-[14px] font-semibold text-fg">
-              {isToday ? "Today's Priorities" : 'Priorities'}
+              {isToday ? "Today's Goals" : 'Goals'}
             </h2>
             {priorities.length > 0 && (
               <span className="text-[12px] text-fg-secondary tabular-nums">
                 {priorities.filter((p) => p.is_done === 1).length}/{priorities.length} done
-                {priorities.some((p) => p.is_done === 1) && (
-                  <span className="text-emerald-accent">
-                    {' '}· +{priorities.reduce((s, p) => s + (p.is_done ? p.earned_pass_min : 0), 0)}m earned
-                  </span>
-                )}
               </span>
             )}
           </div>
@@ -420,7 +415,7 @@ export function HomeView({
                               ? 'text-fg font-medium cursor-pointer'
                               : 'text-fg-body hover:text-fg cursor-pointer'
                         }`}
-                        title={p.is_done === 1 ? p.title : 'Click to track live productive time on this mission'}
+                        title={p.is_done === 1 ? p.title : 'Click to track productive time on this goal'}
                       >
                         {p.title}
                       </button>
@@ -432,11 +427,6 @@ export function HomeView({
                       {subs.length > 0 && (
                         <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-tint-sm text-fg-secondary tabular-nums">
                           {subsDone}/{subs.length} steps
-                        </span>
-                      )}
-                      {p.is_done === 1 && p.earned_pass_min > 0 && (
-                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-tint-sm text-emerald-accent tabular-nums">
-                          +{p.earned_pass_min}m
                         </span>
                       )}
                     </div>
@@ -533,8 +523,8 @@ export function HomeView({
               onChange={(e) => setNewPriorityTitle(e.target.value)}
               placeholder={
                 priorities.length === 0
-                  ? "Add your #1 priority for today (up to 3)..."
-                  : `Add priority ${priorities.length + 1} of 3...`
+                  ? "Add your #1 goal for today (up to 3)..."
+                  : `Add goal ${priorities.length + 1} of 3...`
               }
               maxLength={120}
               className="glass-input flex-1 px-3 py-1.5 rounded-xl text-[12px] placeholder:text-fg-muted"
@@ -551,83 +541,87 @@ export function HomeView({
         )}
       </section>
 
-      {/* Section 3: Single Coaching & Schedule Strip */}
-      <section className="panel-surface px-5 py-4 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#10B981] shrink-0" />
-            <span className="text-[13px] font-medium text-fg">
-              {aiSummary
-                ? 'Daily AI Review'
-                : topLeak && topLeak.total_ms >= 5 * 60_000
-                  ? `Biggest leak today: ${displayTarget(topLeak.app_name, topLeak.domain)} (${formatDuration(topLeak.total_ms)})`
-                  : 'Daily AI Review'}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {aiSummary && (
+      {/* Section 3: Coaching & Schedule Strip (hidden when nothing actionable exists) */}
+      {(aiSummary || calEvents.length > 0 || Boolean(settings?.openrouter_api_key?.trim()) || Boolean(topLeak && topLeak.total_ms >= 5 * 60_000)) && (
+        <section className="panel-surface px-5 py-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Sparkles className="w-4 h-4 text-[#10B981] shrink-0" />
+              <span className="text-[13px] font-medium text-fg">
+                {aiSummary
+                  ? 'Daily AI Review'
+                  : topLeak && topLeak.total_ms >= 5 * 60_000
+                    ? `Biggest leak today: ${displayTarget(topLeak.app_name, topLeak.domain)} (${formatDuration(topLeak.total_ms)})`
+                    : 'Daily AI Review'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              {aiSummary && (
+                <button
+                  type="button"
+                  onClick={() => setAiExpanded((e) => !e)}
+                  className="text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
+                >
+                  {aiExpanded ? 'Hide' : 'Read'}
+                </button>
+              )}
+              {settings?.openrouter_api_key?.trim() && (
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={handleQuickSummary}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-accent hover:underline disabled:opacity-40 cursor-pointer"
+                >
+                  {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                  {aiSummary ? 'Refresh' : 'Generate review'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setAiExpanded((e) => !e)}
+                onClick={() => onNavigate('assistant')}
                 className="text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
               >
-                {aiExpanded ? 'Hide' : 'Read'}
+                Ask AI Coach
               </button>
-            )}
-            <button
-              type="button"
-              disabled={aiLoading || !settings?.openrouter_api_key?.trim()}
-              onClick={handleQuickSummary}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-accent hover:underline disabled:opacity-40 cursor-pointer"
-            >
-              {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
-              {aiSummary ? 'Refresh' : 'Generate review'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('assistant')}
-              className="text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
-            >
-              Ask AI Coach
-            </button>
-          </div>
-        </div>
-
-        {aiSummary && aiExpanded && (
-          <div className="pt-2 border-t border-line-xs text-[13px] text-fg-body leading-relaxed whitespace-pre-line">
-            {aiSummary.summary_md.replace(/\*\*/g, '')}
-          </div>
-        )}
-
-        {calEvents.length > 0 && (
-          <div className="pt-3 border-t border-line-xs flex flex-col gap-2">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-warn-accent" />
-              Today&apos;s Schedule
             </div>
-            {calEvents.map((ev) => (
-              <div key={ev.id} className="flex items-center justify-between gap-3 text-[13px]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-fg-secondary text-[12px] tabular-nums shrink-0">
-                    {ev.is_all_day ? 'All day' : `${formatTimeOfDay(ev.start_ts)} – ${formatTimeOfDay(ev.end_ts)}`}
-                  </span>
-                  <span className="text-fg truncate">{ev.title}</span>
-                </div>
-                {ev.join_url && (
-                  <button
-                    type="button"
-                    onClick={() => window.flowline.openExternal(ev.join_url!)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 text-emerald-accent text-[11px] font-medium cursor-pointer shrink-0"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    Join
-                  </button>
-                )}
-              </div>
-            ))}
           </div>
-        )}
-      </section>
+
+          {aiSummary && aiExpanded && (
+            <div className="pt-2 border-t border-line-xs text-[13px] text-fg-body leading-relaxed whitespace-pre-line">
+              {aiSummary.summary_md.replace(/\*\*/g, '')}
+            </div>
+          )}
+
+          {calEvents.length > 0 && (
+            <div className="pt-3 border-t border-line-xs flex flex-col gap-2">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-warn-accent" />
+                Today&apos;s Schedule
+              </div>
+              {calEvents.map((ev) => (
+                <div key={ev.id} className="flex items-center justify-between gap-3 text-[13px]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-fg-secondary text-[12px] tabular-nums shrink-0">
+                      {ev.is_all_day ? 'All day' : `${formatTimeOfDay(ev.start_ts)} – ${formatTimeOfDay(ev.end_ts)}`}
+                    </span>
+                    <span className="text-fg truncate">{ev.title}</span>
+                  </div>
+                  {ev.join_url && (
+                    <button
+                      type="button"
+                      onClick={() => window.flowline.openExternal(ev.join_url!)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 text-emerald-accent text-[11px] font-medium cursor-pointer shrink-0"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Join
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Section 3: Unified "What You Did Today" — zero duplicate cards */}
       <section className="panel-surface p-5">

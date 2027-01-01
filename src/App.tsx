@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { AppShell } from './components/AppShell';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BlockerOverlay } from './overlays/BlockerOverlay';
 import { BreakOverlay } from './overlays/BreakOverlay';
 import { PillOverlay } from './overlays/PillOverlay';
 import { QuickCaptureOverlay } from './overlays/QuickCaptureOverlay';
+
+const AppShell = lazy(() => import('./components/AppShell').then((m) => ({ default: m.AppShell })));
 
 export default function App() {
   const [hash, setHash] = useState(window.location.hash);
@@ -36,5 +37,9 @@ export default function App() {
   if (hash.startsWith('#/capture')) {
     return <QuickCaptureOverlay />;
   }
-  return <AppShell />;
+  return (
+    <Suspense fallback={null}>
+      <AppShell />
+    </Suspense>
+  );
 }

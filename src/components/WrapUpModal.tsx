@@ -119,17 +119,17 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
         <div>
           <div className="flex items-center gap-2 text-[#10B981] text-[12px] font-medium mb-1">
             <Moon className="w-3.5 h-3.5" />
-            <span>60-Second End-of-Day Wrap-Up</span>
+            <span>End-of-Day Wrap-Up</span>
           </div>
           <h2 id="wrapup-title" className="text-[18px] font-semibold text-fg">
-            Close out today &amp; lock in tomorrow
+            Review today &amp; set tomorrow&apos;s goals
           </h2>
         </div>
 
         {/* 3-line daily receipt */}
         <div className="grid grid-cols-3 gap-3 rounded-2xl bg-tint-sm border border-line-sm p-3.5 shadow-[inset_0_1px_0_var(--specular-subtle)]">
           <div>
-            <div className="text-[11px] text-fg-secondary">Priorities</div>
+            <div className="text-[11px] text-fg-secondary">Goals</div>
             <div className="mt-0.5 text-[17px] font-semibold tabular-nums text-fg">
               {totalCount > 0 ? `${doneCount}/${totalCount}` : '—'}
             </div>
@@ -177,9 +177,9 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
           )}
         </div>
 
-        {/* Tomorrow's Top 3 Priorities */}
+        {/* Tomorrow's Top 3 Goals */}
         <div className="flex flex-col gap-2.5">
-          <span className="text-[12px] font-medium text-fg">Tomorrow&apos;s top 3 priorities</span>
+          <span className="text-[12px] font-medium text-fg">Tomorrow&apos;s top 3 goals</span>
           {([0, 1, 2] as const).map((idx) => (
             <div key={idx} className="flex items-center gap-2.5">
               <span
@@ -197,8 +197,8 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
                 onChange={(e) => setSlot(idx, e.target.value)}
                 placeholder={
                   idx === 0
-                    ? "Tomorrow's #1 priority"
-                    : `Priority ${idx + 1} (optional)`
+                    ? "Tomorrow's #1 goal"
+                    : `Goal ${idx + 1} (optional)`
                 }
                 maxLength={120}
                 className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] placeholder:text-fg-muted"
@@ -239,7 +239,7 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
             disabled={saving}
             className="btn-brand px-4 py-2 rounded-xl text-[12px] disabled:opacity-40 cursor-pointer"
           >
-            Lock in tomorrow &amp; finish
+            Save &amp; close
           </button>
         </div>
       </form>

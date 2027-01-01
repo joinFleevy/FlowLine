@@ -76,11 +76,6 @@ const api: FlowlineApi = {
   getProjects: () => ipcRenderer.invoke('flowline:get-projects'),
   upsertProject: (input) => ipcRenderer.invoke('flowline:upsert-project', input),
   deleteProject: (id) => ipcRenderer.invoke('flowline:delete-project', id),
-  getQuickFillers: () => ipcRenderer.invoke('flowline:get-quick-fillers'),
-  addQuickFiller: (title) => ipcRenderer.invoke('flowline:add-quick-filler', title),
-  toggleQuickFiller: (id) => ipcRenderer.invoke('flowline:toggle-quick-filler', id),
-  deleteQuickFiller: (id) => ipcRenderer.invoke('flowline:delete-quick-filler', id),
-  clearDoneFillers: () => ipcRenderer.invoke('flowline:clear-done-fillers'),
   getWrapUp: (day) => ipcRenderer.invoke('flowline:get-wrap-up', day),
   completeWrapUp: (input) => ipcRenderer.invoke('flowline:complete-wrap-up', input),
   dismissWrapUp: (day) => ipcRenderer.invoke('flowline:dismiss-wrap-up', day),
@@ -94,7 +89,7 @@ const api: FlowlineApi = {
   onBlockerPrompt: (cb) => subscribe<BlockerPrompt | null>('flowline:blocker-prompt', cb),
   onBreakPrompt: (cb) => subscribe<BreakPrompt | null>('flowline:break-prompt', cb),
   onNavigate: (cb) => subscribe<string>('flowline:navigate', cb),
-  onPillState: (cb) => subscribe<{ expanded: boolean; direction: 'down' | 'up'; tab?: 'subtasks' | 'fillers' }>('flowline:pill-state', cb),
+  onPillState: (cb) => subscribe<{ expanded: boolean; direction: 'down' | 'up' }>('flowline:pill-state', cb),
   onOpenWrapUp: (cb) => subscribe<void>('flowline:open-wrapup', cb),
 };
 

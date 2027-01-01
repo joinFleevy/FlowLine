@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, Download, Eye, EyeOff, FolderOpen, Monitor, Moon, Plus, RefreshCw, RotateCcw, Send, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { Switch } from '../components/Switch';
-import { formatShortHour, formatTimeOfDay, localDayKey } from '../lib/format';
+import { formatShortHour, formatTimeOfDay } from '../lib/format';
 import type { AppSettings, CalendarFeed, CalendarProvider, DataInfo, PillMode, ThemeMode } from '../types/flowline';
 
-type SettingsTab = 'general' | 'coaching' | 'ai' | 'calendars' | 'integrations' | 'data';
+type SettingsTab = 'general' | 'schedule' | 'coaching' | 'ai' | 'calendars' | 'integrations' | 'data';
 
 const WEEKDAYS = [
   { id: 1, label: 'Mon' },
@@ -135,6 +135,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
           {(
             [
               { id: 'general', label: 'General' },
+              { id: 'schedule', label: 'Schedule & Guard' },
               { id: 'coaching', label: 'Nudges & Breaks' },
               { id: 'ai', label: 'AI Coach' },
               { id: 'calendars', label: 'Calendars' },
@@ -162,7 +163,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
           <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
             <div>
               <div className="text-[13px] font-medium text-fg">Appearance</div>
-              <div className="text-[12px] text-fg-secondary">Choose Dark Glass, White (Light) Glass, or match Windows</div>
+              <div className="text-[12px] text-fg-secondary">Dark glass, light glass, or follow Windows</div>
             </div>
             <div className="glass-segmented flex items-center gap-0.5 shrink-0">
               {(
@@ -189,8 +190,89 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
+              <div className="text-[13px] font-medium text-fg">Daily productive goal (hours)</div>
+              <div className="text-[12px] text-fg-secondary">Target line shown on Today and Reports</div>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={16}
+              step={0.5}
+              value={settings.daily_target_min / 60}
+              onChange={(e) => update('daily_target_min', Math.round((Number(e.target.value) || 8) * 60))}
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-fg">Pause tracking when away (minutes)</div>
+              <div className="text-[12px] text-fg-secondary">Stops active logging after inactivity</div>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={15}
+              value={Math.round(settings.idle_threshold_sec / 60)}
+              onChange={(e) => update('idle_threshold_sec', Math.max(60, (Number(e.target.value) || 3) * 60))}
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-fg">Show Floating Pill</div>
+              <div className="text-[12px] text-fg-secondary">Always-on-top corner indicator</div>
+            </div>
+            <Switch checked={settings.pill_visible} onChange={(v) => update('pill_visible', v)} label="Show Floating Pill" />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-fg">Floating Pill style</div>
+              <div className="text-[12px] text-fg-secondary">Hover to expand goals and subtasks</div>
+            </div>
+            <select
+              value={settings.pill_mode}
+              onChange={(e) => update('pill_mode', e.target.value as PillMode)}
+              className="glass-input px-3 py-1.5 rounded-xl text-[13px]"
+            >
+              <option value="timer">Focus Timer</option>
+              <option value="work">Work Progress</option>
+              <option value="minimal">Minimal Dot</option>
+            </select>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-fg">Quick Capture shortcut</div>
+              <div className="text-[12px] text-fg-secondary">Add a goal or note from any app</div>
+            </div>
+            <input
+              type="text"
+              value={settings.quick_capture_shortcut}
+              onChange={(e) => update('quick_capture_shortcut', e.target.value)}
+              placeholder="Alt+Shift+N"
+              className="glass-input w-36 px-2.5 py-1.5 rounded-lg text-[12px] text-right"
+            />
+          </div>
+
+          <div className="py-3.5 last:pb-1 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-fg">Launch on Windows startup</div>
+              <div className="text-[12px] text-fg-secondary">Start in the system tray at sign-in</div>
+            </div>
+            <Switch checked={settings.start_with_windows} onChange={(v) => update('start_with_windows', v)} label="Launch on Windows startup" />
+          </div>
+        </section>
+      )}
+
+      {tab === 'schedule' && (
+        <section className="panel-surface p-5 flex flex-col divide-y divide-line-xs">
+          <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
+            <div>
               <div className="text-[13px] font-medium text-fg">Workdays</div>
-              <div className="text-[12px] text-fg-secondary">Auto-guard and Morning Plan only run on your chosen workdays</div>
+              <div className="text-[12px] text-fg-secondary">Active days for auto-guard and Morning Plan</div>
             </div>
             <div className="flex items-center gap-1 flex-wrap justify-end">
               {WEEKDAYS.map((d) => {
@@ -221,7 +303,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[13px] font-medium text-fg">Work hours</div>
-              <div className="text-[12px] text-fg-secondary">Outside these hours, Flowline tracks quietly with zero blocking or popups</div>
+              <div className="text-[12px] text-fg-secondary">Quiet tracking outside these hours</div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <select
@@ -250,8 +332,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-fg">Day starts at (sleep boundary)</div>
-              <div className="text-[12px] text-fg-secondary">Late-night sessions before this hour stay grouped with yesterday</div>
+              <div className="text-[13px] font-medium text-fg">Day starts at</div>
+              <div className="text-[12px] text-fg-secondary">Activity before this hour stays on yesterday</div>
             </div>
             <select
               aria-label="Day rollover hour"
@@ -267,8 +349,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-fg">Auto-guard distractions during work hours</div>
-              <div className="text-[12px] text-fg-secondary">Guards blocked apps and sites automatically without manually starting Focus</div>
+              <div className="text-[13px] font-medium text-fg">Auto-guard during work hours</div>
+              <div className="text-[12px] text-fg-secondary">Block distracted apps without starting Focus</div>
             </div>
             <Switch
               checked={settings.auto_guard_work_hours}
@@ -279,8 +361,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-fg">Auto-detect installed &amp; fullscreen games</div>
-              <div className="text-[12px] text-fg-secondary">Flags games launched from game folders or fullscreen binaries as distracting</div>
+              <div className="text-[13px] font-medium text-fg">Auto-detect games</div>
+              <div className="text-[12px] text-fg-secondary">Flag game folders and fullscreen apps as distracting</div>
             </div>
             <Switch
               checked={settings.auto_detect_games}
@@ -292,7 +374,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[13px] font-medium text-fg">Morning Plan prompt</div>
-              <div className="text-[12px] text-fg-secondary">Asks for your 1–3 priorities once at the start of each workday</div>
+              <div className="text-[12px] text-fg-secondary">Ask for 1–3 goals at workday start</div>
             </div>
             <Switch
               checked={settings.morning_plan_enabled}
@@ -303,8 +385,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-fg">End-of-day Wrap-Up prompt</div>
-              <div className="text-[12px] text-fg-secondary">Shows a 60s daily receipt and lets you lock in tomorrow&apos;s top 3 priorities</div>
+              <div className="text-[13px] font-medium text-fg">End-of-day Wrap-Up</div>
+              <div className="text-[12px] text-fg-secondary">Daily summary and tomorrow&apos;s top 3 goals</div>
             </div>
             <Switch
               checked={settings.eod_wrapup_enabled}
@@ -315,8 +397,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-fg">Late-night Wind-Down guard</div>
-              <div className="text-[12px] text-fg-secondary">Nudges you to wrap up and optionally guards distractions until day rollover</div>
+              <div className="text-[13px] font-medium text-fg">Late-night Wind-Down</div>
+              <div className="text-[12px] text-fg-secondary">Night cutoff until day rollover</div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
               <select
@@ -339,10 +421,10 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
           </div>
 
           {settings.wind_down_enabled && (
-            <div className="py-3 flex items-center justify-between gap-4">
+            <div className="py-3 last:pb-1 flex items-center justify-between gap-4">
               <div className="pl-3 border-l border-line-sm">
-                <div className="text-[13px] font-medium text-fg">Guard distractions during Wind-Down</div>
-                <div className="text-[12px] text-fg-secondary">Shows blocker overlay with Wind-Down notice on blocked apps/sites</div>
+                <div className="text-[13px] font-medium text-fg">Block distractions in Wind-Down</div>
+                <div className="text-[12px] text-fg-secondary">Show blocker overlay after Wind-Down hour</div>
               </div>
               <Switch
                 checked={settings.wind_down_block_distractions}
@@ -351,84 +433,6 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               />
             </div>
           )}
-
-          <div className="py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13px] font-medium text-fg">Quick Capture shortcut</div>
-              <div className="text-[12px] text-fg-secondary">Global hotkey to capture a 2m filler, priority, or note from any app</div>
-            </div>
-            <input
-              type="text"
-              value={settings.quick_capture_shortcut}
-              onChange={(e) => update('quick_capture_shortcut', e.target.value)}
-              placeholder="Alt+Shift+N"
-              className="glass-input w-36 px-2.5 py-1.5 rounded-lg text-[12px] text-right"
-            />
-          </div>
-
-          <div className="py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13px] font-medium text-fg">Daily productive goal (hours)</div>
-              <div className="text-[12px] text-fg-secondary">Sets your daily target line on Today and Reports</div>
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={16}
-              step={0.5}
-              value={settings.daily_target_min / 60}
-              onChange={(e) => update('daily_target_min', Math.round((Number(e.target.value) || 8) * 60))}
-              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
-            />
-          </div>
-
-          <div className="py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13px] font-medium text-fg">Pause tracking when away (minutes)</div>
-              <div className="text-[12px] text-fg-secondary">Stops logging active time after this long with no mouse or keyboard input</div>
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={15}
-              value={Math.round(settings.idle_threshold_sec / 60)}
-              onChange={(e) => update('idle_threshold_sec', Math.max(60, (Number(e.target.value) || 3) * 60))}
-              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
-            />
-          </div>
-
-          <div className="py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13px] font-medium text-fg">Show Floating Pill</div>
-              <div className="text-[12px] text-fg-secondary">Compact corner indicator (hide it if you prefer a clean desktop)</div>
-            </div>
-            <Switch checked={settings.pill_visible} onChange={(v) => update('pill_visible', v)} label="Show Floating Pill" />
-          </div>
-
-          <div className="py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13px] font-medium text-fg">Floating Pill style</div>
-              <div className="text-[12px] text-fg-secondary">Right-click the pill anytime for quick actions</div>
-            </div>
-            <select
-              value={settings.pill_mode}
-              onChange={(e) => update('pill_mode', e.target.value as PillMode)}
-              className="glass-input px-3 py-1.5 rounded-xl text-[13px]"
-            >
-              <option value="timer">Calm Status / Active Timer</option>
-              <option value="work">Daily Progress Bar</option>
-              <option value="expanded">Expanded</option>
-              <option value="minimal">Minimal Dot</option>
-            </select>
-          </div>
-
-          <div className="py-3.5 last:pb-1 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13px] font-medium text-fg">Launch on Windows startup</div>
-              <div className="text-[12px] text-fg-secondary">Starts quietly in the tray when you sign in</div>
-            </div>
-            <Switch checked={settings.start_with_windows} onChange={(v) => update('start_with_windows', v)} label="Launch on Windows startup" />
-          </div>
         </section>
       )}
 
@@ -548,7 +552,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <div>
               <div className="text-[13px] font-medium text-fg">Auto-classify dual-use pages &amp; videos</div>
               <div className="text-[12px] text-fg-secondary">
-                Checks unknown YouTube videos, chats, and social pages once using today&apos;s priorities, then caches locally forever
+                Checks unknown YouTube, social, and chat titles against today&apos;s goals and caches locally
               </div>
             </div>
             <Switch
@@ -767,7 +771,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
           <div>
             <h2 className="text-[14px] font-semibold text-fg">Local Storage</h2>
             <p className="text-[12px] text-fg-secondary mt-1">
-              All activity logs, priorities, notes, and settings are stored locally in SQLite on your device.
+              All activity logs, goals, notes, and settings stay locally in SQLite.
             </p>
             {dataInfo && (
               <div className="mt-2 px-3 py-2 rounded-xl bg-tint-sm border border-line-sm text-[11px] text-fg-secondary font-mono break-all">
@@ -786,7 +790,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </button>
             <button
               type="button"
-              onClick={() => window.flowline.exportData('csv', 'month', localDayKey())}
+              onClick={() => window.flowline.exportData('csv', 'month', '')}
               className="btn-glass flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -794,7 +798,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </button>
             <button
               type="button"
-              onClick={() => window.flowline.exportData('json', 'month', localDayKey())}
+              onClick={() => window.flowline.exportData('json', 'month', '')}
               className="btn-glass flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />

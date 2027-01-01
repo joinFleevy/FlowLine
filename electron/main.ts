@@ -104,7 +104,6 @@ function getRendererUrl(hashRoute = ''): string {
 
 function pillSizeForMode(mode: PillMode): { width: number; height: number } {
   if (mode === 'minimal') return { width: 64, height: 64 };
-  if (mode === 'expanded') return { width: 296, height: 92 };
   if (mode === 'work') return { width: 256, height: 64 };
   return { width: 320, height: 64 };
 }
@@ -265,17 +264,16 @@ function setPillBoundsIfChanged(next: { x: number; y: number; width: number; hei
   pillWindow.setAlwaysOnTop(true, 'screen-saver');
 }
 
-function emitPillState(tab?: 'subtasks' | 'fillers'): void {
+function emitPillState(): void {
   if (pillWindow && !pillWindow.isDestroyed()) {
     pillWindow.webContents.send('flowline:pill-state', {
       expanded: pillExpanded,
       direction: pillExpandDirection,
-      ...(tab ? { tab } : {}),
     });
   }
 }
 
-function setPillExpandedState(expanded: boolean, tab?: 'subtasks' | 'fillers'): void {
+function setPillExpandedState(expanded: boolean): void {
   if (!pillWindow || pillWindow.isDestroyed()) return;
   const settings = db.getSettings();
   const baseSize = pillSizeForMode(settings.pill_mode);
@@ -296,11 +294,11 @@ function setPillExpandedState(expanded: boolean, tab?: 'subtasks' | 'fillers'): 
     const rawY = direction === 'down' ? anchor.y : anchor.y + anchor.height - expandedH;
     const clamped = clampToWorkArea(anchor.x, rawY, expandedW, expandedH);
 
-    const changed = !pillExpanded || pillExpandDirection !== direction || Boolean(tab);
+    const changed = !pillExpanded || pillExpandDirection !== direction;
     pillExpanded = true;
     pillExpandDirection = direction;
     setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: expandedW, height: expandedH });
-    if (changed) emitPillState(tab);
+    if (changed) emitPillState();
     return;
   }
 
@@ -555,8 +553,8 @@ function buildContextMenu(): Menu {
     },
     {
       label: 'Pill Mode',
-      submenu: (['timer', 'work', 'expanded', 'minimal'] as PillMode[]).map((m) => ({
-        label: m === 'timer' ? 'Focus Timer' : m === 'work' ? 'Work Hours' : m === 'expanded' ? 'Expanded' : 'Minimal Orb',
+      submenu: (['timer', 'work', 'minimal'] as PillMode[]).map((m) => ({
+        label: m === 'timer' ? 'Focus Timer' : m === 'work' ? 'Work Progress' : 'Minimal Dot',
         type: 'radio' as const,
         checked: settings.pill_mode === m,
         click: () => setPillMode(m),
@@ -761,7 +759,7 @@ function registerIpc(): void {
     'flowline:respond-blocker',
     (
       _e,
-      choice: 'back_to_work' | 'do_filler' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+      choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
       waitedSec: number,
     ) => {
       tracker.respondBlocker(choice, waitedSec);
@@ -934,27 +932,6 @@ function registerIpc(): void {
     db.deleteProject(id);
     tracker.emitLiveState();
   });
-  ipcMain.handle('flowline:get-quick-fillers', () => db.getQuickFillers());
-  ipcMain.handle('flowline:add-quick-filler', (_e, title: string) => {
-    const list = db.addQuickFiller(title);
-    tracker.emitLiveState();
-    return list;
-  });
-  ipcMain.handle('flowline:toggle-quick-filler', (_e, id: number) => {
-    const list = db.toggleQuickFiller(id);
-    tracker.emitLiveState();
-    return list;
-  });
-  ipcMain.handle('flowline:delete-quick-filler', (_e, id: number) => {
-    const list = db.deleteQuickFiller(id);
-    tracker.emitLiveState();
-    return list;
-  });
-  ipcMain.handle('flowline:clear-done-fillers', () => {
-    const list = db.clearDoneFillers();
-    tracker.emitLiveState();
-    return list;
-  });
   ipcMain.handle('flowline:get-wrap-up', (_e, day: string) => db.getWrapUp(day || todayKey()));
   ipcMain.handle(
     'flowline:complete-wrap-up',
@@ -989,12 +966,10 @@ function registerIpc(): void {
   ipcMain.handle('flowline:generate-wrap-up-suggestion', (_e, day: string) =>
     generateWrapUpSuggestion(db, day || todayKey()),
   );
-  ipcMain.handle('flowline:submit-quick-capture', (_e, dest: 'filler' | 'priority' | 'note', text: string) => {
+  ipcMain.handle('flowline:submit-quick-capture', (_e, dest: 'goal' | 'note', text: string) => {
     const clean = (text || '').trim();
     if (!clean) return { ok: false, error: 'Enter something to capture.' };
-    if (dest === 'filler') {
-      db.addQuickFiller(clean);
-    } else if (dest === 'priority') {
+    if (dest === 'goal') {
       db.addDayPriority(todayKey(), clean);
     } else {
       db.appendQuickCaptureNote(clean);
@@ -1080,12 +1055,6 @@ app.whenReady().then(() => {
           breakWindow?.webContents.send('flowline:break-prompt', prompt);
         });
         breakWindow.webContents.send('flowline:break-prompt', prompt);
-      },
-      onOpenFillers: () => {
-        setPillVisible(true);
-        if (pillWindow && !pillWindow.isDestroyed()) {
-          setPillExpandedState(true, 'fillers');
-        }
       },
     },
     (nowTs) => calendar.getActiveCalendarMeeting(nowTs),

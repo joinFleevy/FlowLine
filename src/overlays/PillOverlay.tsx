@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, X } from 'lucide-react';
 import { formatClockTimer, formatDuration, localDayKey } from '../lib/format';
-import type { DailyPriority, LiveState, QuickFiller } from '../types/flowline';
+import type { DailyPriority, LiveState } from '../types/flowline';
 
 const STATUS_DOT: Record<LiveState['status'], string> = {
   focus: '#10B981',
   break: '#86EFAC',
   meeting: '#FBBF24',
   distracted: '#F87171',
-  idle: '#7D8E98',
-  neutral: '#9BA8B1',
+  idle: '#64748B',
+  neutral: '#8A99A0',
 };
 
 function computePillWidth(label: string, expanded: boolean): number {
@@ -22,39 +22,30 @@ function estimateDropdownHeight(
   priority: DailyPriority | null,
   pickerOpen: boolean,
   goalsCount: number,
-  dropdownTab: 'subtasks' | 'fillers',
-  fillersCount: number,
 ): number {
   const headerH = 52;
   if (pickerOpen) {
     const rows = Math.min(5, goalsCount);
-    return Math.min(410, Math.max(176, headerH + 108 + rows * 34));
-  }
-  if (dropdownTab === 'fillers') {
-    const rows = Math.min(5, fillersCount);
-    return Math.min(410, Math.max(170, headerH + 112 + (rows > 0 ? rows * 32 : 34)));
+    return Math.min(410, Math.max(166, headerH + 92 + rows * 34));
   }
   if (!priority) {
-    return Math.min(410, Math.max(158, headerH + 106 + Math.min(5, goalsCount) * 34));
+    return Math.min(410, Math.max(118, headerH + 64 + Math.min(5, goalsCount) * 34));
   }
   const subCount = Math.min(5, priority.subtasks?.length ?? 0);
-  return Math.min(410, Math.max(172, headerH + 108 + (subCount > 0 ? subCount * 32 : 28)));
+  return Math.min(410, Math.max(162, headerH + 98 + (subCount > 0 ? subCount * 32 : 28)));
 }
 
 export function PillOverlay() {
   const initialParams = new URLSearchParams(window.location.search);
   const initialExpanded = initialParams.get('expanded') === '1';
   const initialPicker = initialParams.get('picker') === '1';
-  const initialTab = initialParams.get('tab') === 'fillers' ? 'fillers' : 'subtasks';
   const [live, setLive] = useState<LiveState | null>(null);
   const [targetMin, setTargetMin] = useState(480);
   const [expanded, setExpanded] = useState(initialExpanded);
   const [pickerOpen, setPickerOpen] = useState(initialPicker);
-  const [dropdownTab, setDropdownTab] = useState<'subtasks' | 'fillers'>(initialTab);
   const [direction, setDirection] = useState<'down' | 'up'>('down');
   const [newSubtask, setNewSubtask] = useState('');
   const [newMission, setNewMission] = useState('');
-  const [newFiller, setNewFiller] = useState('');
 
   const contentRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
@@ -80,10 +71,6 @@ export function PillOverlay() {
     const unsubPill = window.flowline.onPillState((s) => {
       setExpanded(s.expanded);
       setDirection(s.direction);
-      if (s.tab) {
-        setPickerOpen(false);
-        setDropdownTab(s.tab);
-      }
       if (!s.expanded) setPickerOpen(false);
     });
     return () => {
@@ -95,8 +82,6 @@ export function PillOverlay() {
   const activePriority = live?.active_priority ?? null;
   const session = live?.active_session ?? null;
   const allGoals = live?.today_priorities ?? [];
-  const fillers: QuickFiller[] = live?.quick_fillers ?? [];
-  const openFillersCount = fillers.filter((f) => f.is_done === 0).length;
   const sortedGoals = [
     ...allGoals.filter((g) => g.is_done === 0),
     ...allGoals.filter((g) => g.is_done === 1),
@@ -117,13 +102,11 @@ export function PillOverlay() {
     activePriority,
     pickerOpen,
     sortedGoals.length,
-    dropdownTab,
-    fillers.length,
   );
 
   const reportMetrics = (width: number, height: number) => {
     const w = Math.max(264, Math.min(410, Math.round(width)));
-    const h = Math.max(148, Math.min(410, Math.round(height)));
+    const h = Math.max(118, Math.min(410, Math.round(height)));
     const key = `${w}:${h}`;
     if (lastMetricsRef.current === key) return;
     lastMetricsRef.current = key;
@@ -139,17 +122,15 @@ export function PillOverlay() {
     }
     const el = contentRef.current;
     const measured = el ? Math.ceil(el.scrollHeight) + 2 : estimatedHeight;
-    reportMetrics(desiredWidth, Math.max(measured, 150));
+    reportMetrics(desiredWidth, Math.max(measured, 118));
   }, [
     live?.pill_mode,
     desiredWidth,
     estimatedHeight,
     expanded,
-    dropdownTab,
     pickerOpen,
     activePriority?.id,
     activePriority?.subtasks?.length,
-    fillers.length,
     sortedGoals.length,
   ]);
 
@@ -272,14 +253,6 @@ export function PillOverlay() {
     setPickerOpen(false);
   };
 
-  const handleAddFiller = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const title = newFiller.trim();
-    if (!title) return;
-    await window.flowline.addQuickFiller(title);
-    setNewFiller('');
-  };
-
   const handleSelectGoal = async (goal: DailyPriority) => {
     const dayKey = live.current_day || localDayKey();
     if (goal.is_done === 1) {
@@ -287,7 +260,6 @@ export function PillOverlay() {
     }
     await window.flowline.setActivePriority(dayKey, goal.id);
     setPickerOpen(false);
-    setDropdownTab('subtasks');
   };
 
   const handleInputFocus = () => {
@@ -396,129 +368,25 @@ export function PillOverlay() {
         direction === 'down' ? 'border-t border-line-sm' : 'border-b border-line-sm'
       }`}
     >
-      {!pickerOpen && (
-        <div className="flex items-center justify-between gap-2 shrink-0">
-          <div className="glass-segmented flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => setDropdownTab('subtasks')}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                dropdownTab === 'subtasks' ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
-              }`}
-            >
-              {activePriority ? `Subtasks${subtasks.length > 0 ? ` ${subtasksDone}/${subtasks.length}` : ''}` : 'Goal'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDropdownTab('fillers')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                dropdownTab === 'fillers'
-                  ? 'glass-segment-active text-emerald-bright'
-                  : 'text-fg-secondary hover:text-fg'
-              }`}
-            >
-              <Zap className="w-2.5 h-2.5" />
-              Fillers{openFillersCount > 0 ? ` ${openFillersCount}` : ''}
-            </button>
-          </div>
-
-          {showSwitchButton && (
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className="btn-glass inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer shrink-0"
-              title="Switch or add a goal"
-            >
-              <span>Switch</span>
-              <ArrowLeftRight className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {!pickerOpen && dropdownTab === 'fillers' ? (
+      {activePriority && !pickerOpen ? (
         <>
-          <div className="flex flex-col gap-1 max-h-[168px] overflow-y-auto flow-scroll pr-0.5">
-            {fillers.length === 0 ? (
-              <div className="text-[12px] text-fg-secondary py-1 px-0.5 leading-snug">
-                Queue 2-min tasks for AI or build waits.
-              </div>
-            ) : (
-              fillers.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-xl hover:bg-tint-sm group transition-colors"
-                >
-                  <button
-                    type="button"
-                    onClick={() => void window.flowline.toggleQuickFiller(item.id)}
-                    className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-                  >
-                    <span
-                      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                        item.is_done === 1
-                          ? 'bg-gradient-to-b from-[#34D399] to-[#10B981] border-white/25 text-[var(--brand-fg)]'
-                          : 'border-[var(--checkbox-border)] bg-tint-xs group-hover:border-[#10B981]'
-                      }`}
-                    >
-                      {item.is_done === 1 && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                    </span>
-                    <span
-                      className={`text-[12px] truncate ${
-                        item.is_done === 1 ? 'line-through text-fg-muted' : 'text-fg'
-                      }`}
-                    >
-                      {item.title}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void window.flowline.deleteQuickFiller(item.id)}
-                    className="p-0.5 rounded-full text-fg-muted opacity-0 group-hover:opacity-100 hover:text-danger-accent cursor-pointer shrink-0"
-                    aria-label={`Remove ${item.title}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-
-          <form onSubmit={handleAddFiller} className="flex items-center gap-1.5 shrink-0">
-            <input
-              type="text"
-              value={newFiller}
-              onChange={(e) => setNewFiller(e.target.value)}
-              onFocus={handleInputFocus}
-              onBlur={handleInputBlur}
-              onKeyDown={handleInputKeyDown}
-              placeholder="Add 2m filler..."
-              maxLength={120}
-              className="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-[12px] placeholder:text-fg-muted"
-            />
-            {fillers.some((f) => f.is_done === 1) && (
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <span className="text-[11px] font-medium text-fg-secondary tabular-nums">
+              Subtasks{subtasks.length > 0 ? ` ${subtasksDone}/${subtasks.length}` : ''}
+            </span>
+            {showSwitchButton && (
               <button
                 type="button"
-                onClick={() => void window.flowline.clearDoneFillers()}
-                className="btn-glass px-2.5 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer shrink-0"
-                title="Clear completed fillers"
+                onClick={() => setPickerOpen(true)}
+                className="btn-glass inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer shrink-0"
+                title="Switch or add a goal"
               >
-                Clear
+                <span>Switch</span>
+                <ArrowLeftRight className="w-3 h-3" />
               </button>
             )}
-            <button
-              type="submit"
-              disabled={!newFiller.trim()}
-              className={`px-3 py-1.5 rounded-xl text-[12px] shrink-0 transition-all ${
-                newFiller.trim() ? 'btn-brand cursor-pointer' : 'btn-glass-disabled'
-              }`}
-            >
-              Add
-            </button>
-          </form>
-        </>
-      ) : activePriority && !pickerOpen ? (
-        <>
+          </div>
+
           <div className="flex flex-col gap-1 max-h-[168px] overflow-y-auto flow-scroll pr-0.5">
             {subtasks.length === 0 ? (
               <div className="text-[12px] text-fg-secondary py-1 px-0.5">No subtasks yet.</div>
@@ -657,7 +525,7 @@ export function PillOverlay() {
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}
-              placeholder={activePriority ? 'Add new goal...' : "Set today's main goal..."}
+              placeholder={activePriority ? 'Add new goal...' : "Set today's goal..."}
               maxLength={120}
               className="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-[12px] placeholder:text-fg-muted"
             />

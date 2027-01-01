@@ -57,8 +57,9 @@ export function formatTimeOfDay(ts: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function localDayKey(ts: number = Date.now()): string {
-  const d = new Date(ts);
+export function localDayKey(ts: number = Date.now(), rolloverHour = 0): string {
+  const shift = Math.max(0, Math.min(12, Math.floor(rolloverHour || 0)));
+  const d = new Date(ts - shift * 3_600_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -74,8 +75,8 @@ export function formatShortDate(dayKey: string): string {
   return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-export function formatDayLabel(dayKey: string): string {
-  const today = localDayKey();
+export function formatDayLabel(dayKey: string, todayKey?: string): string {
+  const today = todayKey || localDayKey();
   if (dayKey === today) return 'Today';
   if (dayKey === shiftDayKey(today, -1)) return 'Yesterday';
   return formatShortDate(dayKey);

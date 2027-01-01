@@ -38,7 +38,6 @@ export interface TrackerCallbacks {
   onBlockerPrompt: (prompt: BlockerPrompt | null) => void;
   onBreakPrompt: (prompt: BreakPrompt | null) => void;
   onStatusChange: (status: LiveState['status']) => void;
-  onOpenFillers?: () => void;
 }
 
 export class TrackerService {
@@ -81,7 +80,6 @@ export class TrackerService {
   private continuousDistractionMs = 0;
   private lastBreakEndedTs = Date.now();
   private currentStatus: LiveState['status'] = 'neutral';
-  private framelessHwnds = new Set<number>();
   private glassHwnds = new Map<number, { rounded: boolean; backdrop: number; dark: boolean }>();
   private ownHwnds = new Set<number>();
   private pendingPriorityMs = new Map<number, number>();
@@ -206,9 +204,6 @@ export class TrackerService {
     this.watcherSpawnTs = Date.now();
     this.lastWatcherRxTs = 0;
     this.lastRestartTs = Date.now();
-    for (const hwnd of this.framelessHwnds) {
-      this.sendCommand({ cmd: 'strip_frame', hwnd });
-    }
     for (const [hwnd, opts] of this.glassHwnds.entries()) {
       this.sendCommand({ cmd: 'style_glass', hwnd, rounded: opts.rounded, backdrop: opts.backdrop, dark: opts.dark });
     }
@@ -263,18 +258,6 @@ export class TrackerService {
     this.ownHwnds.delete(hwnd);
   }
 
-  public registerFramelessWindow(hwnd: number): void {
-    if (!hwnd) return;
-    this.ownHwnds.add(hwnd);
-    this.framelessHwnds.add(hwnd);
-    this.sendCommand({ cmd: 'strip_frame', hwnd });
-  }
-
-  public unregisterFramelessWindow(hwnd: number): void {
-    this.framelessHwnds.delete(hwnd);
-    this.ownHwnds.delete(hwnd);
-  }
-
   public registerGlassWindow(hwnd: number, opts: { rounded?: boolean; backdrop?: number; dark?: boolean } = {}): void {
     if (!hwnd) return;
     const cfg = { rounded: opts.rounded !== false, backdrop: opts.backdrop ?? 3, dark: opts.dark !== false };
@@ -295,7 +278,7 @@ export class TrackerService {
     this.ownHwnds.delete(hwnd);
   }
 
-  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'strip_frame' | 'style_glass'; hwnd: number; rounded?: boolean; backdrop?: number; dark?: boolean }): void {
+  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'style_glass'; hwnd: number; rounded?: boolean; backdrop?: number; dark?: boolean }): void {
     if (!this.proc || !cmd.hwnd) return;
     try {
       this.proc.stdin.write(`${JSON.stringify(cmd)}\n`);
@@ -836,7 +819,6 @@ export class TrackerService {
     if (this.blockedDwellMs < Math.max(3, settings.blocker_grace_sec) * 1000) return;
 
     const activePriority = this.db.getActivePriority(schedule.dayKey);
-    const nextFiller = this.db.getQuickFillers().find((f) => f.is_done === 0) ?? null;
     const prompt: BlockerPrompt = {
       app_name: appName,
       domain,
@@ -848,7 +830,6 @@ export class TrackerService {
       hard_mode: settings.hard_mode_minimize,
       is_dual_use: isDualUseTarget(appName, domain),
       session_id: activeSession?.id ?? null,
-      next_filler: nextFiller ? { id: nextFiller.id, title: nextFiller.title } : null,
       comms_next_window_min: commsWindow && !commsWindow.active ? commsWindow.next_in_min : null,
       reason_banner: schedule.windDownGuardActive ? 'Wind-Down Guard active' : null,
     };
@@ -1032,7 +1013,7 @@ export class TrackerService {
   }
 
   public respondBlocker(
-    choice: 'back_to_work' | 'do_filler' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+    choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
     waitedSec: number,
   ): void {
     const prompt = this.activeBlockerPrompt;
@@ -1042,7 +1023,6 @@ export class TrackerService {
       const key = buildTargetKey(prompt.app_name, prompt.domain);
       const actionMap = {
         back_to_work: 'back_to_work',
-        do_filler: 'back_to_work',
         allowlist: 'allowlisted',
         work_pass_5: 'work_pass',
         work_pass_10: 'work_pass',
@@ -1060,9 +1040,6 @@ export class TrackerService {
 
       if (choice === 'back_to_work' && this.lastFocusHwnd) {
         this.sendCommand({ cmd: 'focus', hwnd: this.lastFocusHwnd });
-      } else if (choice === 'do_filler') {
-        if (this.lastFocusHwnd) this.sendCommand({ cmd: 'focus', hwnd: this.lastFocusHwnd });
-        this.cb.onOpenFillers?.();
       } else if (choice === 'allowlist') {
         this.sessionAllowlist.add(key);
       } else if (choice === 'work_pass_5') {
@@ -1224,7 +1201,6 @@ export class TrackerService {
       active_work_pass: activeWorkPass,
       comms_window: commsWindow,
       comms_radar_count_15m: countCommsVisitsInWindow(this.commsVisitTimestamps, now, 900_000),
-      quick_fillers: this.db.getQuickFillers(),
     };
   }
 

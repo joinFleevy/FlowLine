@@ -36,7 +36,6 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { localDayKey } from '../lib/format';
 import type { NoteItem } from '../types/flowline';
 
 type NoteFilter = 'all' | 'favorites' | 'archive';
@@ -180,7 +179,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
       Highlight.configure({ multicolor: false }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Placeholder.configure({
-        placeholder: 'Write notes, brain dump ideas, or start a checklist...',
+        placeholder: 'Start writing, or type [] for a checklist...',
       }),
     ],
     content: '',
@@ -332,11 +331,11 @@ export function NotesView({ onRefresh }: NotesViewProps) {
   const handleSendToMission = async () => {
     if (!selectedNote) return;
     await flushPendingSave();
-    const mission = await window.flowline.sendNoteToMission(selectedNote.id, localDayKey());
-    if (mission) {
+    const goal = await window.flowline.sendNoteToMission(selectedNote.id);
+    if (goal) {
       onRefresh();
-      const subCount = mission.subtasks?.length ?? 0;
-      setSentNotice(subCount > 0 ? `Sent to Mission (${subCount} subtasks)` : 'Sent to Mission');
+      const subCount = goal.subtasks?.length ?? 0;
+      setSentNotice(subCount > 0 ? `Added to Goals (${subCount} subtasks)` : 'Added to Goals');
       window.setTimeout(() => setSentNotice(null), 2600);
     }
   };
@@ -483,9 +482,9 @@ export function NotesView({ onRefresh }: NotesViewProps) {
             <div className="w-12 h-12 rounded-2xl bg-[#10B981]/12 flex items-center justify-center mb-3">
               <CheckSquare className="w-6 h-6 text-[#10B981]" />
             </div>
-            <h2 className="text-[16px] font-semibold text-fg">Brain dump &amp; format your tasks</h2>
+            <h2 className="text-[16px] font-semibold text-fg">Notes &amp; Checklists</h2>
             <p className="mt-1 text-[13px] text-fg-secondary max-w-[360px]">
-              Write checklists with rich formatting, tag ideas, and send any note straight to Today&apos;s Mission &amp; Floating Pill.
+              Jot notes, build checklists, or send any note to Today&apos;s Goals.
             </p>
             <button
               type="button"
@@ -679,10 +678,10 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                     type="button"
                     onClick={() => void handleSendToMission()}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 border border-[#10B981]/25 text-emerald-accent text-[12px] font-medium shrink-0 cursor-pointer transition-colors"
-                    title="Set this note as Today's active Mission and import unchecked tasks as subtasks"
+                    title="Set this note as Today's active Goal and import unchecked tasks as subtasks"
                   >
                     {sentNotice ? <Check className="w-3.5 h-3.5" /> : <Target className="w-3.5 h-3.5" />}
-                    <span>{sentNotice ?? 'Send to Mission'}</span>
+                    <span>{sentNotice ?? 'Send to Goals'}</span>
                   </button>
                 </div>
 

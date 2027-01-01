@@ -38,11 +38,11 @@ export function BreakOverlay() {
           </div>
         </div>
 
-        <h1 className="text-[30px] font-semibold tracking-tight text-fg">Step away for a moment</h1>
+        <h1 className="text-[30px] font-semibold tracking-tight text-fg">Time for a break</h1>
         <p className="mt-2 text-[14px] text-fg-secondary max-w-[380px] leading-relaxed">
           {prompt.continuous_work_min > 0
-            ? `You worked ${prompt.continuous_work_min} minutes straight. Look at something far away, stand up, and breathe.`
-            : 'Rest your eyes and reset before the next focus block.'}
+            ? `${prompt.continuous_work_min} minutes straight. Step away from the screen.`
+            : 'Take a few minutes off-screen.'}
         </p>
 
         <div className="mt-7 text-[54px] font-semibold tabular-nums tracking-tight text-emerald-accent drop-shadow-[0_0_16px_rgba(16,185,129,0.24)]">

@@ -111,7 +111,7 @@ export function CommandPalette({
 
     list.push(
       { id: 'break-10', group: 'Actions', label: 'Take a 10m Break', icon: <Coffee className="w-4 h-4 text-[#10B981]" />, run: onStartBreak },
-      { id: 'wrap-up', group: 'Actions', label: 'End-of-Day Wrap-Up', hint: 'Tomorrow top 3', icon: <Moon className="w-4 h-4 text-emerald-accent" />, run: onOpenWrapUp },
+      { id: 'wrap-up', group: 'Actions', label: 'End-of-Day Wrap-Up', hint: "Tomorrow's goals", icon: <Moon className="w-4 h-4 text-emerald-accent" />, run: onOpenWrapUp },
       {
         id: 'silent',
         group: 'Actions',
@@ -131,7 +131,7 @@ export function CommandPalette({
           ),
         run: onToggleTheme,
       },
-      { id: 'nav-home', group: 'Navigate', label: 'Go to Home', icon: <Home className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('home') },
+      { id: 'nav-home', group: 'Navigate', label: 'Go to Today', icon: <Home className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('home') },
       { id: 'nav-timeline', group: 'Navigate', label: 'Go to Timeline', icon: <Clock className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('timeline') },
       { id: 'nav-focus', group: 'Navigate', label: 'Go to Focus & Blocker', icon: <Target className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('focus') },
       { id: 'nav-notes', group: 'Navigate', label: 'Go to Notes', icon: <NotebookPen className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('notes') },
@@ -140,9 +140,8 @@ export function CommandPalette({
       { id: 'nav-rules', group: 'Navigate', label: 'Go to Apps & Rules', icon: <Shield className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('rules') },
       { id: 'nav-settings', group: 'Navigate', label: 'Go to Settings', icon: <Settings className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('settings') },
       { id: 'pill-timer', group: 'Floating Pill', label: 'Pill Mode: Focus Timer', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('timer') },
-      { id: 'pill-work', group: 'Floating Pill', label: 'Pill Mode: Work Hours', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('work') },
-      { id: 'pill-expanded', group: 'Floating Pill', label: 'Pill Mode: Expanded', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('expanded') },
-      { id: 'pill-minimal', group: 'Floating Pill', label: 'Pill Mode: Minimal Orb', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('minimal') },
+      { id: 'pill-work', group: 'Floating Pill', label: 'Pill Mode: Work Progress', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('work') },
+      { id: 'pill-minimal', group: 'Floating Pill', label: 'Pill Mode: Minimal Dot', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('minimal') },
     );
 
     const q = query.trim().toLowerCase();
