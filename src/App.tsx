@@ -14,6 +14,16 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  useEffect(() => {
+    const apply = (resolved?: 'dark' | 'light') => {
+      if (resolved === 'light' || resolved === 'dark') {
+        document.documentElement.dataset.theme = resolved;
+      }
+    };
+    void window.flowline.getLiveState().then((s) => apply(s.resolved_theme));
+    return window.flowline.onLiveState((s) => apply(s.resolved_theme));
+  }, []);
+
   if (hash.startsWith('#/pill')) {
     return <PillOverlay />;
   }

@@ -64,10 +64,10 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
       <section className="panel-surface p-7 flex flex-col md:flex-row items-center justify-between gap-7">
         <div className="flex flex-col gap-4 flex-1 w-full">
           <div>
-            <h2 className="text-[18px] font-semibold text-[#EDF2F4]">
+            <h2 className="text-[18px] font-semibold text-fg">
               {activeSession ? `${activeSession.goal || activeSession.kind} in progress` : 'Start a Focus block'}
             </h2>
-            <p className="mt-1 text-[13px] text-[#8A99A0]">
+            <p className="mt-1 text-[13px] text-fg-secondary">
               {activeSession
                 ? 'Blocked sites and apps trigger a brief pause overlay before letting you in.'
                 : 'Pick a length and optional goal. Blocked sites stay out of your way until time is up.'}
@@ -84,8 +84,8 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                     onClick={() => setDuration(p)}
                     className={`px-3.5 py-2 rounded-full text-[13px] font-medium border transition-all cursor-pointer tabular-nums ${
                       duration === p
-                        ? 'glass-segment-active border-[#34D399]/50 text-[#F3F6F8]'
-                        : 'btn-glass text-[#9BA8B1] hover:text-[#F3F6F8]'
+                        ? 'glass-segment-active border-[#34D399]/50 text-fg'
+                        : 'btn-glass text-fg-secondary hover:text-fg'
                     }`}
                   >
                     {p} min
@@ -108,9 +108,9 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   value={goal}
                   onChange={(e) => setGoal(e.target.value)}
                   placeholder="What are you working on? (optional)"
-                  className="glass-input flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl text-[13px] placeholder-[#66757F]"
+                  className="glass-input flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl text-[13px] placeholder:text-fg-muted"
                 />
-                <div className="flex items-center gap-2.5 text-[13px] text-[#C8D3D6]">
+                <div className="flex items-center gap-2.5 text-[13px] text-fg-body">
                   <Switch checked={blockerEnabled} onChange={setBlockerEnabled} label="Block distractions during session" />
                   <span>Block distractions</span>
                 </div>
@@ -124,7 +124,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                 <button
                   type="button"
                   onClick={onEndSession}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F87171]/15 hover:bg-[#F87171]/24 border border-[#F87171]/35 text-[#FCA5A5] text-[13px] font-medium transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F87171]/15 hover:bg-[#F87171]/24 border border-[#F87171]/35 text-danger-soft text-[13px] font-medium transition-colors cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" />
                   End session
@@ -132,9 +132,9 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                 <button
                   type="button"
                   onClick={onStartBreak}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[#D8E1E3] text-[13px] transition-colors cursor-pointer"
+                  className="btn-glass flex items-center gap-2 px-4 py-2.5 rounded-xl text-fg-body text-[13px] transition-colors cursor-pointer"
                 >
-                  <Coffee className="w-4 h-4 text-[#86EFAC]" />
+                  <Coffee className="w-4 h-4 text-[#10B981]" />
                   Take a break
                 </button>
               </>
@@ -151,13 +151,13 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
           </div>
         </div>
 
-        <div className="shrink-0 flex flex-col items-center justify-center px-8 py-6 rounded-2xl bg-white/[0.05] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] min-w-[200px]">
-          <div className="text-[12px] text-[#8A99A0]">
+        <div className="shrink-0 flex flex-col items-center justify-center px-8 py-6 rounded-2xl bg-tint-sm border border-line-sm shadow-[inset_0_1px_0_var(--specular-subtle)] min-w-[200px]">
+          <div className="text-[12px] text-fg-secondary">
             {activeSession ? (activeSession.target_end_ts ? 'Time left' : 'Elapsed') : 'Duration'}
           </div>
           <div
             className="mt-1 text-[42px] font-semibold tabular-nums tracking-tight leading-none"
-            style={{ color: activeSession?.kind === 'focus' ? '#34D399' : '#EDF2F4' }}
+            style={{ color: activeSession?.kind === 'focus' ? 'var(--accent-emerald)' : 'var(--text-primary)' }}
           >
             {formatClockTimer(remainingMs)}
           </div>
@@ -168,15 +168,15 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
         <section className="panel-surface p-5 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-[#10B981]" />
-            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Blocker Behavior</h2>
+            <h2 className="text-[14px] font-semibold text-fg">Blocker Behavior</h2>
           </div>
 
           {settings && (
-            <div className="flex flex-col divide-y divide-white/[0.055]">
+            <div className="flex flex-col divide-y divide-line-xs">
               <div className="py-3 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[13px] font-medium text-[#EDF2F4]">Delay before blocking</div>
-                  <div className="text-[12px] text-[#8A99A0]">Ignores brief accidental clicks</div>
+                  <div className="text-[13px] font-medium text-fg">Delay before blocking</div>
+                  <div className="text-[12px] text-fg-secondary">Ignores brief accidental clicks</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
@@ -187,14 +187,14 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                     onChange={(e) => updateSetting('blocker_grace_sec', Math.max(3, Number(e.target.value) || 15))}
                     className="glass-input w-16 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
                   />
-                  <span className="text-[12px] text-[#8A99A0]">s</span>
+                  <span className="text-[12px] text-fg-secondary">s</span>
                 </div>
               </div>
 
               <div className="py-3 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[13px] font-medium text-[#EDF2F4]">Pause before override</div>
-                  <div className="text-[12px] text-[#8A99A0]">Brief countdown before allowing bypass</div>
+                  <div className="text-[13px] font-medium text-fg">Pause before override</div>
+                  <div className="text-[12px] text-fg-secondary">Brief countdown before allowing bypass</div>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Switch
@@ -211,14 +211,14 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                     onChange={(e) => updateSetting('urge_surfing_sec', Math.max(3, Number(e.target.value) || 10))}
                     className="glass-input w-14 px-2 py-1 rounded-lg text-[13px] tabular-nums text-right disabled:opacity-40"
                   />
-                  <span className="text-[12px] text-[#8A99A0]">s</span>
+                  <span className="text-[12px] text-fg-secondary">s</span>
                 </div>
               </div>
 
               <div className="py-3 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-minimize blocked apps</div>
-                  <div className="text-[12px] text-[#8A99A0]">Minimizes distracting windows when triggered</div>
+                  <div className="text-[13px] font-medium text-fg">Auto-minimize blocked apps</div>
+                  <div className="text-[12px] text-fg-secondary">Minimizes distracting windows when triggered</div>
                 </div>
                 <Switch
                   checked={settings.hard_mode_minimize}
@@ -231,11 +231,11 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
         </section>
 
         <section className="panel-surface p-5 flex flex-col gap-3">
-          <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Sites & Apps Blocked in Focus</h2>
-          <div className="max-h-[225px] flow-scroll flex flex-col divide-y divide-white/[0.055]">
+          <h2 className="text-[14px] font-semibold text-fg">Sites & Apps Blocked in Focus</h2>
+          <div className="max-h-[225px] flow-scroll flex flex-col divide-y divide-line-xs">
             {distractionRules.map((r) => (
               <div key={r.id} className="py-2 flex items-center justify-between gap-3 text-[13px]">
-                <span className="text-[#D8E1E3] truncate">{r.pattern}</span>
+                <span className="text-fg-body truncate">{r.pattern}</span>
                 <Switch
                   checked={r.block_policy !== 'never'}
                   onChange={() => toggleRuleBlock(r)}
@@ -251,11 +251,11 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
         <section className="panel-surface p-5 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[#FBBF24]" />
-              <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Comms Batching &amp; Micro-Check Radar</h2>
+              <MessageSquare className="w-4 h-4 text-warn-accent" />
+              <h2 className="text-[14px] font-semibold text-fg">Comms Batching &amp; Micro-Check Radar</h2>
             </div>
             {live?.comms_window && (
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/[0.06] text-[#C8D3D6] tabular-nums">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-tint-sm text-fg-body tabular-nums">
                 {live.comms_window.active
                   ? `Window open (${Math.max(1, Math.ceil(live.comms_window.remaining_sec / 60))}m left)`
                   : `Next window in ${live.comms_window.next_in_min}m`}
@@ -264,11 +264,11 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-white/[0.045] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+            <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-tint-sm border border-line-sm shadow-[inset_0_1px_0_var(--specular-subtle)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13px] font-medium text-[#EDF2F4]">Scheduled comms windows</div>
-                  <div className="text-[11px] text-[#8A99A0]">Keep Telegram, WhatsApp &amp; Slack guarded except on schedule</div>
+                  <div className="text-[13px] font-medium text-fg">Scheduled comms windows</div>
+                  <div className="text-[11px] text-fg-secondary">Keep Telegram, WhatsApp &amp; Slack guarded except on schedule</div>
                 </div>
                 <Switch
                   checked={settings.comms_batching_enabled}
@@ -276,7 +276,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   label="Scheduled comms windows"
                 />
               </div>
-              <div className="flex items-center gap-2 text-[12px] text-[#8A99A0]">
+              <div className="flex items-center gap-2 text-[12px] text-fg-secondary">
                 <span>Open for</span>
                 <input
                   type="number"
@@ -301,11 +301,11 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-white/[0.045] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+            <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-tint-sm border border-line-sm shadow-[inset_0_1px_0_var(--specular-subtle)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13px] font-medium text-[#EDF2F4]">Micro-check radar</div>
-                  <div className="text-[11px] text-[#8A99A0]">
+                  <div className="text-[13px] font-medium text-fg">Micro-check radar</div>
+                  <div className="text-[11px] text-fg-secondary">
                     Gentle nudge after repeated rapid chat checks ({live?.comms_radar_count_15m ?? 0} in last 15m)
                   </div>
                 </div>
@@ -315,7 +315,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   label="Micro-check radar"
                 />
               </div>
-              <div className="flex items-center gap-2 text-[12px] text-[#8A99A0]">
+              <div className="flex items-center gap-2 text-[12px] text-fg-secondary">
                 <span>Alert after</span>
                 <input
                   type="number"
@@ -338,24 +338,24 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
           <button
             type="button"
             onClick={() => setShowHistory((s) => !s)}
-            className="w-full flex items-center justify-between text-[13px] font-medium text-[#C8D3D6] cursor-pointer"
+            className="w-full flex items-center justify-between text-[13px] font-medium text-fg-body cursor-pointer"
           >
             <span className="flex items-center gap-2">
-              {showHistory ? <ChevronDown className="w-4 h-4 text-[#8A99A0]" /> : <ChevronRight className="w-4 h-4 text-[#8A99A0]" />}
+              {showHistory ? <ChevronDown className="w-4 h-4 text-fg-secondary" /> : <ChevronRight className="w-4 h-4 text-fg-secondary" />}
               Recent blocks ({blockerEvents.length})
             </span>
-            <span className="text-[12px] text-[#8A99A0]">{showHistory ? 'Hide' : 'Show'}</span>
+            <span className="text-[12px] text-fg-secondary">{showHistory ? 'Hide' : 'Show'}</span>
           </button>
 
           {showHistory && (
-            <div className="mt-3 pt-2 border-t border-white/[0.06] flex flex-col divide-y divide-white/[0.055]">
+            <div className="mt-3 pt-2 border-t border-line-xs flex flex-col divide-y divide-line-xs">
               {blockerEvents.slice(0, 10).map((ev) => (
                 <div key={ev.id} className="py-2 flex items-center justify-between text-[12px] gap-4">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-[#EDF2F4] font-medium truncate">{displayTarget(ev.app_name, ev.domain)}</span>
-                    <span className="text-[#8A99A0] capitalize">{ev.action.replace(/_/g, ' ')}</span>
+                    <span className="text-fg font-medium truncate">{displayTarget(ev.app_name, ev.domain)}</span>
+                    <span className="text-fg-secondary capitalize">{ev.action.replace(/_/g, ' ')}</span>
                   </div>
-                  <span className="text-[#8A99A0] tabular-nums shrink-0">{formatTimeOfDay(ev.ts)}</span>
+                  <span className="text-fg-secondary tabular-nums shrink-0">{formatTimeOfDay(ev.ts)}</span>
                 </div>
               ))}
             </div>

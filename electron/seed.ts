@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pill_mode: 'timer',
   pill_visible: true,
   pill_position: null,
+  theme: 'dark',
   overwork_alert: true,
   start_with_windows: false,
   openrouter_api_key: '',

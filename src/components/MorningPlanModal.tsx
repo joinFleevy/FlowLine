@@ -106,10 +106,10 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
             <Target className="w-3.5 h-3.5" />
             <span>Morning Plan</span>
           </div>
-          <h2 id="morning-plan-title" className="text-[18px] font-semibold text-[#EDF2F4]">
+          <h2 id="morning-plan-title" className="text-[18px] font-semibold text-fg">
             What matters most today?
           </h2>
-          <p className="mt-1 text-[13px] text-[#8A99A0]">
+          <p className="mt-1 text-[13px] text-fg-secondary">
             Pick 1 to 3 priorities before diving in.
             {settings?.auto_guard_work_hours
               ? ` Work-hour protection runs automatically until ${formatShortHour(settings.work_end_hour)}.`
@@ -123,8 +123,8 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
               <span
                 className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-semibold shrink-0 tabular-nums ${
                   idx === 0
-                    ? 'bg-[#10B981]/18 text-[#34D399] border border-[#10B981]/30'
-                    : 'bg-white/[0.04] text-[#8A99A0] border border-white/[0.07]'
+                    ? 'bg-[#10B981]/18 text-emerald-accent border border-[#10B981]/30'
+                    : 'bg-tint-sm text-fg-secondary border border-line-sm'
                 }`}
               >
                 {idx + 1}
@@ -142,7 +142,7 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
                       : 'Third priority (optional)'
                 }
                 maxLength={120}
-                className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] placeholder-[#66757F]"
+                className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] placeholder:text-fg-muted"
               />
             </div>
           ))}
@@ -150,14 +150,14 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
 
         {availableCarryOver.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] text-[#8A99A0]">Unfinished from last time — click to carry over:</span>
+            <span className="text-[11px] text-fg-secondary">Unfinished from last time — click to carry over:</span>
             <div className="flex flex-wrap gap-1.5">
               {availableCarryOver.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => addCarryOver(c.title)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-[12px] text-[#C8D3D6] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-tint-sm hover:bg-tint-md border border-line-sm text-[12px] text-fg-body cursor-pointer"
                 >
                   <Plus className="w-3 h-3 text-[#10B981]" />
                   <span className="truncate max-w-[220px]">{c.title}</span>
@@ -167,11 +167,11 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
           </div>
         )}
 
-        <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-2 border-t border-line-xs flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleTakeDayOff}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] text-[#8A99A0] hover:text-[#FBBF24] hover:bg-[#FBBF24]/10 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] text-fg-secondary hover:text-warn-accent hover:bg-[#FBBF24]/10 transition-colors cursor-pointer"
             title="Pause blocking and nudges for the rest of today"
           >
             <Coffee className="w-3.5 h-3.5" />

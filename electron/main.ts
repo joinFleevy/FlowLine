@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, screen, shell, Tray } from 'electron';
 
 import { generateDailySummary, generateWrapUpSuggestion, sendAiChat } from './ai-service';
 import { CalendarService } from './calendar-service';
@@ -18,6 +18,7 @@ import type {
   Mode,
   PillMode,
   ReportRange,
+  ThemeMode,
   UpsertNoteInput,
   UpsertProjectInput,
   UpsertRuleInput,
@@ -66,9 +67,39 @@ function getWin32Hwnd(win: BrowserWindow): number {
   return buf.length >= 8 ? Number(buf.readBigUInt64LE(0)) : buf.readUInt32LE(0);
 }
 
+function resolveTheme(theme: ThemeMode): 'dark' | 'light' {
+  if (theme === 'light') return 'light';
+  if (theme === 'dark') return 'dark';
+  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+}
+
+function getCurrentResolvedTheme(): 'dark' | 'light' {
+  return resolveTheme(db ? db.getSettings().theme : 'dark');
+}
+
+function applyTheme(theme: ThemeMode): void {
+  nativeTheme.themeSource = theme;
+  const isDark = resolveTheme(theme) === 'dark';
+  tracker?.setGlassTheme(isDark);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.setTitleBarOverlay({
+        color: '#00000000',
+        symbolColor: isDark ? '#B8C4CC' : '#1E293B',
+        height: 56,
+      });
+    } catch {
+      // Ignore if platform rejects runtime overlay update
+    }
+  }
+  updateTrayMenu();
+  tracker?.emitLiveState();
+}
+
 function getRendererUrl(hashRoute = ''): string {
   const indexHtml = path.join(APP_ROOT, 'dist', 'index.html');
-  return `file://${indexHtml.replace(/\\/g, '/')}${hashRoute ? `#${hashRoute}` : ''}`;
+  const resolved = getCurrentResolvedTheme();
+  return `file://${indexHtml.replace(/\\/g, '/')}?theme=${resolved}${hashRoute ? `#${hashRoute}` : ''}`;
 }
 
 function pillSizeForMode(mode: PillMode): { width: number; height: number } {
@@ -88,7 +119,11 @@ function createMainWindow(): BrowserWindow {
     backgroundMaterial: 'acrylic',
     title: 'Flowline',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#B8C4CC', height: 56 },
+    titleBarOverlay: {
+      color: '#00000000',
+      symbolColor: getCurrentResolvedTheme() === 'dark' ? '#B8C4CC' : '#1E293B',
+      height: 56,
+    },
     show: false,
     autoHideMenuBar: true,
     icon: createStatusTrayIcon('#10B981'),
@@ -102,9 +137,9 @@ function createMainWindow(): BrowserWindow {
 
   win.loadURL(getRendererUrl(''));
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
+  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
   win.once('ready-to-show', () => {
-    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
+    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
     if (!START_HIDDEN) win.show();
   });
   win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
@@ -173,7 +208,7 @@ function createPillWindow(): BrowserWindow {
   win.setMenuBarVisibility(false);
   win.setAlwaysOnTop(true, 'screen-saver');
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
+  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
   win.on('blur', () => {
     pillInputFocused = false;
     if (!win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
@@ -182,7 +217,7 @@ function createPillWindow(): BrowserWindow {
   win.loadURL(getRendererUrl('/pill'));
 
   win.once('ready-to-show', () => {
-    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
+    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
     setTimeout(() => {
       if (!win.isDestroyed() && db.getSettings().pill_visible) {
         win.showInactive();
@@ -366,7 +401,7 @@ function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
   win.setMenuBarVisibility(false);
   win.setAlwaysOnTop(true, 'screen-saver');
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerGlassWindow(hwnd, { rounded: false, backdrop: 3 });
+  tracker?.registerGlassWindow(hwnd, { rounded: false, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
   win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
   win.loadURL(getRendererUrl(route));
   return win;
@@ -412,7 +447,7 @@ function showQuickCaptureWindow(): void {
     captureWindow.setMenuBarVisibility(false);
     captureWindow.setAlwaysOnTop(true, 'screen-saver');
     const hwnd = getWin32Hwnd(captureWindow);
-    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
+    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
     captureWindow.on('blur', () => {
       if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide();
     });
@@ -422,7 +457,7 @@ function showQuickCaptureWindow(): void {
     });
     captureWindow.loadURL(getRendererUrl('/capture'));
     captureWindow.once('ready-to-show', () => {
-      tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
+      tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
       captureWindow?.setBounds({ x, y, width, height });
       captureWindow?.show();
       captureWindow?.focus();
@@ -525,6 +560,18 @@ function buildContextMenu(): Menu {
         type: 'radio' as const,
         checked: settings.pill_mode === m,
         click: () => setPillMode(m),
+      })),
+    },
+    {
+      label: 'Theme',
+      submenu: (['dark', 'light', 'system'] as ThemeMode[]).map((t) => ({
+        label: t === 'dark' ? 'Dark Glass' : t === 'light' ? 'Light Glass' : 'System',
+        type: 'radio' as const,
+        checked: settings.theme === t,
+        click: () => {
+          db.updateSettings({ theme: t });
+          applyTheme(t);
+        },
       })),
     },
     { type: 'separator' },
@@ -635,8 +682,12 @@ function registerIpc(): void {
     if (typeof patch.pill_visible === 'boolean') setPillVisible(patch.pill_visible);
     if (typeof patch.start_with_windows === 'boolean') applyStartWithWindows(patch.start_with_windows);
     if (typeof patch.quick_capture_shortcut === 'string') registerQuickCaptureShortcut(patch.quick_capture_shortcut);
-    updateTrayMenu();
-    tracker.emitLiveState();
+    if (patch.theme) {
+      applyTheme(next.theme);
+    } else {
+      updateTrayMenu();
+      tracker.emitLiveState();
+    }
     return next;
   });
   ipcMain.handle('flowline:start-focus', (_e, opts: { durationMin: number; goal?: string; blockerEnabled?: boolean }) => {
@@ -1047,20 +1098,28 @@ app.whenReady().then(() => {
   tray.on('click', () => showDashboard());
   updateTrayMenu();
 
+  const initSettings = db.getSettings();
+  nativeTheme.themeSource = initSettings.theme;
+  nativeTheme.on('updated', () => {
+    if (db && db.getSettings().theme === 'system') {
+      applyTheme('system');
+    }
+  });
+
   mainWindow = createMainWindow();
   pillWindow = createPillWindow();
 
-  const initSettings = db.getSettings();
   if (initSettings.start_with_windows) applyStartWithWindows(true);
   registerQuickCaptureShortcut(initSettings.quick_capture_shortcut);
 
   calendar.start();
   tracker.start();
+  const isDarkInit = resolveTheme(initSettings.theme) === 'dark';
   if (mainWindow && !mainWindow.isDestroyed()) {
-    tracker.registerGlassWindow(getWin32Hwnd(mainWindow), { rounded: true, backdrop: 3 });
+    tracker.registerGlassWindow(getWin32Hwnd(mainWindow), { rounded: true, backdrop: 3, dark: isDarkInit });
   }
   if (pillWindow && !pillWindow.isDestroyed()) {
-    tracker.registerGlassWindow(getWin32Hwnd(pillWindow), { rounded: true, backdrop: 3 });
+    tracker.registerGlassWindow(getWin32Hwnd(pillWindow), { rounded: true, backdrop: 3, dark: isDarkInit });
   }
 });
 

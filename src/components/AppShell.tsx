@@ -8,6 +8,7 @@ import {
   Clock,
   Coffee,
   Home,
+  Moon,
   NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,6 +18,7 @@ import {
   Shield,
   Sparkles,
   Square,
+  Sun,
   Target,
 } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
@@ -131,6 +133,11 @@ export function AppShell() {
     await window.flowline.toggleSilentMode();
   }, []);
 
+  const handleToggleTheme = useCallback(async () => {
+    const next = live?.resolved_theme === 'light' ? 'dark' : 'light';
+    await window.flowline.updateSettings({ theme: next });
+  }, [live?.resolved_theme]);
+
   const todayKey = live?.current_day || localDayKey();
   const prevTodayRef = useRef<string>(todayKey);
   useEffect(() => {
@@ -182,8 +189,8 @@ export function AppShell() {
           onClick={() => setView(id)}
           className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all cursor-pointer ${
             active
-              ? 'bg-white/[0.12] text-[#F3F6F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_10px_rgba(0,0,0,0.24)]'
-              : 'text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.06]'
+              ? 'glass-nav-active'
+              : 'text-fg-secondary hover:text-fg hover:bg-tint-sm'
           }`}
           title={collapsed ? label : undefined}
         >
@@ -194,12 +201,12 @@ export function AppShell() {
     });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden glass-app-shell text-[#F3F6F8]">
+    <div className="flex h-screen w-screen overflow-hidden glass-app-shell text-fg">
       <aside
         className="shrink-0 flex flex-col glass-sidebar transition-[width] duration-200"
         style={{ width: collapsed ? 64 : 216 }}
       >
-        <div className="h-14 px-3.5 flex items-center justify-between border-b border-white/[0.08] pill-drag">
+        <div className="h-14 px-3.5 flex items-center justify-between border-b border-line-xs pill-drag">
           <button
             type="button"
             onClick={() => setView('home')}
@@ -226,7 +233,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.05] cursor-pointer pill-no-drag"
+            className="p-1.5 rounded-lg text-fg-secondary hover:text-fg hover:bg-tint-sm cursor-pointer pill-no-drag"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
@@ -236,15 +243,15 @@ export function AppShell() {
 
         <nav className="flex-1 p-2.5 flex flex-col gap-5" aria-label="Main navigation">
           <div className="flex flex-col gap-0.5">{renderNavGroup(PRIMARY_NAV)}</div>
-          <div className="flex flex-col gap-0.5 pt-3 border-t border-white/[0.05]">
+          <div className="flex flex-col gap-0.5 pt-3 border-t border-line-xs">
             {renderNavGroup(REVIEW_NAV)}
           </div>
-          <div className="mt-auto flex flex-col gap-0.5 pt-3 border-t border-white/[0.05]">
+          <div className="mt-auto flex flex-col gap-0.5 pt-3 border-t border-line-xs">
             {renderNavGroup(SYSTEM_NAV)}
           </div>
         </nav>
 
-        <div className="px-3.5 py-3 border-t border-white/[0.06]">
+        <div className="px-3.5 py-3 border-t border-line-xs">
           <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : ''}`}>
             <span
               className="w-2 h-2 rounded-full shrink-0"
@@ -252,7 +259,7 @@ export function AppShell() {
               title={live?.watcher_connected ? 'Local tracking active' : 'Reconnecting'}
             />
             {!collapsed && (
-              <span className="text-[11px] text-[#8A99A0] truncate">
+              <span className="text-[11px] text-fg-secondary truncate">
                 {live?.watcher_connected ? 'Local tracking active' : 'Reconnecting...'}
               </span>
             )}
@@ -263,7 +270,7 @@ export function AppShell() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 shrink-0 pl-7 pr-[148px] flex items-center justify-between gap-4 glass-header pill-drag">
           <div className="flex items-center gap-3 min-w-0 pill-no-drag">
-            <h1 className="text-[16px] font-semibold tracking-tight text-[#F3F6F8] truncate">
+            <h1 className="text-[16px] font-semibold tracking-tight text-fg truncate">
               {ALL_NAV.find((n) => n.id === view)?.label}
             </h1>
 
@@ -272,7 +279,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setSelectedDay((d) => shiftDayKey(d, -1))}
-                  className="p-1.5 rounded-full text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.08] cursor-pointer"
+                  className="p-1.5 rounded-full text-fg-secondary hover:text-fg hover:bg-tint-md cursor-pointer"
                   aria-label="Previous day"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -280,7 +287,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setSelectedDay(todayKey)}
-                  className="px-2.5 py-1 text-[12px] font-medium text-[#F3F6F8] hover:bg-white/[0.08] rounded-full tabular-nums cursor-pointer"
+                  className="px-2.5 py-1 text-[12px] font-medium text-fg hover:bg-tint-md rounded-full tabular-nums cursor-pointer"
                 >
                   {view === 'home' && isToday ? formatShortDate(selectedDay) : formatDayLabel(selectedDay)}
                 </button>
@@ -288,7 +295,7 @@ export function AppShell() {
                   type="button"
                   disabled={isToday}
                   onClick={() => setSelectedDay((d) => shiftDayKey(d, 1))}
-                  className="p-1.5 rounded-full text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.08] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                  className="p-1.5 rounded-full text-fg-secondary hover:text-fg hover:bg-tint-md disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   aria-label="Next day"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -301,11 +308,11 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="btn-glass flex items-center gap-2 px-3 py-1.5 rounded-full text-[12px] text-[#9BA8B1] hover:text-[#F3F6F8] cursor-pointer"
+              className="btn-glass flex items-center gap-2 px-3 py-1.5 rounded-full text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
               title="Open command palette (Ctrl+K)"
             >
               <Search className="w-3.5 h-3.5" />
-              <kbd className="text-[10px] text-[#9BA8B1]">Ctrl+K</kbd>
+              <kbd className="text-[10px] text-fg-secondary">Ctrl+K</kbd>
             </button>
 
             <button
@@ -313,8 +320,8 @@ export function AppShell() {
               onClick={handleToggleDayOff}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-all cursor-pointer ${
                 live?.is_day_off
-                  ? 'bg-[#FBBF24]/18 border-[#FBBF24]/35 text-[#FDE68A] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                  : 'btn-glass text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  ? 'bg-[#FBBF24]/18 border-[#FBBF24]/35 text-warn-soft shadow-[inset_0_1px_0_var(--specular-subtle)]'
+                  : 'btn-glass text-fg-secondary hover:text-fg'
               }`}
               title={
                 live?.is_day_off
@@ -331,8 +338,8 @@ export function AppShell() {
               onClick={handleToggleSilent}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[12px] font-medium transition-all cursor-pointer ${
                 live?.silent_mode
-                  ? 'bg-[#FBBF24]/18 border-[#FBBF24]/35 text-[#FDE68A] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                  : 'btn-glass text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  ? 'bg-[#FBBF24]/18 border-[#FBBF24]/35 text-warn-soft shadow-[inset_0_1px_0_var(--specular-subtle)]'
+                  : 'btn-glass text-fg-secondary hover:text-fg'
               }`}
               title={live?.silent_mode ? 'Silent Mode is on — click to enable nudges' : 'Mute coaching notifications'}
               aria-label={live?.silent_mode ? 'Disable Silent Mode' : 'Enable Silent Mode'}
@@ -341,11 +348,21 @@ export function AppShell() {
               {live?.silent_mode && <span>Silent</span>}
             </button>
 
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="btn-glass flex items-center justify-center p-1.5 rounded-full text-fg-secondary hover:text-fg cursor-pointer"
+              title={live?.resolved_theme === 'light' ? 'Switch to Dark Glass theme' : 'Switch to Light Glass theme'}
+              aria-label={live?.resolved_theme === 'light' ? 'Switch to Dark Glass theme' : 'Switch to Light Glass theme'}
+            >
+              {live?.resolved_theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+            </button>
+
             {activeSession ? (
               <button
                 type="button"
                 onClick={handleEndSession}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F87171]/18 border border-[#F87171]/35 hover:bg-[#F87171]/26 text-[#FECACA] text-[12px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-all cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F87171]/18 border border-[#F87171]/35 hover:bg-[#F87171]/26 text-danger-soft text-[12px] font-medium shadow-[inset_0_1px_0_var(--specular-subtle)] transition-all cursor-pointer"
               >
                 <Square className="w-3 h-3 fill-current" />
                 <span className="capitalize">{activeSession.kind}</span>
@@ -412,6 +429,7 @@ export function AppShell() {
         onStartBreak={handleStartBreak}
         onEndSession={handleEndSession}
         onToggleSilent={handleToggleSilent}
+        onToggleTheme={handleToggleTheme}
         onSetPillMode={handleSetPillMode}
         onOpenWrapUp={() => setWrapUpOpen(true)}
       />

@@ -374,23 +374,23 @@ export function NotesView({ onRefresh }: NotesViewProps) {
   const tbBtn = (active: boolean) =>
     `p-1.5 rounded-lg transition-colors cursor-pointer ${
       active
-        ? 'bg-[#10B981]/20 text-[#34D399]'
-        : 'text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.06]'
+        ? 'bg-[#10B981]/20 text-emerald-accent'
+        : 'text-fg-secondary hover:text-fg hover:bg-tint-sm'
     }`;
 
   return (
     <div className="h-full w-full grid grid-cols-[290px_1fr] overflow-hidden bg-transparent">
       {/* Left Pane: Liquid Glass Notes List */}
-      <aside className="h-full border-r border-white/[0.1] bg-white/[0.03] backdrop-blur-2xl flex flex-col min-h-0">
-        <div className="p-3 flex items-center gap-2 border-b border-white/[0.08] shrink-0">
+      <aside className="h-full border-r border-line-sm bg-tint-xs backdrop-blur-2xl flex flex-col min-h-0">
+        <div className="p-3 flex items-center gap-2 border-b border-line-xs shrink-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-[#66757F] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-fg-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notes..."
-              className="glass-input w-full pl-8 pr-2.5 py-1.5 rounded-full text-[12px] placeholder-[#66757F]"
+              className="glass-input w-full pl-8 pr-2.5 py-1.5 rounded-full text-[12px] placeholder:text-fg-muted"
             />
           </div>
           <button
@@ -404,7 +404,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
           </button>
         </div>
 
-        <div className="px-2.5 py-2 flex items-center gap-1 border-b border-white/[0.05] shrink-0">
+        <div className="px-2.5 py-2 flex items-center gap-1 border-b border-line-xs shrink-0">
           {(
             [
               { id: 'all', label: 'Notes', count: notes.filter((n) => n.is_archived === 0).length },
@@ -417,7 +417,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
               type="button"
               onClick={() => setFilter(t.id)}
               className={`flex-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
-                filter === t.id ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+                filter === t.id ? 'bg-tint-md text-fg' : 'text-fg-secondary hover:text-fg'
               }`}
             >
               {t.label}
@@ -428,7 +428,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
 
         <div className="flex-1 flow-scroll min-h-0">
           {groups.length === 0 ? (
-            <div className="p-6 text-center text-[12px] text-[#5C6B73]">
+            <div className="p-6 text-center text-[12px] text-fg-muted">
               {search.trim()
                 ? 'No notes match your search.'
                 : filter === 'all'
@@ -440,7 +440,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
           ) : (
             groups.map((g) => (
               <div key={g.label} className="mb-1">
-                <div className="px-3.5 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#34D399]/80">
+                <div className="px-3.5 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-accent">
                   {g.label}
                 </div>
                 {g.items.map((n) => {
@@ -450,23 +450,23 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                       key={n.id}
                       type="button"
                       onClick={() => void handleSelectNote(n.id)}
-                      className={`w-full text-left px-3.5 py-2.5 border-b border-white/[0.04] transition-colors cursor-pointer flex flex-col gap-0.5 ${
+                      className={`w-full text-left px-3.5 py-2.5 border-b border-line-xs transition-colors cursor-pointer flex flex-col gap-0.5 ${
                         active
-                          ? 'bg-white/[0.05] border-l-2 border-l-[#10B981]'
-                          : 'border-l-2 border-l-transparent hover:bg-white/[0.025]'
+                          ? 'bg-tint-sm border-l-2 border-l-[#10B981]'
+                          : 'border-l-2 border-l-transparent hover:bg-tint-xs'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[10px] text-[#5C6B73] tabular-nums">
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-fg-muted tabular-nums">
                         <span>{formatNoteDate(n.updated_at)}</span>
                         <span className="flex items-center gap-1">
                           {n.is_favorite === 1 && <Star className="w-2.5 h-2.5 text-[#FBBF24] fill-[#FBBF24]" />}
-                          {n.is_pinned === 1 && <Pin className="w-2.5 h-2.5 text-[#34D399]" />}
+                          {n.is_pinned === 1 && <Pin className="w-2.5 h-2.5 text-emerald-accent" />}
                         </span>
                       </div>
-                      <div className="text-[13px] font-semibold text-[#EDF2F4] truncate">
+                      <div className="text-[13px] font-semibold text-fg truncate">
                         {n.title.trim() || 'Untitled note'}
                       </div>
-                      <div className="text-[11px] text-[#8A99A0] truncate">{getPreviewLine(n)}</div>
+                      <div className="text-[11px] text-fg-secondary truncate">{getPreviewLine(n)}</div>
                     </button>
                   );
                 })}
@@ -483,8 +483,8 @@ export function NotesView({ onRefresh }: NotesViewProps) {
             <div className="w-12 h-12 rounded-2xl bg-[#10B981]/12 flex items-center justify-center mb-3">
               <CheckSquare className="w-6 h-6 text-[#10B981]" />
             </div>
-            <h2 className="text-[16px] font-semibold text-[#EDF2F4]">Brain dump &amp; format your tasks</h2>
-            <p className="mt-1 text-[13px] text-[#8A99A0] max-w-[360px]">
+            <h2 className="text-[16px] font-semibold text-fg">Brain dump &amp; format your tasks</h2>
+            <p className="mt-1 text-[13px] text-fg-secondary max-w-[360px]">
               Write checklists with rich formatting, tag ideas, and send any note straight to Today&apos;s Mission &amp; Floating Pill.
             </p>
             <button
@@ -499,7 +499,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
         ) : (
           <>
             {/* Formatting Toolbar — single crisp Notesnook-style row */}
-            <div className="px-4 py-1.5 border-b border-white/[0.09] bg-white/[0.035] backdrop-blur-xl flex items-center gap-0.5 overflow-x-auto shrink-0 relative">
+            <div className="px-4 py-1.5 border-b border-line-sm bg-tint-xs backdrop-blur-xl flex items-center gap-0.5 overflow-x-auto shrink-0 relative">
               <button
                 type="button"
                 onClick={() => editor?.chain().focus().undo().run()}
@@ -519,7 +519,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 <Redo2 className="w-3.5 h-3.5" />
               </button>
 
-              <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" />
+              <span className="w-px h-4 bg-tint-lg mx-1 shrink-0" />
 
               <button type="button" onClick={() => editor?.chain().focus().toggleBold().run()} className={`${tbBtn(Boolean(editor?.isActive('bold')))} shrink-0`} title="Bold (Ctrl+B)">
                 <Bold className="w-3.5 h-3.5" />
@@ -537,7 +537,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 <Highlighter className="w-3.5 h-3.5" />
               </button>
 
-              <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" />
+              <span className="w-px h-4 bg-tint-lg mx-1 shrink-0" />
 
               <select
                 aria-label="Text block style"
@@ -561,7 +561,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 <ListOrdered className="w-3.5 h-3.5" />
               </button>
 
-              <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" />
+              <span className="w-px h-4 bg-tint-lg mx-1 shrink-0" />
 
               <button type="button" onClick={() => editor?.chain().focus().setTextAlign('left').run()} className={`${tbBtn(Boolean(editor?.isActive({ textAlign: 'left' })))} shrink-0`} title="Align left">
                 <AlignLeft className="w-3.5 h-3.5" />
@@ -573,7 +573,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 <AlignRight className="w-3.5 h-3.5" />
               </button>
 
-              <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0" />
+              <span className="w-px h-4 bg-tint-lg mx-1 shrink-0" />
 
               <button type="button" onClick={() => editor?.chain().focus().toggleBlockquote().run()} className={`${tbBtn(Boolean(editor?.isActive('blockquote')))} shrink-0`} title="Quote">
                 <Quote className="w-3.5 h-3.5" />
@@ -602,7 +602,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 <RemoveFormatting className="w-3.5 h-3.5" />
               </button>
 
-              <span className="w-px h-4 bg-white/[0.08] mx-1 shrink-0 ml-auto" />
+              <span className="w-px h-4 bg-tint-lg mx-1 shrink-0 ml-auto" />
 
               <button
                 type="button"
@@ -631,7 +631,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
               <button
                 type="button"
                 onClick={() => void handleDeleteNote()}
-                className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-fg-secondary hover:text-danger-accent hover:bg-[#F87171]/10 cursor-pointer shrink-0"
                 title="Delete note"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -648,7 +648,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                     value={linkUrl}
                     onChange={(e) => setLinkUrl(e.target.value)}
                     placeholder="https://example.com"
-                    className="glass-input w-60 px-2.5 py-1 rounded-lg text-[12px] placeholder-[#66757F]"
+                    className="glass-input w-60 px-2.5 py-1 rounded-lg text-[12px] placeholder:text-fg-muted"
                   />
                   <button type="submit" className="btn-brand px-2.5 py-1 rounded-lg text-[12px] cursor-pointer">
                     Set
@@ -656,7 +656,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                   <button
                     type="button"
                     onClick={() => setLinkOpen(false)}
-                    className="p-1 rounded text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                    className="p-1 rounded text-fg-secondary hover:text-fg cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -673,12 +673,12 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                     value={titleDraft}
                     onChange={(e) => handleTitleChange(e.target.value)}
                     placeholder="Note title..."
-                    className="flex-1 min-w-0 bg-transparent text-[28px] font-bold tracking-tight text-[#EDF2F4] placeholder-[#48565C] outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-[28px] font-bold tracking-tight text-fg placeholder:text-fg-muted outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => void handleSendToMission()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 border border-[#10B981]/25 text-[#34D399] text-[12px] font-medium shrink-0 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 border border-[#10B981]/25 text-emerald-accent text-[12px] font-medium shrink-0 cursor-pointer transition-colors"
                     title="Set this note as Today's active Mission and import unchecked tasks as subtasks"
                   >
                     {sentNotice ? <Check className="w-3.5 h-3.5" /> : <Target className="w-3.5 h-3.5" />}
@@ -687,17 +687,17 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 </div>
 
                 {/* Tags Row */}
-                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-white/[0.05]">
+                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-line-xs">
                   {selectedNote.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] text-[11px] text-[#B8C7CE]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-tint-sm text-[11px] text-fg-body"
                     >
                       #{tag}
                       <button
                         type="button"
                         onClick={() => void handleRemoveTag(tag)}
-                        className="text-[#5C6B73] hover:text-[#F87171] cursor-pointer"
+                        className="text-fg-muted hover:text-danger-accent cursor-pointer"
                         aria-label={`Remove tag ${tag}`}
                       >
                         <X className="w-3 h-3" />
@@ -705,14 +705,14 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                     </span>
                   ))}
                   <form onSubmit={handleAddTag} className="inline-flex items-center gap-1">
-                    <Tag className="w-3 h-3 text-[#5C6B73]" />
+                    <Tag className="w-3 h-3 text-fg-muted" />
                     <input
                       type="text"
                       value={tagDraft}
                       onChange={(e) => setTagDraft(e.target.value)}
                       placeholder="Add a tag"
                       maxLength={32}
-                      className="w-28 bg-transparent text-[12px] text-[#8A99A0] placeholder-[#5C6B73] outline-none"
+                      className="w-28 bg-transparent text-[12px] text-fg-secondary placeholder:text-fg-muted outline-none"
                     />
                   </form>
                 </div>
@@ -724,9 +724,9 @@ export function NotesView({ onRefresh }: NotesViewProps) {
             </div>
 
             {/* Bottom Status Bar */}
-            <footer className="px-4 py-1.5 border-t border-white/[0.09] bg-white/[0.03] backdrop-blur-xl flex items-center justify-between text-[11px] text-[#9BA8B1] tabular-nums shrink-0">
+            <footer className="px-4 py-1.5 border-t border-line-sm bg-tint-xs backdrop-blur-xl flex items-center justify-between text-[11px] text-fg-secondary tabular-nums shrink-0">
               <div className="flex items-center gap-3">
-                <span className={saveState === 'saving' ? 'text-[#FBBF24]' : 'text-[#34D399]'}>
+                <span className={saveState === 'saving' ? 'text-warn-accent' : 'text-emerald-accent'}>
                   {saveState === 'saving' ? 'Saving...' : 'Saved locally'}
                 </span>
                 <span>{editorStats.words} {editorStats.words === 1 ? 'word' : 'words'}</span>

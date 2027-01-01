@@ -190,8 +190,8 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
 
   return (
     <div className="max-w-[1040px] mx-auto flex flex-col gap-4">
-      <p className="text-[13px] text-[#8A99A0]">
-        Control how apps, domains, URL paths (like <code className="text-[#EDF2F4]">instagram.com/direct</code> vs <code className="text-[#EDF2F4]">instagram.com/reels</code>), and AI-learned pages are classified.
+      <p className="text-[13px] text-fg-secondary">
+        Control how apps, domains, URL paths (like <code className="text-fg">instagram.com/direct</code> vs <code className="text-fg">instagram.com/reels</code>), and AI-learned pages are classified.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -200,7 +200,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('observed')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'observed' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+              tab === 'observed' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             Observed Apps ({observed.length})
@@ -209,7 +209,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('rules')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'rules' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+              tab === 'rules' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             All Rules ({rules.length})
@@ -218,7 +218,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('learned')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'learned' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+              tab === 'learned' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             Learned Items ({learned.length})
@@ -227,7 +227,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="button"
             onClick={() => setTab('projects')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-              tab === 'projects' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+              tab === 'projects' ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
             }`}
           >
             Projects ({projects.length})
@@ -240,7 +240,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search app, domain, project..."
-            className="glass-input w-60 px-3.5 py-1.5 rounded-full text-[12px] placeholder-[#66757F]"
+            className="glass-input w-60 px-3.5 py-1.5 rounded-full text-[12px] placeholder:text-fg-muted"
           />
           {tab === 'projects' ? (
             <button
@@ -280,17 +280,17 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <tbody>
                 {filteredObserved.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-center text-[#8D9A9E] py-10">
+                    <td colSpan={5} className="text-center text-fg-secondary py-10">
                       Observed apps populate here automatically as Flowline tracks your activity.
                     </td>
                   </tr>
                 ) : (
                   filteredObserved.map((item) => (
                     <tr key={item.key}>
-                      <td data-label="App / Domain" className="font-medium text-[#EEF2F3]">
+                      <td data-label="App / Domain" className="font-medium text-fg">
                         {displayTarget(item.app_name, item.domain)}
                       </td>
-                      <td data-label="Time (30d)" className="tabular-nums text-[#8D9A9E]">
+                      <td data-label="Time (30d)" className="tabular-nums text-fg-secondary">
                         {formatDuration(item.total_ms)}
                       </td>
                       <td data-label="Category">
@@ -345,11 +345,11 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <tbody>
                 {filteredRules.map((r) => (
                   <tr key={r.id}>
-                    <td data-label="Pattern" className="font-medium text-[#EEF2F3]">
+                    <td data-label="Pattern" className="font-medium text-fg">
                       {r.pattern}
-                      {r.domain_scope && <span className="ml-2 text-[11px] text-[#8D9A9E]">on {r.domain_scope}</span>}
+                      {r.domain_scope && <span className="ml-2 text-[11px] text-fg-secondary">on {r.domain_scope}</span>}
                     </td>
-                    <td data-label="Type" className="text-[#8A99A0] text-[12px]">
+                    <td data-label="Type" className="text-fg-secondary text-[12px]">
                       {r.match_type === 'url_path'
                         ? 'URL Path'
                         : r.match_type === 'title_keyword'
@@ -393,7 +393,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                       <button
                         type="button"
                         onClick={() => window.flowline.deleteRule(r.id).then(onRefresh)}
-                        className="p-1.5 rounded-lg text-[#8D9A9E] hover:text-[#FB7185] hover:bg-[#F43F5E]/10 cursor-pointer"
+                        className="p-1.5 rounded-lg text-fg-secondary hover:text-danger-accent hover:bg-[#F87171]/10 cursor-pointer"
                         aria-label={`Delete rule ${r.pattern}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -418,7 +418,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <tbody>
                 {filteredLearned.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-center text-[#8A99A0] py-10">
+                    <td colSpan={5} className="text-center text-fg-secondary py-10">
                       Specific videos, chats, and pages you flip (or AI classifies on dual-use sites) appear here.
                     </td>
                   </tr>
@@ -428,12 +428,12 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                     const target = item.target_key.replace(/^(domain|app):/, '');
                     return (
                       <tr key={item.id}>
-                        <td data-label="Item" className="font-medium text-[#EDF2F4]">
+                        <td data-label="Item" className="font-medium text-fg">
                           <div className="truncate max-w-[340px]" title={item.item_title}>{item.item_title}</div>
-                          {item.reason && <div className="text-[11px] text-[#8A99A0]">{item.reason}</div>}
+                          {item.reason && <div className="text-[11px] text-fg-secondary">{item.reason}</div>}
                         </td>
-                        <td data-label="Site / App" className="text-[#8A99A0] text-[12px]">{target}</td>
-                        <td data-label="Source" className="text-[12px] text-[#8A99A0]">
+                        <td data-label="Site / App" className="text-fg-secondary text-[12px]">{target}</td>
+                        <td data-label="Source" className="text-[12px] text-fg-secondary">
                           {item.source === 'ai' ? 'AI (cached)' : 'Manual'}
                         </td>
                         <td data-label="Impact">
@@ -459,7 +459,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                           <button
                             type="button"
                             onClick={() => window.flowline.deleteContextClassification(item.id).then(onRefresh)}
-                            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer"
+                            className="p-1.5 rounded-lg text-fg-secondary hover:text-danger-accent hover:bg-[#F87171]/10 cursor-pointer"
                             aria-label={`Remove learned classification for ${item.item_title}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -485,23 +485,23 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <tbody>
                 {filteredProjects.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-center text-[#8A99A0] py-10">
-                      Add client or repo projects (e.g. <code className="text-[#EDF2F4]">my-app, *.sslip.io</code>) to see Time by Project in Reports.
+                    <td colSpan={4} className="text-center text-fg-secondary py-10">
+                      Add client or repo projects (e.g. <code className="text-fg">my-app, *.sslip.io</code>) to see Time by Project in Reports.
                     </td>
                   </tr>
                 ) : (
                   filteredProjects.map((p) => (
                     <tr key={p.id}>
-                      <td data-label="Project" className="font-medium text-[#EDF2F4]">
+                      <td data-label="Project" className="font-medium text-fg">
                         <span className="inline-flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                           {p.name}
                         </span>
                       </td>
-                      <td data-label="Patterns" className="text-[12px] text-[#8A99A0]">
+                      <td data-label="Patterns" className="text-[12px] text-fg-secondary">
                         {p.patterns.join(', ') || 'No patterns'}
                       </td>
-                      <td data-label="Work Tagging" className="text-[12px] text-[#C8D3D6]">
+                      <td data-label="Work Tagging" className="text-[12px] text-fg-body">
                         {p.is_work === 1 ? 'Counts as Productive' : 'Track only'}
                       </td>
                       <td data-label="Actions" style={{ textAlign: 'right' }}>
@@ -509,7 +509,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                           <button
                             type="button"
                             onClick={() => openEditProject(p)}
-                            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.06] cursor-pointer"
+                            className="p-1.5 rounded-lg text-fg-secondary hover:text-fg hover:bg-tint-sm cursor-pointer"
                             aria-label={`Edit project ${p.name}`}
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -517,7 +517,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                           <button
                             type="button"
                             onClick={() => window.flowline.deleteProject(p.id).then(onRefresh)}
-                            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer"
+                            className="p-1.5 rounded-lg text-fg-secondary hover:text-danger-accent hover:bg-[#F87171]/10 cursor-pointer"
                             aria-label={`Delete project ${p.name}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -536,20 +536,20 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       <dialog ref={projectDialogRef} aria-labelledby="project-modal-title" onCancel={(e) => { e.preventDefault(); setProjectModalOpen(false); }}>
         <form onSubmit={saveProject} className="glass-modal p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h1 id="project-modal-title" className="text-[17px] font-semibold text-[#EEF2F3]">
+            <h1 id="project-modal-title" className="text-[17px] font-semibold text-fg">
               {editingProjectId ? 'Edit Project' : 'Add Project'}
             </h1>
             <button
               type="button"
               onClick={() => setProjectModalOpen(false)}
-              className="p-1 rounded-lg text-[#8D9A9E] hover:text-[#EEF2F3] cursor-pointer"
+              className="p-1 rounded-lg text-fg-secondary hover:text-fg cursor-pointer"
               aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
             Project / Client Name
             <input
               autoFocus
@@ -562,7 +562,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             />
           </label>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
             Patterns (comma-separated domains, wildcards, window titles, or repo names)
             <textarea
               required
@@ -582,14 +582,14 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                   type="button"
                   onClick={() => setProjColor(c)}
                   className={`w-6 h-6 rounded-full cursor-pointer border-2 ${
-                    projColor === c ? 'border-white' : 'border-transparent'
+                    projColor === c ? 'border-[var(--text-primary)]' : 'border-transparent'
                   }`}
                   style={{ backgroundColor: c }}
                   aria-label={`Color ${c}`}
                 />
               ))}
             </div>
-            <div className="flex items-center gap-2 text-[12px] text-[#C8D3D6]">
+            <div className="flex items-center gap-2 text-[12px] text-fg-body">
               <Switch checked={projIsWork} onChange={setProjIsWork} label="Count unmatched URLs as Productive" />
               <span>Count as Productive</span>
             </div>
@@ -599,7 +599,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             <button
               type="button"
               onClick={() => setProjectModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[13px] text-[#D8E1E3] cursor-pointer"
+              className="btn-glass px-4 py-2 rounded-xl text-[13px] text-fg-body cursor-pointer"
             >
               Cancel
             </button>
@@ -613,18 +613,18 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       <dialog ref={dialogRef} aria-labelledby="add-rule-title" onCancel={(e) => { e.preventDefault(); setModalOpen(false); }}>
         <form onSubmit={createRule} className="glass-modal p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h1 id="add-rule-title" className="text-[17px] font-semibold text-[#EEF2F3]">Add Categorization Rule</h1>
+            <h1 id="add-rule-title" className="text-[17px] font-semibold text-fg">Add Categorization Rule</h1>
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="p-1 rounded-lg text-[#8D9A9E] hover:text-[#EEF2F3] cursor-pointer"
+              className="p-1 rounded-lg text-fg-secondary hover:text-fg cursor-pointer"
               aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
             Match Type
             <select
               value={matchType}
@@ -638,7 +638,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             </select>
           </label>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
             Pattern
             <input
               autoFocus
@@ -660,7 +660,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
           </label>
 
           {matchType === 'title_keyword' && (
-            <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
+            <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
               Limit to domain (optional)
               <input
                 type="text"
@@ -673,7 +673,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
           )}
 
           <div className="grid grid-cols-3 gap-3">
-            <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
+            <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
               Category
               <select
                 value={categoryId}
@@ -683,7 +683,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
-            <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+            <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
               Impact
               <select
                 value={mode}
@@ -695,7 +695,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                 <option value="distraction">Distracting</option>
               </select>
             </label>
-            <label className="text-[12px] text-[#8D9A9E] flex flex-col gap-1">
+            <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
               Blocker
               <select
                 value={blockPolicy}
@@ -713,7 +713,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[13px] text-[#D8E1E3] cursor-pointer"
+              className="btn-glass px-4 py-2 rounded-xl text-[13px] text-fg-body cursor-pointer"
             >
               Cancel
             </button>

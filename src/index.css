@@ -1,6 +1,27 @@
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
+@theme inline {
+  --color-fg: var(--text-primary);
+  --color-fg-body: var(--text-body);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-tint-xs: var(--tint-xs);
+  --color-tint-sm: var(--tint-sm);
+  --color-tint-md: var(--tint-md);
+  --color-tint-lg: var(--tint-lg);
+  --color-line-xs: var(--border-hairline);
+  --color-line-sm: var(--border-subtle);
+  --color-line-md: var(--border-strong);
+  --color-emerald-accent: var(--accent-emerald);
+  --color-emerald-bright: var(--accent-emerald-bright);
+  --color-danger-accent: var(--accent-danger);
+  --color-danger-soft: var(--accent-danger-soft);
+  --color-warn-accent: var(--accent-warning);
+  --color-warn-soft: var(--accent-warning-soft);
+  --color-info-accent: var(--accent-info);
+}
+
 :root {
   color-scheme: dark;
   --bg-canvas: transparent;
@@ -9,20 +30,108 @@
   --bg-surface: rgba(255, 255, 255, 0.048);
   --bg-elevated: rgba(28, 34, 41, 0.72);
   --bg-input: rgba(6, 9, 12, 0.36);
+
+  --tint-xs: rgba(255, 255, 255, 0.03);
+  --tint-sm: rgba(255, 255, 255, 0.055);
+  --tint-md: rgba(255, 255, 255, 0.085);
+  --tint-lg: rgba(255, 255, 255, 0.13);
+  --tint-track: rgba(255, 255, 255, 0.1);
+
+  --border-hairline: rgba(255, 255, 255, 0.065);
   --border-subtle: rgba(255, 255, 255, 0.11);
   --border-strong: rgba(255, 255, 255, 0.18);
+  --checkbox-border: rgba(255, 255, 255, 0.3);
+
   --text-primary: #F3F6F8;
+  --text-body: #CBD5DC;
   --text-secondary: #9BA8B1;
   --text-muted: #66757F;
+
   --brand: #10B981;
   --brand-bright: #34D399;
   --brand-hover: #22C990;
   --brand-soft: rgba(16, 185, 129, 0.14);
   --brand-fg: #031A11;
+
+  --accent-emerald: #34D399;
+  --accent-emerald-bright: #6EE7B7;
+  --accent-danger: #F87171;
+  --accent-danger-soft: #FCA5A5;
+  --accent-warning: #FBBF24;
+  --accent-warning-soft: #FDE68A;
+  --accent-info: #93C5FD;
+
   --danger: #F87171;
   --warning: #FBBF24;
+
+  --select-bg: #141920;
+  --code-block-bg: #0D1114;
+  --overlay-scrim: rgba(8, 11, 15, 0.56);
+  --tooltip-bg: rgba(18, 23, 29, 0.88);
+  --tooltip-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --chart-grid: rgba(255, 255, 255, 0.045);
+  --chart-axis: #5C6B73;
+  --specular-subtle: rgba(255, 255, 255, 0.18);
+
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  accent-color: var(--brand);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: transparent;
+  --bg-tint: rgba(241, 245, 249, 0.72);
+  --bg-sidebar: rgba(255, 255, 255, 0.58);
+  --bg-surface: rgba(255, 255, 255, 0.72);
+  --bg-elevated: rgba(255, 255, 255, 0.88);
+  --bg-input: rgba(255, 255, 255, 0.72);
+
+  --tint-xs: rgba(15, 23, 42, 0.038);
+  --tint-sm: rgba(15, 23, 42, 0.055);
+  --tint-md: rgba(15, 23, 42, 0.085);
+  --tint-lg: rgba(15, 23, 42, 0.125);
+  --tint-track: rgba(15, 23, 42, 0.09);
+
+  --border-hairline: rgba(15, 23, 42, 0.075);
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --checkbox-border: rgba(15, 23, 42, 0.28);
+
+  --text-primary: #0F172A;
+  --text-body: #334155;
+  --text-secondary: #52606D;
+  --text-muted: #6E7F8D;
+
+  --brand: #059669;
+  --brand-bright: #10B981;
+  --brand-hover: #047857;
+  --brand-soft: rgba(5, 150, 105, 0.12);
+  --brand-fg: #FFFFFF;
+
+  --accent-emerald: #059669;
+  --accent-emerald-bright: #047857;
+  --accent-danger: #DC2626;
+  --accent-danger-soft: #B91C1C;
+  --accent-warning: #B45309;
+  --accent-warning-soft: #92400E;
+  --accent-info: #1D4ED8;
+
+  --danger: #DC2626;
+  --warning: #B45309;
+
+  --select-bg: #FFFFFF;
+  --code-block-bg: rgba(15, 23, 42, 0.05);
+  --overlay-scrim: rgba(236, 242, 248, 0.62);
+  --tooltip-bg: rgba(255, 255, 255, 0.94);
+  --tooltip-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  --chart-grid: rgba(15, 23, 42, 0.075);
+  --chart-axis: #64748B;
+  --specular-subtle: rgba(255, 255, 255, 0.9);
+
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.18);
   accent-color: var(--brand);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
@@ -48,17 +157,17 @@
 
   select,
   option {
-    background-color: #141920;
+    background-color: var(--select-bg);
     color: var(--text-primary);
   }
 
   ::selection {
-    background: rgba(16, 185, 129, 0.3);
-    color: #fff;
+    background: rgba(16, 185, 129, 0.28);
+    color: var(--text-primary);
   }
 
   :focus-visible {
-    outline: 2px solid rgba(52, 211, 153, 0.8);
+    outline: 2px solid rgba(16, 185, 129, 0.72);
     outline-offset: 2px;
   }
 
@@ -74,7 +183,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== Apple Liquid Glass Surfaces ===== */
+/* ===== Apple Liquid Glass Surfaces (Dark) ===== */
 .glass-app-shell {
   background:
     radial-gradient(ellipse 65% 48% at 10% -6%, rgba(16, 185, 129, 0.085), transparent 62%),
@@ -101,6 +210,14 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+.glass-nav-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
 .panel-surface {
   background:
     linear-gradient(165deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.048) 100%),
@@ -125,6 +242,18 @@
     inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
+.glass-tray-focus {
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.42),
+    inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+}
+
+.glass-tray-distracted {
+  box-shadow:
+    inset 0 1px 0 rgba(254, 202, 202, 0.36),
+    inset 0 0 0 1px rgba(248, 113, 113, 0.36);
+}
+
 .glass-modal {
   background:
     linear-gradient(168deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.038) 38%, rgba(255, 255, 255, 0.055) 100%),
@@ -147,9 +276,8 @@
 }
 
 .glass-segment-active {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
-  color: #F3F6F8;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+  color: var(--text-primary);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 1px 4px rgba(0, 0, 0, 0.28);
@@ -171,8 +299,7 @@
 }
 
 .btn-glass {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: var(--text-primary);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
@@ -180,13 +307,19 @@
 }
 
 .btn-glass:hover {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.09) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.09) 100%);
   border-color: rgba(255, 255, 255, 0.22);
 }
 
 .btn-glass:active {
   transform: scale(0.98);
+}
+
+.btn-glass-disabled {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(155, 168, 177, 0.72);
+  cursor: default;
 }
 
 .btn-brand {
@@ -211,6 +344,179 @@
   transform: scale(0.98);
 }
 
+.glass-switch-on {
+  background: linear-gradient(180deg, #34D399 0%, #10B981 100%);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 2px 10px -2px rgba(16, 185, 129, 0.5);
+}
+
+.glass-switch-off {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== Apple Liquid Glass Surfaces (Light / White) ===== */
+:root[data-theme='light'] .glass-app-shell {
+  background:
+    radial-gradient(ellipse 68% 52% at 8% -8%, rgba(16, 185, 129, 0.11), transparent 60%),
+    radial-gradient(ellipse 58% 48% at 94% 106%, rgba(56, 189, 248, 0.1), transparent 60%),
+    radial-gradient(ellipse 46% 38% at 50% 42%, rgba(255, 255, 255, 0.34), transparent 72%),
+    rgba(241, 245, 249, 0.72);
+}
+
+:root[data-theme='light'] .glass-sidebar {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(248, 250, 252, 0.48) 100%),
+    rgba(248, 250, 252, 0.45);
+  border-right: 1px solid rgba(15, 23, 42, 0.085);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+:root[data-theme='light'] .glass-header {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(248, 250, 252, 0.52) 100%),
+    rgba(255, 255, 255, 0.38);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme='light'] .glass-nav-active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 100%);
+  color: #0F172A;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 2px 10px -2px rgba(15, 23, 42, 0.1),
+    0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+:root[data-theme='light'] .panel-surface {
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.62) 48%, rgba(248, 250, 252, 0.72) 100%),
+    rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 0 rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(15, 23, 42, 0.065),
+    0 12px 32px -12px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme='light'] .glass-tray {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.76) 42%, rgba(241, 245, 249, 0.74) 100%),
+    rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(36px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 0 rgba(15, 23, 42, 0.06),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme='light'] .glass-tray-focus {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1.5px rgba(5, 150, 105, 0.45);
+}
+
+:root[data-theme='light'] .glass-tray-distracted {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1.5px rgba(220, 38, 38, 0.45);
+}
+
+:root[data-theme='light'] .glass-modal {
+  background:
+    linear-gradient(168deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.86) 48%, rgba(241, 245, 249, 0.9) 100%),
+    rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 0 #FFFFFF,
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 24px 64px -16px rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme='light'] .glass-segmented {
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.075);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .glass-segment-active {
+  background: linear-gradient(180deg, #FFFFFF 0%, rgba(248, 250, 252, 0.96) 100%);
+  color: #0F172A;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 1px 4px rgba(15, 23, 42, 0.12),
+    0 0 0 0.5px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .glass-input {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.13);
+  color: #0F172A;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme='light'] .glass-input:focus {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(5, 150, 105, 0.58);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+:root[data-theme='light'] .btn-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.76) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  color: #0F172A;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .btn-glass:hover {
+  background: linear-gradient(180deg, #FFFFFF 0%, rgba(248, 250, 252, 0.92) 100%);
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme='light'] .btn-glass-disabled {
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: rgba(82, 96, 109, 0.68);
+  cursor: default;
+}
+
+:root[data-theme='light'] .btn-brand {
+  background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(4, 120, 87, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 14px -4px rgba(5, 150, 105, 0.42);
+}
+
+:root[data-theme='light'] .btn-brand:hover {
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 6px 18px -4px rgba(5, 150, 105, 0.5);
+}
+
+:root[data-theme='light'] .glass-switch-on {
+  background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+  border-color: rgba(4, 120, 87, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 2px 8px -2px rgba(5, 150, 105, 0.38);
+}
+
+:root[data-theme='light'] .glass-switch-off {
+  background: rgba(15, 23, 42, 0.14);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
 dialog:modal {
   overscroll-behavior: contain;
   background: transparent;
@@ -227,6 +533,10 @@ dialog::backdrop {
   backdrop-filter: blur(12px) saturate(140%);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+:root[data-theme='light'] dialog::backdrop {
+  background: rgba(15, 23, 42, 0.22);
 }
 
 .flow-scroll {
@@ -280,6 +590,10 @@ dialog::backdrop {
   backdrop-filter: blur(16px);
 }
 
+:root[data-theme='light'] .data-table thead {
+  background: rgba(248, 250, 253, 0.9);
+}
+
 .data-table th {
   font-size: 11px;
   font-weight: 500;
@@ -304,7 +618,11 @@ dialog::backdrop {
 }
 
 .data-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--tint-xs);
+}
+
+:root[data-theme='light'] .data-table tbody tr:hover {
+  background: rgba(15, 23, 42, 0.032);
 }
 
 @container (width < 600px) {
@@ -358,10 +676,10 @@ dialog::backdrop {
 .notes-editor .ProseMirror {
   outline: none;
   min-height: 360px;
-  color: #D8E1E3;
+  color: var(--text-body);
   font-size: 14.5px;
   line-height: 1.7;
-  caret-color: #10B981;
+  caret-color: var(--accent-emerald);
 }
 
 .notes-editor .ProseMirror p {
@@ -371,7 +689,7 @@ dialog::backdrop {
 .notes-editor .ProseMirror h1 {
   font-size: 1.65em;
   font-weight: 700;
-  color: #EDF2F4;
+  color: var(--text-primary);
   margin: 0.8em 0 0.35em;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -380,7 +698,7 @@ dialog::backdrop {
 .notes-editor .ProseMirror h2 {
   font-size: 1.35em;
   font-weight: 600;
-  color: #EDF2F4;
+  color: var(--text-primary);
   margin: 0.7em 0 0.3em;
   letter-spacing: -0.015em;
   line-height: 1.3;
@@ -389,7 +707,7 @@ dialog::backdrop {
 .notes-editor .ProseMirror h3 {
   font-size: 1.12em;
   font-weight: 600;
-  color: #EDF2F4;
+  color: var(--text-primary);
   margin: 0.6em 0 0.25em;
 }
 
@@ -406,24 +724,24 @@ dialog::backdrop {
 }
 
 .notes-editor .ProseMirror blockquote {
-  border-left: 3px solid #10B981;
+  border-left: 3px solid var(--brand);
   padding: 0.2em 0 0.2em 0.9em;
   margin: 0.6em 0;
-  color: #9EB0B7;
+  color: var(--text-secondary);
   font-style: italic;
 }
 
 .notes-editor .ProseMirror code {
-  background: rgba(255, 255, 255, 0.07);
-  color: #34D399;
+  background: var(--tint-md);
+  color: var(--accent-emerald);
   border-radius: 5px;
   padding: 0.12em 0.38em;
   font-size: 0.88em;
 }
 
 .notes-editor .ProseMirror pre {
-  background: #0D1114;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--code-block-bg);
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 0.85em 1em;
   margin: 0.6em 0;
@@ -432,19 +750,19 @@ dialog::backdrop {
 
 .notes-editor .ProseMirror pre code {
   background: none;
-  color: #EDF2F4;
+  color: var(--text-primary);
   padding: 0;
 }
 
 .notes-editor .ProseMirror mark {
-  background: rgba(16, 185, 129, 0.28);
-  color: #EDF2F4;
+  background: rgba(16, 185, 129, 0.24);
+  color: var(--text-primary);
   border-radius: 3px;
   padding: 0.05em 0.18em;
 }
 
 .notes-editor .ProseMirror a {
-  color: #34D399;
+  color: var(--accent-emerald);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -452,7 +770,7 @@ dialog::backdrop {
 
 .notes-editor .ProseMirror hr {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border-subtle);
   margin: 1.1em 0;
 }
 
@@ -484,7 +802,7 @@ dialog::backdrop {
   width: 17px;
   height: 17px;
   border-radius: 5px;
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  border: 1.5px solid var(--checkbox-border);
   background: transparent;
   cursor: pointer;
   display: grid;
@@ -493,20 +811,20 @@ dialog::backdrop {
 }
 
 .notes-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:hover {
-  border-color: #10B981;
+  border-color: var(--brand);
 }
 
 .notes-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:checked {
-  background: #10B981;
-  border-color: #10B981;
+  background: var(--brand);
+  border-color: var(--brand);
 }
 
 .notes-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:checked::after {
   content: '';
   width: 9px;
   height: 5px;
-  border-left: 2px solid #04150E;
-  border-bottom: 2px solid #04150E;
+  border-left: 2px solid var(--brand-fg);
+  border-bottom: 2px solid var(--brand-fg);
   transform: rotate(-45deg) translateY(-1px);
 }
 
@@ -516,15 +834,15 @@ dialog::backdrop {
 }
 
 .notes-editor .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div {
-  color: #5C6B73;
+  color: var(--text-muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(138, 153, 160, 0.45);
+  text-decoration-color: var(--border-strong);
 }
 
 .notes-editor .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: #5C6B73;
+  color: var(--text-muted);
   pointer-events: none;
   height: 0;
 }

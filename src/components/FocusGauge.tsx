@@ -21,7 +21,7 @@ export function FocusGauge({ score, delta = null, size = 104 }: FocusGaugeProps)
 
   const ringColor =
     score === null
-      ? '#243035'
+      ? 'var(--tint-lg)'
       : score >= 75
         ? '#10B981'
         : score >= 55
@@ -38,7 +38,7 @@ export function FocusGauge({ score, delta = null, size = 104 }: FocusGaugeProps)
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="rgba(255,255,255,0.09)"
+          stroke="var(--tint-track)"
           strokeWidth={stroke}
         />
         <circle
@@ -58,18 +58,18 @@ export function FocusGauge({ score, delta = null, size = 104 }: FocusGaugeProps)
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[26px] font-semibold tracking-tight tabular-nums leading-none text-[#EDF2F4]">
+        <span className="text-[26px] font-semibold tracking-tight tabular-nums leading-none text-fg">
           {score === null ? '—' : score}
         </span>
         {delta !== null && score !== null ? (
           <span
             className="mt-1 text-[10px] font-medium tabular-nums"
-            style={{ color: delta >= 0 ? '#34D399' : '#F87171' }}
+            style={{ color: delta >= 0 ? 'var(--accent-emerald)' : 'var(--accent-danger)' }}
           >
             {delta >= 0 ? `+${delta}` : delta} vs yday
           </span>
         ) : (
-          <span className="mt-1 text-[10px] text-[#8A99A0]">
+          <span className="mt-1 text-[10px] text-fg-secondary">
             {score === null ? '5m min' : 'of 100'}
           </span>
         )}

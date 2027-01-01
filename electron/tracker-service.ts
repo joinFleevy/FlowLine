@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Notification } from 'electron';
+import { nativeTheme, Notification } from 'electron';
 
 import { classifyContextItemWithAi } from './ai-service';
 import { countCommsVisitsInWindow, evaluateCommsWindow, isCommsTarget } from './core/comms';
@@ -82,7 +82,7 @@ export class TrackerService {
   private lastBreakEndedTs = Date.now();
   private currentStatus: LiveState['status'] = 'neutral';
   private framelessHwnds = new Set<number>();
-  private glassHwnds = new Map<number, { rounded: boolean; backdrop: number }>();
+  private glassHwnds = new Map<number, { rounded: boolean; backdrop: number; dark: boolean }>();
   private ownHwnds = new Set<number>();
   private pendingPriorityMs = new Map<number, number>();
 
@@ -210,7 +210,7 @@ export class TrackerService {
       this.sendCommand({ cmd: 'strip_frame', hwnd });
     }
     for (const [hwnd, opts] of this.glassHwnds.entries()) {
-      this.sendCommand({ cmd: 'style_glass', hwnd, rounded: opts.rounded, backdrop: opts.backdrop });
+      this.sendCommand({ cmd: 'style_glass', hwnd, rounded: opts.rounded, backdrop: opts.backdrop, dark: opts.dark });
     }
 
     child.stdout.setEncoding('utf8');
@@ -275,12 +275,19 @@ export class TrackerService {
     this.ownHwnds.delete(hwnd);
   }
 
-  public registerGlassWindow(hwnd: number, opts: { rounded?: boolean; backdrop?: number } = {}): void {
+  public registerGlassWindow(hwnd: number, opts: { rounded?: boolean; backdrop?: number; dark?: boolean } = {}): void {
     if (!hwnd) return;
-    const cfg = { rounded: opts.rounded !== false, backdrop: opts.backdrop ?? 3 };
+    const cfg = { rounded: opts.rounded !== false, backdrop: opts.backdrop ?? 3, dark: opts.dark !== false };
     this.ownHwnds.add(hwnd);
     this.glassHwnds.set(hwnd, cfg);
-    this.sendCommand({ cmd: 'style_glass', hwnd, rounded: cfg.rounded, backdrop: cfg.backdrop });
+    this.sendCommand({ cmd: 'style_glass', hwnd, rounded: cfg.rounded, backdrop: cfg.backdrop, dark: cfg.dark });
+  }
+
+  public setGlassTheme(dark: boolean): void {
+    for (const [hwnd, cfg] of this.glassHwnds.entries()) {
+      cfg.dark = dark;
+      this.sendCommand({ cmd: 'style_glass', hwnd, rounded: cfg.rounded, backdrop: cfg.backdrop, dark });
+    }
   }
 
   public unregisterGlassWindow(hwnd: number): void {
@@ -288,7 +295,7 @@ export class TrackerService {
     this.ownHwnds.delete(hwnd);
   }
 
-  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'strip_frame' | 'style_glass'; hwnd: number; rounded?: boolean; backdrop?: number }): void {
+  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'strip_frame' | 'style_glass'; hwnd: number; rounded?: boolean; backdrop?: number; dark?: boolean }): void {
     if (!this.proc || !cmd.hwnd) return;
     try {
       this.proc.stdin.write(`${JSON.stringify(cmd)}\n`);
@@ -1190,6 +1197,15 @@ export class TrackerService {
       yesterday_score: yMetrics.focus_score,
       silent_mode: settings.silent_mode,
       pill_mode: settings.pill_mode,
+      theme: settings.theme,
+      resolved_theme:
+        settings.theme === 'light'
+          ? 'light'
+          : settings.theme === 'dark'
+            ? 'dark'
+            : nativeTheme.shouldUseDarkColors
+              ? 'dark'
+              : 'light',
       blocker_grace_remaining_sec: graceRemaining,
       blocker_disabled_for_session: isMuted,
       watcher_connected: this.watcherConnected,

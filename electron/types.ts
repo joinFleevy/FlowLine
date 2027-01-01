@@ -7,6 +7,7 @@ export type SessionKind = 'focus' | 'break' | 'meeting';
 export type SessionSource = 'auto' | 'manual';
 export type SessionStatus = 'active' | 'completed' | 'cancelled';
 export type PillMode = 'timer' | 'work' | 'expanded' | 'minimal';
+export type ThemeMode = 'dark' | 'light' | 'system';
 export type ReportRange = 'day' | 'week' | 'month';
 export type BlockerAction =
   | 'triggered'
@@ -256,6 +257,7 @@ export interface AppSettings {
   pill_mode: PillMode;
   pill_visible: boolean;
   pill_position: { x: number; y: number } | null;
+  theme: ThemeMode;
   overwork_alert: boolean;
   start_with_windows: boolean;
   openrouter_api_key: string;
@@ -351,6 +353,8 @@ export interface LiveState {
   yesterday_score: number | null;
   silent_mode: boolean;
   pill_mode: PillMode;
+  theme: ThemeMode;
+  resolved_theme: 'dark' | 'light';
   blocker_grace_remaining_sec: number;
   blocker_disabled_for_session: boolean;
   watcher_connected: boolean;

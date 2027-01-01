@@ -738,7 +738,7 @@ namespace FlowlineWatcher
             }
         }
 
-        private static void StyleGlassWindow(IntPtr hwnd, bool rounded, int backdrop)
+        private static void StyleGlassWindow(IntPtr hwnd, bool rounded, int backdrop, bool dark)
         {
             if (hwnd == IntPtr.Zero || !IsWindow(hwnd))
             {
@@ -746,8 +746,8 @@ namespace FlowlineWatcher
             }
             try
             {
-                int dark = 1;
-                DwmSetWindowAttribute(hwnd, 20, ref dark, 4); // DWMWA_USE_IMMERSIVE_DARK_MODE
+                int darkVal = dark ? 1 : 0;
+                DwmSetWindowAttribute(hwnd, 20, ref darkVal, 4); // DWMWA_USE_IMMERSIVE_DARK_MODE
                 int corner = rounded ? 2 : 1; // DWMWCP_ROUND / DWMWCP_DONOTROUND
                 DwmSetWindowAttribute(hwnd, 33, ref corner, 4); // DWMWA_WINDOW_CORNER_PREFERENCE
                 int borderNone = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
@@ -822,7 +822,17 @@ namespace FlowlineWatcher
                                     backdrop = parsedBackdrop;
                                 }
                             }
-                            StyleGlassWindow(new IntPtr(hwndVal), rounded, backdrop);
+                            bool dark = true;
+                            object darkObj;
+                            if (msg.TryGetValue("dark", out darkObj) && darkObj != null)
+                            {
+                                bool parsedDark;
+                                if (bool.TryParse(darkObj.ToString(), out parsedDark))
+                                {
+                                    dark = parsedDark;
+                                }
+                            }
+                            StyleGlassWindow(new IntPtr(hwndVal), rounded, backdrop, dark);
                         }
                         else if (cmd == "ping")
                         {

@@ -63,17 +63,17 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
             <ShieldCheck className="w-4 h-4" />
             <span>Welcome to Flowline</span>
           </div>
-          <h2 id="onboarding-title" className="text-[19px] font-semibold text-[#EDF2F4]">
+          <h2 id="onboarding-title" className="text-[19px] font-semibold text-fg">
             Quick setup (30 seconds)
           </h2>
-          <p className="mt-1 text-[13px] text-[#8A99A0]">
+          <p className="mt-1 text-[13px] text-fg-secondary">
             100% local tracking — your data and keys stay encrypted on this device.
           </p>
         </div>
 
-        <div className="flex flex-col divide-y divide-white/[0.06]">
+        <div className="flex flex-col divide-y divide-line-xs">
           <div className="py-3 first:pt-0 flex items-center justify-between gap-4">
-            <span className="text-[13px] text-[#EDF2F4]">Work hours</span>
+            <span className="text-[13px] text-fg">Work hours</span>
             <div className="flex items-center gap-2">
               <select
                 value={workStart}
@@ -82,7 +82,7 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
               >
                 {HOURS.map((h) => <option key={h} value={h}>{formatShortHour(h)}</option>)}
               </select>
-              <span className="text-[12px] text-[#5C6B73]">to</span>
+              <span className="text-[12px] text-fg-muted">to</span>
               <select
                 value={workEnd}
                 onChange={(e) => setWorkEnd(Number(e.target.value))}
@@ -95,8 +95,8 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
 
           <div className="py-3 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] text-[#EDF2F4]">Day starts at</div>
-              <div className="text-[11px] text-[#8A99A0]">Late-night sessions before this stay on yesterday</div>
+              <div className="text-[13px] text-fg">Day starts at</div>
+              <div className="text-[11px] text-fg-secondary">Late-night sessions before this stay on yesterday</div>
             </div>
             <select
               value={rolloverHour}
@@ -108,18 +108,18 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
           </div>
 
           <div className="py-3 flex items-center justify-between gap-4">
-            <span className="text-[13px] text-[#EDF2F4]">Launch on Windows startup</span>
+            <span className="text-[13px] text-fg">Launch on Windows startup</span>
             <Switch checked={autoStart} onChange={setAutoStart} label="Launch on Windows startup" />
           </div>
 
           <div className="py-3 flex items-center justify-between gap-4">
-            <span className="text-[13px] text-[#EDF2F4]">Auto-detect installed &amp; fullscreen games</span>
+            <span className="text-[13px] text-fg">Auto-detect installed &amp; fullscreen games</span>
             <Switch checked={autoGames} onChange={setAutoGames} label="Auto-detect games" />
           </div>
 
           <div className="pt-3 flex flex-col gap-1.5">
-            <label className="text-[12px] text-[#8A99A0]">
-              OpenRouter API key <span className="text-[#5C6B73]">(optional — for AI Coach &amp; dual-use classifier)</span>
+            <label className="text-[12px] text-fg-secondary">
+              OpenRouter API key <span className="text-fg-muted">(optional — for AI Coach &amp; dual-use classifier)</span>
             </label>
             <input
               type="password"

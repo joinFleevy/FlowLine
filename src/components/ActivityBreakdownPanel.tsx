@@ -42,9 +42,9 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
     <div className="panel-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-3">
-          <h2 className="text-[14px] font-semibold text-[#EEF2F3]">{title}</h2>
+          <h2 className="text-[14px] font-semibold text-fg">{title}</h2>
           {totalMs > 0 && (
-            <span className="text-[12px] text-[#8D9A9E] tabular-nums">{formatDuration(totalMs)}</span>
+            <span className="text-[12px] text-fg-secondary tabular-nums">{formatDuration(totalMs)}</span>
           )}
         </div>
 
@@ -57,7 +57,7 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
                 type="button"
                 onClick={() => setTab(id)}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                  active ? 'glass-segment-active text-[#6EE7B7]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  active ? 'glass-segment-active text-emerald-bright' : 'text-fg-secondary hover:text-fg'
                 }`}
               >
                 <Icon className="w-3 h-3" />
@@ -70,7 +70,7 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
       </div>
 
       {filtered.length === 0 ? (
-        <div className="py-6 text-[13px] text-[#8D9A9E]">
+        <div className="py-6 text-[13px] text-fg-secondary">
           {tab === 'video'
             ? 'No videos watched in this period yet.'
             : tab === 'messaging'
@@ -80,7 +80,7 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
                 : 'Detailed window titles, videos, and chats will appear here automatically.'}
         </div>
       ) : (
-        <div className="flex flex-col divide-y divide-white/[0.055] max-h-[380px] flow-scroll pr-1">
+        <div className="flex flex-col divide-y divide-line-xs max-h-[380px] flow-scroll pr-1">
           {filtered.map((item) => {
             const pct = Math.round((item.total_ms / maxMs) * 100);
             const meta = KIND_META[item.kind];
@@ -92,26 +92,33 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: item.category_color || meta.color }}
                     />
-                    <span className="text-[#EEF2F3] font-medium truncate" title={item.title}>
+                    <span className="text-fg font-medium truncate" title={item.title}>
                       {item.title}
                     </span>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.05] text-[#8D9A9E] shrink-0">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-tint-sm text-fg-secondary shrink-0">
                       {displayTarget(item.app_name, item.domain)}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 tabular-nums">
                     {item.visits > 1 && (
-                      <span className="text-[11px] text-[#5F6D72]">{item.visits}×</span>
+                      <span className="text-[11px] text-fg-muted">{item.visits}×</span>
                     )}
                     <span
                       className="text-[12px] font-medium min-w-[46px] text-right"
-                      style={{ color: item.mode === 'distraction' ? '#FB7185' : item.mode === 'focus' ? '#34D399' : '#D8E1E3' }}
+                      style={{
+                        color:
+                          item.mode === 'distraction'
+                            ? 'var(--accent-danger)'
+                            : item.mode === 'focus'
+                              ? 'var(--accent-emerald)'
+                              : 'var(--text-body)',
+                      }}
                     >
                       {formatDuration(item.total_ms)}
                     </span>
                   </div>
                 </div>
-                <div className="mt-1.5 h-1 rounded-full bg-white/[0.05] overflow-hidden">
+                <div className="mt-1.5 h-1 rounded-full bg-tint-sm overflow-hidden">
                   <div
                     className="h-full rounded-full"
                     style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: item.category_color || meta.color }}

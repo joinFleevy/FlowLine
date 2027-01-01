@@ -120,13 +120,13 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
     <div className="max-w-[1260px] mx-auto h-full flex gap-4 min-h-0">
       <div className="panel-surface flex-1 flex flex-col overflow-hidden min-h-0">
         {/* Column headers share the exact same 3-column grid as the timeline body */}
-        <div className="grid grid-cols-[64px_1fr_1.5fr] items-center border-b border-white/[0.09] bg-white/[0.04] backdrop-blur-xl px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#9BA8B1]">
+        <div className="grid grid-cols-[64px_1fr_1.5fr] items-center border-b border-line-sm bg-tint-xs backdrop-blur-xl px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider text-fg-secondary">
           <div className="pl-2">Time</div>
           <div className="pr-3">Sessions &amp; Calendar</div>
           <div className="pl-3 flex flex-wrap items-center justify-between gap-2">
             <span>Activity</span>
             <div className="flex items-center gap-3 normal-case tracking-normal">
-              <div className="hidden md:flex items-center gap-3 text-[11px] text-[#8A99A0]">
+              <div className="hidden md:flex items-center gap-3 text-[11px] text-fg-secondary">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#10B981]" />
                   Productive
@@ -147,7 +147,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                     type="button"
                     onClick={() => setZoom(z)}
                     className={`px-2.5 py-0.5 rounded-full text-[11px] capitalize cursor-pointer transition-all ${
-                      zoom === z ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                      zoom === z ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
                     }`}
                   >
                     {z}
@@ -159,9 +159,9 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
         </div>
 
         {blocks.length === 0 && sessions.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[#8A99A0]">
-            <Clock className="w-8 h-8 text-[#5C6B73] mb-3" />
-            <p className="text-[14px] font-medium text-[#EDF2F4]">No activity recorded for this day yet</p>
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-fg-secondary">
+            <Clock className="w-8 h-8 text-fg-muted mb-3" />
+            <p className="text-[14px] font-medium text-fg">No activity recorded for this day yet</p>
             <p className="text-[12px] mt-1">Blocks appear automatically as Flowline tracks your active apps and sites.</p>
           </div>
         ) : (
@@ -173,10 +173,10 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                 return (
                   <div
                     key={idx}
-                    className="absolute left-0 right-0 border-t border-white/[0.045] pointer-events-none flex"
+                    className="absolute left-0 right-0 border-t border-line-xs pointer-events-none flex"
                     style={{ top: idx * hourHeight }}
                   >
-                    <span className="w-16 pl-3 pt-1 text-[11px] text-[#5C6B73] tabular-nums">
+                    <span className="w-16 pl-3 pt-1 text-[11px] text-fg-muted tabular-nums">
                       {formatShortHour(hour)}
                     </span>
                   </div>
@@ -186,10 +186,10 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
               {/* Live Now Line */}
               {isToday && nowMinutes >= 0 && nowMinutes <= 1440 && (
                 <div
-                  className="absolute left-16 right-3 border-t border-[#34D399] z-20 pointer-events-none shadow-[0_0_10px_rgba(52,211,153,0.6)]"
+                  className="absolute left-16 right-3 border-t border-[#10B981] z-20 pointer-events-none shadow-[0_0_10px_rgba(16,185,129,0.5)]"
                   style={{ top: (nowMinutes / 60) * hourHeight }}
                 >
-                  <span className="absolute -left-1.5 -top-1.5 w-3 h-3 rounded-full bg-[#34D399] shadow-[0_0_10px_#34D399]" />
+                  <span className="absolute -left-1.5 -top-1.5 w-3 h-3 rounded-full bg-[#10B981] shadow-[0_0_10px_#10B981]" />
                 </div>
               )}
 
@@ -197,7 +197,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
               <div />
 
               {/* Sessions & Calendar Column */}
-              <div className="relative pr-3 border-r border-white/[0.045]">
+              <div className="relative pr-3 border-r border-line-xs">
                 {calEvents.filter((e) => !e.is_all_day).map((ev) => {
                   const top = posFromTs(ev.start_ts);
                   const height = Math.max(20, posFromTs(ev.end_ts) - top - 2);
@@ -209,7 +209,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                       style={{ top, height, backgroundColor: `${color}14`, borderColor: `${color}66` }}
                       title={`Calendar: ${ev.title}`}
                     >
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#EDF2F4]">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-fg">
                         <Calendar className="w-3 h-3 shrink-0" style={{ color }} />
                         <span className="truncate">{ev.title}</span>
                       </div>
@@ -227,7 +227,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                       style={{ top, height, backgroundColor: `${color}1E`, borderColor: `${color}48` }}
                       title={`${s.kind} (${s.source}) · ${formatDuration(s.duration_ms)}`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#EDF2F4]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-fg">
                         <span className="capitalize truncate">{s.goal || s.kind}</span>
                         <span className="tabular-nums opacity-80 shrink-0">{formatDuration(s.duration_ms)}</span>
                       </div>
@@ -249,7 +249,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                       key={block.id}
                       type="button"
                       onClick={() => selectBlock(block)}
-                      className="absolute left-3 right-1 rounded-xl px-2.5 overflow-hidden border text-left transition-all cursor-pointer flex flex-col justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                      className="absolute left-3 right-1 rounded-xl px-2.5 overflow-hidden border text-left transition-all cursor-pointer flex flex-col justify-center shadow-[inset_0_1px_0_var(--specular-subtle)]"
                       style={{
                         top,
                         height,
@@ -262,20 +262,20 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                         <div className="flex items-center justify-between gap-2 min-w-0 leading-tight">
                           <span className="flex items-center gap-1.5 min-w-0">
                             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                            <span className="text-[11px] text-[#EDF2F4] truncate font-medium">
+                            <span className="text-[11px] text-fg truncate font-medium">
                               {block.primary.label}
                             </span>
                             {othersCount > 0 && (
-                              <span className="text-[10px] text-[#8A99A0] shrink-0">+{othersCount}</span>
+                              <span className="text-[10px] text-fg-secondary shrink-0">+{othersCount}</span>
                             )}
                           </span>
-                          <span className="text-[10px] text-[#C8D3D6] tabular-nums shrink-0 opacity-85">
+                          <span className="text-[10px] text-fg-body tabular-nums shrink-0 opacity-85">
                             {formatDuration(block.active_ms)}
                           </span>
                         </div>
                       )}
                       {showSubtitle && (
-                        <div className="mt-0.5 text-[10px] text-[#8A99A0] truncate pl-3">
+                        <div className="mt-0.5 text-[10px] text-fg-secondary truncate pl-3">
                           {block.primary.category_name} · {formatTimeOfDay(block.start_ts)} – {formatTimeOfDay(block.end_ts)}
                         </div>
                       )}
@@ -300,10 +300,10 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
         <div className="panel-surface w-[330px] shrink-0 p-5 flex flex-col gap-4 self-start max-h-full overflow-y-auto flow-scroll">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-[#EDF2F4] truncate">
+              <h2 className="text-[15px] font-semibold text-fg truncate">
                 {selectedBlock.primary.label}
               </h2>
-              <div className="text-[12px] text-[#8A99A0] tabular-nums mt-0.5">
+              <div className="text-[12px] text-fg-secondary tabular-nums mt-0.5">
                 {formatTimeOfDay(selectedBlock.start_ts)} – {formatTimeOfDay(selectedBlock.end_ts)} · {formatDuration(selectedBlock.active_ms)}
               </div>
             </div>
@@ -313,7 +313,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                 setSelectedBlockId(null);
                 setEditingApp(null);
               }}
-              className="p-1 rounded-lg text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.06] cursor-pointer"
+              className="p-1 rounded-lg text-fg-secondary hover:text-fg hover:bg-tint-sm cursor-pointer"
               aria-label="Close inspector"
             >
               <X className="w-4 h-4" />
@@ -321,8 +321,8 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
           </div>
 
           {/* All apps/sites inside this time block */}
-          <div className="border-t border-b border-white/[0.06] py-3 flex flex-col gap-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[#5C6B73] mb-1">
+          <div className="border-t border-b border-line-xs py-3 flex flex-col gap-1.5">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-fg-muted mb-1">
               Breakdown ({selectedBlock.apps.length} {selectedBlock.apps.length === 1 ? 'app' : 'apps'})
             </div>
             {selectedBlock.apps.map((app) => {
@@ -334,19 +334,19 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                   onClick={() => pickAppForRule(app)}
                   className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
                     isSelectedApp
-                      ? 'bg-white/[0.07] border-white/[0.14]'
-                      : 'bg-transparent border-transparent hover:bg-white/[0.04]'
+                      ? 'bg-tint-md border-line-md'
+                      : 'bg-transparent border-transparent hover:bg-tint-sm'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: app.category_color }} />
-                      <span className="font-medium text-[#EDF2F4] truncate">{app.label}</span>
+                      <span className="font-medium text-fg truncate">{app.label}</span>
                     </span>
-                    <span className="text-[#8A99A0] tabular-nums shrink-0">{formatDuration(app.duration_ms)}</span>
+                    <span className="text-fg-secondary tabular-nums shrink-0">{formatDuration(app.duration_ms)}</span>
                   </div>
                   {app.sample_title && (
-                    <div className="mt-0.5 pl-4 text-[11px] text-[#8A99A0] truncate" title={app.sample_title}>
+                    <div className="mt-0.5 pl-4 text-[11px] text-fg-secondary truncate" title={app.sample_title}>
                       {app.sample_title}
                     </div>
                   )}
@@ -357,10 +357,10 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
 
           {editingApp && editingApp.mode !== 'idle' && (
             <div className="flex flex-col gap-3">
-              <div className="text-[12px] font-medium text-[#EDF2F4]">
-                Edit rule for <span className="text-[#34D399]">{editingApp.label}</span>
+              <div className="text-[12px] font-medium text-fg">
+                Edit rule for <span className="text-emerald-accent">{editingApp.label}</span>
               </div>
-              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
                 Category
                 <select
                   value={ruleCatId}
@@ -381,7 +381,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                 </select>
               </label>
 
-              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
                 Impact
                 <select
                   value={ruleMode}
@@ -394,7 +394,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                 </select>
               </label>
 
-              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
                 Blocker
                 <select
                   value={ruleBlock}

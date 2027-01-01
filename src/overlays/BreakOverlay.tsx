@@ -25,7 +25,7 @@ export function BreakOverlay() {
   return (
     <div
       className="w-screen h-screen flex flex-col items-center justify-center p-8 select-none text-center"
-      style={{ background: 'rgba(8, 12, 14, 0.56)' }}
+      style={{ background: 'var(--overlay-scrim)' }}
     >
       <div className="glass-modal px-12 py-10 max-w-[520px] w-full flex flex-col items-center">
         <div className="relative w-36 h-36 flex items-center justify-center mb-6">
@@ -33,19 +33,19 @@ export function BreakOverlay() {
             className="absolute inset-0 rounded-full breathe-ring"
             style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.28) 0%, rgba(16,185,129,0.03) 72%)' }}
           />
-          <div className="relative w-22 h-22 rounded-full bg-[#10B981]/18 border border-[#34D399]/40 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_0_24px_rgba(16,185,129,0.24)]">
-            <Coffee className="w-9 h-9 text-[#6EE7B7]" />
+          <div className="relative w-22 h-22 rounded-full bg-[#10B981]/18 border border-[#34D399]/40 flex items-center justify-center shadow-[inset_0_1px_0_var(--specular-subtle),0_0_24px_rgba(16,185,129,0.24)]">
+            <Coffee className="w-9 h-9 text-emerald-bright" />
           </div>
         </div>
 
-        <h1 className="text-[30px] font-semibold tracking-tight text-[#F3F6F8]">Step away for a moment</h1>
-        <p className="mt-2 text-[14px] text-[#9BA8B1] max-w-[380px] leading-relaxed">
+        <h1 className="text-[30px] font-semibold tracking-tight text-fg">Step away for a moment</h1>
+        <p className="mt-2 text-[14px] text-fg-secondary max-w-[380px] leading-relaxed">
           {prompt.continuous_work_min > 0
             ? `You worked ${prompt.continuous_work_min} minutes straight. Look at something far away, stand up, and breathe.`
             : 'Rest your eyes and reset before the next focus block.'}
         </p>
 
-        <div className="mt-7 text-[54px] font-semibold tabular-nums tracking-tight text-[#34D399] drop-shadow-[0_0_16px_rgba(52,211,153,0.3)]">
+        <div className="mt-7 text-[54px] font-semibold tabular-nums tracking-tight text-emerald-accent drop-shadow-[0_0_16px_rgba(16,185,129,0.24)]">
           {formatClockTimer(remainingMs)}
         </div>
 

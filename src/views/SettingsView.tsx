@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, Download, Eye, EyeOff, FolderOpen, Plus, RefreshCw, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
+import { Calendar, Download, Eye, EyeOff, FolderOpen, Monitor, Moon, Plus, RefreshCw, RotateCcw, Send, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { Switch } from '../components/Switch';
 import { formatShortHour, formatTimeOfDay, localDayKey } from '../lib/format';
-import type { AppSettings, CalendarFeed, CalendarProvider, DataInfo, PillMode } from '../types/flowline';
+import type { AppSettings, CalendarFeed, CalendarProvider, DataInfo, PillMode, ThemeMode } from '../types/flowline';
 
 type SettingsTab = 'general' | 'coaching' | 'ai' | 'calendars' | 'integrations' | 'data';
 
@@ -147,22 +147,50 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               type="button"
               onClick={() => setTab(t.id)}
               className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-                tab === t.id ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                tab === t.id ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
               }`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        {savedNotice && <span className="text-[12px] text-[#34D399]">Saved</span>}
+        {savedNotice && <span className="text-[12px] text-emerald-accent">Saved</span>}
       </div>
 
       {tab === 'general' && (
-        <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.055]">
+        <section className="panel-surface p-5 flex flex-col divide-y divide-line-xs">
           <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Workdays</div>
-              <div className="text-[12px] text-[#8A99A0]">Auto-guard and Morning Plan only run on your chosen workdays</div>
+              <div className="text-[13px] font-medium text-fg">Appearance</div>
+              <div className="text-[12px] text-fg-secondary">Choose Dark Glass, White (Light) Glass, or match Windows</div>
+            </div>
+            <div className="glass-segmented flex items-center gap-0.5 shrink-0">
+              {(
+                [
+                  { id: 'dark', label: 'Dark', icon: Moon },
+                  { id: 'light', label: 'Light', icon: Sun },
+                  { id: 'system', label: 'System', icon: Monitor },
+                ] as Array<{ id: ThemeMode; label: string; icon: typeof Moon }>
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => void update('theme', id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+                    settings.theme === id ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-fg">Workdays</div>
+              <div className="text-[12px] text-fg-secondary">Auto-guard and Morning Plan only run on your chosen workdays</div>
             </div>
             <div className="flex items-center gap-1 flex-wrap justify-end">
               {WEEKDAYS.map((d) => {
@@ -179,8 +207,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                     }}
                     className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#10B981]/18 text-[#34D399] border border-[#10B981]/35'
-                        : 'bg-white/[0.04] text-[#9BA8B1] border border-white/[0.1] hover:text-[#F3F6F8]'
+                        ? 'bg-[#10B981]/18 text-emerald-accent border border-[#10B981]/35'
+                        : 'bg-tint-sm text-fg-secondary border border-line-sm hover:text-fg'
                     }`}
                   >
                     {d.label}
@@ -192,8 +220,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Work hours</div>
-              <div className="text-[12px] text-[#8A99A0]">Outside these hours, Flowline tracks quietly with zero blocking or popups</div>
+              <div className="text-[13px] font-medium text-fg">Work hours</div>
+              <div className="text-[12px] text-fg-secondary">Outside these hours, Flowline tracks quietly with zero blocking or popups</div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <select
@@ -206,7 +234,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                   <option key={h} value={h}>{formatShortHour(h)}</option>
                 ))}
               </select>
-              <span className="text-[12px] text-[#5C6B73]">to</span>
+              <span className="text-[12px] text-fg-muted">to</span>
               <select
                 aria-label="Work end hour"
                 value={settings.work_end_hour}
@@ -222,8 +250,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Day starts at (sleep boundary)</div>
-              <div className="text-[12px] text-[#8A99A0]">Late-night sessions before this hour stay grouped with yesterday</div>
+              <div className="text-[13px] font-medium text-fg">Day starts at (sleep boundary)</div>
+              <div className="text-[12px] text-fg-secondary">Late-night sessions before this hour stay grouped with yesterday</div>
             </div>
             <select
               aria-label="Day rollover hour"
@@ -239,8 +267,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-guard distractions during work hours</div>
-              <div className="text-[12px] text-[#8A99A0]">Guards blocked apps and sites automatically without manually starting Focus</div>
+              <div className="text-[13px] font-medium text-fg">Auto-guard distractions during work hours</div>
+              <div className="text-[12px] text-fg-secondary">Guards blocked apps and sites automatically without manually starting Focus</div>
             </div>
             <Switch
               checked={settings.auto_guard_work_hours}
@@ -251,8 +279,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-detect installed &amp; fullscreen games</div>
-              <div className="text-[12px] text-[#8A99A0]">Flags games launched from game folders or fullscreen binaries as distracting</div>
+              <div className="text-[13px] font-medium text-fg">Auto-detect installed &amp; fullscreen games</div>
+              <div className="text-[12px] text-fg-secondary">Flags games launched from game folders or fullscreen binaries as distracting</div>
             </div>
             <Switch
               checked={settings.auto_detect_games}
@@ -263,8 +291,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Morning Plan prompt</div>
-              <div className="text-[12px] text-[#8A99A0]">Asks for your 1–3 priorities once at the start of each workday</div>
+              <div className="text-[13px] font-medium text-fg">Morning Plan prompt</div>
+              <div className="text-[12px] text-fg-secondary">Asks for your 1–3 priorities once at the start of each workday</div>
             </div>
             <Switch
               checked={settings.morning_plan_enabled}
@@ -275,8 +303,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">End-of-day Wrap-Up prompt</div>
-              <div className="text-[12px] text-[#8A99A0]">Shows a 60s daily receipt and lets you lock in tomorrow&apos;s top 3 priorities</div>
+              <div className="text-[13px] font-medium text-fg">End-of-day Wrap-Up prompt</div>
+              <div className="text-[12px] text-fg-secondary">Shows a 60s daily receipt and lets you lock in tomorrow&apos;s top 3 priorities</div>
             </div>
             <Switch
               checked={settings.eod_wrapup_enabled}
@@ -287,8 +315,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Late-night Wind-Down guard</div>
-              <div className="text-[12px] text-[#8A99A0]">Nudges you to wrap up and optionally guards distractions until day rollover</div>
+              <div className="text-[13px] font-medium text-fg">Late-night Wind-Down guard</div>
+              <div className="text-[12px] text-fg-secondary">Nudges you to wrap up and optionally guards distractions until day rollover</div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
               <select
@@ -312,9 +340,9 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           {settings.wind_down_enabled && (
             <div className="py-3 flex items-center justify-between gap-4">
-              <div className="pl-3 border-l border-white/[0.08]">
-                <div className="text-[13px] font-medium text-[#EDF2F4]">Guard distractions during Wind-Down</div>
-                <div className="text-[12px] text-[#8A99A0]">Shows blocker overlay with Wind-Down notice on blocked apps/sites</div>
+              <div className="pl-3 border-l border-line-sm">
+                <div className="text-[13px] font-medium text-fg">Guard distractions during Wind-Down</div>
+                <div className="text-[12px] text-fg-secondary">Shows blocker overlay with Wind-Down notice on blocked apps/sites</div>
               </div>
               <Switch
                 checked={settings.wind_down_block_distractions}
@@ -326,8 +354,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Quick Capture shortcut</div>
-              <div className="text-[12px] text-[#8A99A0]">Global hotkey to capture a 2m filler, priority, or note from any app</div>
+              <div className="text-[13px] font-medium text-fg">Quick Capture shortcut</div>
+              <div className="text-[12px] text-fg-secondary">Global hotkey to capture a 2m filler, priority, or note from any app</div>
             </div>
             <input
               type="text"
@@ -340,8 +368,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Daily productive goal (hours)</div>
-              <div className="text-[12px] text-[#8A99A0]">Sets your daily target line on Today and Reports</div>
+              <div className="text-[13px] font-medium text-fg">Daily productive goal (hours)</div>
+              <div className="text-[12px] text-fg-secondary">Sets your daily target line on Today and Reports</div>
             </div>
             <input
               type="number"
@@ -356,8 +384,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Pause tracking when away (minutes)</div>
-              <div className="text-[12px] text-[#8A99A0]">Stops logging active time after this long with no mouse or keyboard input</div>
+              <div className="text-[13px] font-medium text-fg">Pause tracking when away (minutes)</div>
+              <div className="text-[12px] text-fg-secondary">Stops logging active time after this long with no mouse or keyboard input</div>
             </div>
             <input
               type="number"
@@ -371,16 +399,16 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Show Floating Pill</div>
-              <div className="text-[12px] text-[#8A99A0]">Compact corner indicator (hide it if you prefer a clean desktop)</div>
+              <div className="text-[13px] font-medium text-fg">Show Floating Pill</div>
+              <div className="text-[12px] text-fg-secondary">Compact corner indicator (hide it if you prefer a clean desktop)</div>
             </div>
             <Switch checked={settings.pill_visible} onChange={(v) => update('pill_visible', v)} label="Show Floating Pill" />
           </div>
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Floating Pill style</div>
-              <div className="text-[12px] text-[#8A99A0]">Right-click the pill anytime for quick actions</div>
+              <div className="text-[13px] font-medium text-fg">Floating Pill style</div>
+              <div className="text-[12px] text-fg-secondary">Right-click the pill anytime for quick actions</div>
             </div>
             <select
               value={settings.pill_mode}
@@ -396,8 +424,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 last:pb-1 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Launch on Windows startup</div>
-              <div className="text-[12px] text-[#8A99A0]">Starts quietly in the tray when you sign in</div>
+              <div className="text-[13px] font-medium text-fg">Launch on Windows startup</div>
+              <div className="text-[12px] text-fg-secondary">Starts quietly in the tray when you sign in</div>
             </div>
             <Switch checked={settings.start_with_windows} onChange={(v) => update('start_with_windows', v)} label="Launch on Windows startup" />
           </div>
@@ -405,11 +433,11 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
       )}
 
       {tab === 'coaching' && (
-        <section className="panel-surface p-5 flex flex-col divide-y divide-white/[0.055]">
+        <section className="panel-surface p-5 flex flex-col divide-y divide-line-xs">
           <div className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Break reminder (minutes)</div>
-              <div className="text-[12px] text-[#8A99A0]">Nudges you to step away after continuous uninterrupted work</div>
+              <div className="text-[13px] font-medium text-fg">Break reminder (minutes)</div>
+              <div className="text-[12px] text-fg-secondary">Nudges you to step away after continuous uninterrupted work</div>
             </div>
             <input
               type="number"
@@ -423,16 +451,16 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Full-screen break screen</div>
-              <div className="text-[12px] text-[#8A99A0]">Covers your monitor with a calm breathing countdown during breaks</div>
+              <div className="text-[13px] font-medium text-fg">Full-screen break screen</div>
+              <div className="text-[12px] text-fg-secondary">Covers your monitor with a calm breathing countdown during breaks</div>
             </div>
             <Switch checked={settings.fullscreen_break} onChange={(v) => update('fullscreen_break', v)} label="Full-screen break screen" />
           </div>
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-detect Focus threshold (%)</div>
-              <div className="text-[12px] text-[#8A99A0]">Opens an automatic Focus session when 15m hits this % Productive</div>
+              <div className="text-[13px] font-medium text-fg">Auto-detect Focus threshold (%)</div>
+              <div className="text-[12px] text-fg-secondary">Opens an automatic Focus session when 15m hits this % Productive</div>
             </div>
             <input
               type="number"
@@ -446,8 +474,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Rapid app-switching alert</div>
-              <div className="text-[12px] text-[#8A99A0]">Sends a gentle nudge when switches exceed this count in 5 minutes</div>
+              <div className="text-[13px] font-medium text-fg">Rapid app-switching alert</div>
+              <div className="text-[12px] text-fg-secondary">Sends a gentle nudge when switches exceed this count in 5 minutes</div>
             </div>
             <input
               type="number"
@@ -461,8 +489,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 last:pb-1 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Overwork reminder</div>
-              <div className="text-[12px] text-[#8A99A0]">Alerts you once when working more than an hour past your daily goal</div>
+              <div className="text-[13px] font-medium text-fg">Overwork reminder</div>
+              <div className="text-[12px] text-fg-secondary">Alerts you once when working more than an hour past your daily goal</div>
             </div>
             <Switch checked={settings.overwork_alert} onChange={(v) => update('overwork_alert', v)} label="Overwork reminder" />
           </div>
@@ -473,13 +501,13 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
         <section className="panel-surface p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#10B981]" />
-            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">OpenRouter AI Coach</h2>
+            <h2 className="text-[14px] font-semibold text-fg">OpenRouter AI Coach</h2>
           </div>
-          <p className="text-[12px] text-[#8A99A0]">
+          <p className="text-[12px] text-fg-secondary">
             Powers Daily Reviews and natural-language chat over your last 7 days. Your key stays stored locally on your device (encrypted with Windows DPAPI).
           </p>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1.5">
             OpenRouter API Key
             <div className="flex items-center gap-2">
               <input
@@ -500,7 +528,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </div>
           </label>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1.5">
             Model
             <input
               list="openrouter-models"
@@ -516,10 +544,10 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </datalist>
           </label>
 
-          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-4">
+          <div className="pt-3 border-t border-line-xs flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-classify dual-use pages &amp; videos</div>
-              <div className="text-[12px] text-[#8A99A0]">
+              <div className="text-[13px] font-medium text-fg">Auto-classify dual-use pages &amp; videos</div>
+              <div className="text-[12px] text-fg-secondary">
                 Checks unknown YouTube videos, chats, and social pages once using today&apos;s priorities, then caches locally forever
               </div>
             </div>
@@ -536,15 +564,15 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
         <section className="panel-surface p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#FBBF24]" />
-              <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Google Calendar & Outlook</h2>
+              <Calendar className="w-4 h-4 text-warn-accent" />
+              <h2 className="text-[14px] font-semibold text-fg">Google Calendar & Outlook</h2>
             </div>
             {feeds.length > 0 && (
               <button
                 type="button"
                 disabled={syncing}
                 onClick={handleSyncFeeds}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] disabled:opacity-40 cursor-pointer"
+                className="btn-glass flex items-center gap-1.5 px-3 py-1 rounded-lg text-[12px] text-fg disabled:opacity-40 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                 Sync now
@@ -552,8 +580,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             )}
           </div>
 
-          <p className="text-[12px] text-[#8A99A0] leading-relaxed">
-            Paste your secret iCal <code className="text-[#EDF2F4]">.ics</code> link from Google Calendar (Settings → Integrate calendar) or Outlook (Shared calendars → Publish). Syncs every 15 minutes with 2-minute meeting reminders.
+          <p className="text-[12px] text-fg-secondary leading-relaxed">
+            Paste your secret iCal <code className="text-fg">.ics</code> link from Google Calendar (Settings → Integrate calendar) or Outlook (Shared calendars → Publish). Syncs every 15 minutes with 2-minute meeting reminders.
           </p>
 
           <form onSubmit={handleAddFeed} className="grid grid-cols-1 sm:grid-cols-[140px_115px_1fr_auto] gap-2">
@@ -590,20 +618,20 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </button>
           </form>
 
-          {feedMsg && <div className="text-[12px] text-[#34D399]">{feedMsg}</div>}
+          {feedMsg && <div className="text-[12px] text-emerald-accent">{feedMsg}</div>}
 
           {feeds.length > 0 && (
-            <div className="flex flex-col divide-y divide-white/[0.055]">
+            <div className="flex flex-col divide-y divide-line-xs">
               {feeds.map((f) => (
                 <div key={f.id} className="py-2.5 flex items-center justify-between gap-3 text-[13px]">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: f.color }} />
-                      <span className="font-medium text-[#EDF2F4] truncate">{f.name}</span>
-                      <span className="text-[11px] text-[#8A99A0] capitalize">{f.provider}</span>
-                      <span className="text-[11px] text-[#5C6B73] tabular-nums">{f.event_count ?? 0} events</span>
+                      <span className="font-medium text-fg truncate">{f.name}</span>
+                      <span className="text-[11px] text-fg-secondary capitalize">{f.provider}</span>
+                      <span className="text-[11px] text-fg-muted tabular-nums">{f.event_count ?? 0} events</span>
                     </div>
-                    <div className="text-[11px] mt-0.5" style={{ color: f.last_error ? '#F87171' : '#5C6B73' }}>
+                    <div className="text-[11px] mt-0.5" style={{ color: f.last_error ? 'var(--accent-danger)' : 'var(--text-muted)' }}>
                       {f.last_error
                         ? f.last_error
                         : f.last_synced_at
@@ -628,7 +656,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                         setFeeds(await window.flowline.getCalendarFeeds());
                         onRefresh();
                       }}
-                      className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer"
+                      className="p-1.5 rounded-lg text-fg-secondary hover:text-danger-accent hover:bg-[#F87171]/10 cursor-pointer"
                       aria-label={`Remove ${f.name}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -644,17 +672,17 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
       {tab === 'integrations' && (
         <section className="panel-surface p-5 flex flex-col gap-5">
           <div>
-            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Daily Scorecard Push (Telegram &amp; Webhook)</h2>
-            <p className="text-[12px] text-[#8A99A0] mt-1">
+            <h2 className="text-[14px] font-semibold text-fg">Daily Scorecard Push (Telegram &amp; Webhook)</h2>
+            <p className="text-[12px] text-fg-secondary mt-1">
               Optional. Tokens and webhook URLs are stored locally and encrypted with Windows DPAPI.
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 pb-4 border-b border-white/[0.06]">
+          <div className="flex flex-col gap-3 pb-4 border-b border-line-xs">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="text-[13px] font-medium text-[#EDF2F4]">Telegram Daily Scorecard</div>
-                <div className="text-[12px] text-[#8A99A0]">Automatically sends one short recap message each evening</div>
+                <div className="text-[13px] font-medium text-fg">Telegram Daily Scorecard</div>
+                <div className="text-[12px] text-fg-secondary">Automatically sends one short recap message each evening</div>
               </div>
               <div className="flex items-center gap-2.5">
                 <select
@@ -675,7 +703,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
                 Bot Token
                 <div className="flex items-center gap-1.5">
                   <input
@@ -695,7 +723,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                   </button>
                 </div>
               </label>
-              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+              <label className="text-[12px] text-fg-secondary flex flex-col gap-1">
                 Chat ID
                 <input
                   type="text"
@@ -708,7 +736,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             </div>
           </div>
 
-          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
+          <label className="text-[12px] text-fg-secondary flex flex-col gap-1.5">
             Webhook URL (optional HTTPS JSON POST for dashboards / n8n / Zapier)
             <input
               type="url"
@@ -729,7 +757,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               <Send className="w-3.5 h-3.5" />
               {testingIntegration ? 'Sending...' : 'Send test scorecard'}
             </button>
-            {integrationMsg && <span className="text-[12px] text-[#34D399]">{integrationMsg}</span>}
+            {integrationMsg && <span className="text-[12px] text-emerald-accent">{integrationMsg}</span>}
           </div>
         </section>
       )}
@@ -737,12 +765,12 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
       {tab === 'data' && (
         <section className="panel-surface p-5 flex flex-col gap-4">
           <div>
-            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Local Storage</h2>
-            <p className="text-[12px] text-[#8A99A0] mt-1">
+            <h2 className="text-[14px] font-semibold text-fg">Local Storage</h2>
+            <p className="text-[12px] text-fg-secondary mt-1">
               All activity logs, priorities, notes, and settings are stored locally in SQLite on your device.
             </p>
             {dataInfo && (
-              <div className="mt-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] text-[11px] text-[#9BA8B1] font-mono break-all">
+              <div className="mt-2 px-3 py-2 rounded-xl bg-tint-sm border border-line-sm text-[11px] text-fg-secondary font-mono break-all">
                 {dataInfo.db_path}
               </div>
             )}
@@ -778,7 +806,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                 setConfirmText('');
                 setResetOpen(true);
               }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F87171]/12 hover:bg-[#F87171]/22 border border-[#F87171]/30 text-[12px] text-[#FCA5A5] cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F87171]/12 hover:bg-[#F87171]/22 border border-[#F87171]/30 text-[12px] text-danger-soft cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset All Data
@@ -789,9 +817,9 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
       <dialog ref={resetDialogRef} aria-labelledby="reset-title" onCancel={(e) => { e.preventDefault(); setResetOpen(false); }}>
         <div className="glass-modal p-6 flex flex-col gap-4" style={{ borderColor: 'rgba(248,113,113,0.35)' }}>
-          <h1 id="reset-title" className="text-[17px] font-semibold text-[#EDF2F4]">Delete all local history?</h1>
-          <p className="text-[13px] text-[#8A99A0]">
-            This permanently deletes all tracked events, sessions, AI summaries, and custom rules, then restores default rules. Type <strong className="text-[#EDF2F4]">RESET</strong> to confirm.
+          <h1 id="reset-title" className="text-[17px] font-semibold text-fg">Delete all local history?</h1>
+          <p className="text-[13px] text-fg-secondary">
+            This permanently deletes all tracked events, sessions, AI summaries, and custom rules, then restores default rules. Type <strong className="text-fg">RESET</strong> to confirm.
           </p>
           <input
             autoFocus
@@ -805,7 +833,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <button
               type="button"
               onClick={() => setResetOpen(false)}
-              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[13px] text-[#EDF2F4] cursor-pointer"
+              className="btn-glass px-4 py-2 rounded-xl text-[13px] text-fg cursor-pointer"
             >
               Cancel
             </button>
@@ -813,7 +841,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               type="button"
               disabled={confirmText.trim().toUpperCase() !== 'RESET'}
               onClick={confirmReset}
-              className="px-4 py-2 rounded-xl bg-[#F87171] hover:bg-[#EF4444] disabled:opacity-40 disabled:cursor-not-allowed text-[#1F070A] text-[13px] font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[13px] font-semibold cursor-pointer"
             >
               Delete everything
             </button>

@@ -177,31 +177,31 @@ export function HomeView({
     <div className="max-w-[980px] mx-auto flex flex-col gap-6">
       {/* Quiet 1-line live status — no extra card border, no duplicate Focus button */}
       {isToday && live && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#8A99A0] px-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-fg-secondary px-1">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: STATUS_DOT[live.status] }} />
             <span>Last tracked:</span>
-            <span className="text-[#EDF2F4] font-medium truncate">
+            <span className="text-fg font-medium truncate">
               {displayTarget(live.current_app, live.current_domain)}
             </span>
-            <span className="text-[#5C6B73]">·</span>
+            <span className="text-fg-muted">·</span>
             <span>{live.current_category_name}</span>
             {live.current_project && (
-              <span className="ml-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.05] text-[#EDF2F4]">
+              <span className="ml-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-tint-sm text-fg">
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: live.current_project.color }} />
                 {live.current_project.name}
               </span>
             )}
             {live.is_day_off ? (
-              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/12 text-[#FBBF24]">
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-warn-accent">
                 Day Off · Quiet tracking
               </span>
             ) : live.in_wind_down ? (
-              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-[#FBBF24]">
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-warn-accent">
                 Wind-Down active
               </span>
             ) : live.guard_active ? (
-              <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#10B981]/12 text-[#34D399]">
+              <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#10B981]/14 text-emerald-accent">
                 <ShieldCheck className="w-3 h-3" />
                 {live.active_session?.kind === 'focus'
                   ? 'Focus guard on'
@@ -209,17 +209,17 @@ export function HomeView({
               </span>
             ) : null}
             {live.comms_window?.active && (
-              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-[#FBBF24] tabular-nums">
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-warn-accent tabular-nums">
                 Comms window open ({Math.max(1, Math.ceil(live.comms_window.remaining_sec / 60))}m left)
               </span>
             )}
             {live.active_work_pass && (
-              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#60A5FA]/14 text-[#93C5FD] tabular-nums">
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#60A5FA]/14 text-info-accent tabular-nums">
                 Work pass · {live.active_work_pass.target} ({Math.max(1, Math.ceil(live.active_work_pass.remaining_sec / 60))}m left)
               </span>
             )}
             {live.blocker_grace_remaining_sec > 0 && (
-              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#F87171]/15 text-[#FCA5A5] tabular-nums">
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#F87171]/15 text-danger-soft tabular-nums">
                 Blocking in {live.blocker_grace_remaining_sec}s
               </span>
             )}
@@ -229,9 +229,9 @@ export function HomeView({
             <button
               type="button"
               onClick={onStartBreak}
-              className="inline-flex items-center gap-1 text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+              className="inline-flex items-center gap-1 text-fg-secondary hover:text-fg cursor-pointer"
             >
-              <Coffee className="w-3.5 h-3.5 text-[#86EFAC]" />
+              <Coffee className="w-3.5 h-3.5 text-[#10B981]" />
               Take break
             </button>
           </div>
@@ -244,43 +244,43 @@ export function HomeView({
           <div className="flex items-center gap-4 shrink-0">
             <FocusGauge score={metrics?.focus_score ?? null} delta={scoreDelta} size={104} />
             <div>
-              <div className="text-[15px] font-semibold text-[#EDF2F4]">Focus Score</div>
-              <div className="mt-0.5 text-[13px] text-[#8A99A0]">{focusVerdict(metrics?.focus_score ?? null)}</div>
+              <div className="text-[15px] font-semibold text-fg">Focus Score</div>
+              <div className="mt-0.5 text-[13px] text-fg-secondary">{focusVerdict(metrics?.focus_score ?? null)}</div>
             </div>
           </div>
 
-          <div className="hidden md:block w-px h-16 bg-white/[0.06]" />
+          <div className="hidden md:block w-px h-16 bg-line-xs" />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 flex-1 w-full">
             <div>
-              <div className="text-[12px] text-[#8A99A0]">Productive</div>
-              <div className="mt-1 text-[24px] font-semibold tabular-nums text-[#34D399]">
+              <div className="text-[12px] text-fg-secondary">Productive</div>
+              <div className="mt-1 text-[24px] font-semibold tabular-nums text-emerald-accent">
                 {formatDuration(productiveMs)}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+              <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
                 {goalPct}% of {settings ? settings.daily_target_min / 60 : 8}h goal
               </div>
             </div>
 
             <div>
-              <div className="text-[12px] text-[#8A99A0]">Distracting</div>
+              <div className="text-[12px] text-fg-secondary">Distracting</div>
               <div
                 className="mt-1 text-[24px] font-semibold tabular-nums"
-                style={{ color: distractingMs > 0 ? '#F87171' : '#EDF2F4' }}
+                style={{ color: distractingMs > 0 ? 'var(--accent-danger)' : 'var(--text-primary)' }}
               >
                 {formatDuration(distractingMs)}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+              <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
                 {totalActiveMs > 0 ? `${distPct}% of active time` : 'None logged'}
               </div>
             </div>
 
             <div>
-              <div className="text-[12px] text-[#8A99A0]">Total Active</div>
-              <div className="mt-1 text-[24px] font-semibold tabular-nums text-[#EDF2F4]">
+              <div className="text-[12px] text-fg-secondary">Total Active</div>
+              <div className="mt-1 text-[24px] font-semibold tabular-nums text-fg">
                 {formatDuration(totalActiveMs)}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+              <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
                 {metrics?.context_switches ?? 0} app switches · {formatDuration(metrics?.break_ms ?? 0)} breaks
               </div>
             </div>
@@ -288,14 +288,14 @@ export function HomeView({
         </div>
 
         {/* Clean 3-part Productive / Neutral / Distracting breakdown bar */}
-        <div className="pt-4 border-t border-white/[0.06]">
+        <div className="pt-4 border-t border-line-xs">
           {totalActiveMs === 0 ? (
-            <p className="text-[13px] text-[#8A99A0]">
+            <p className="text-[13px] text-fg-secondary">
               Keep working normally — your Productive, Neutral, and Distracting breakdown fills in automatically.
             </p>
           ) : (
             <>
-              <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-white/[0.05] gap-[2px]">
+              <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-tint-sm gap-[2px]">
                 {productiveMs > 0 && (
                   <div
                     title={`Productive: ${formatDuration(productiveMs)} (${prodPct}%)`}
@@ -317,23 +317,23 @@ export function HomeView({
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px]">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                  <span className="inline-flex items-center gap-2 text-[#C8D3D6]">
+                  <span className="inline-flex items-center gap-2 text-fg-body">
                     <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-                    Productive <span className="text-[#8A99A0] tabular-nums">{prodPct}%</span>
+                    Productive <span className="text-fg-secondary tabular-nums">{prodPct}%</span>
                   </span>
-                  <span className="inline-flex items-center gap-2 text-[#C8D3D6]">
+                  <span className="inline-flex items-center gap-2 text-fg-body">
                     <span className="w-2 h-2 rounded-full bg-[#64748B]" />
-                    Neutral <span className="text-[#8A99A0] tabular-nums">{formatDuration(neutralMs)} ({neutPct}%)</span>
+                    Neutral <span className="text-fg-secondary tabular-nums">{formatDuration(neutralMs)} ({neutPct}%)</span>
                   </span>
-                  <span className="inline-flex items-center gap-2 text-[#C8D3D6]">
+                  <span className="inline-flex items-center gap-2 text-fg-body">
                     <span className="w-2 h-2 rounded-full bg-[#F87171]" />
-                    Distracting <span className="text-[#8A99A0] tabular-nums">{distPct}%</span>
+                    Distracting <span className="text-fg-secondary tabular-nums">{distPct}%</span>
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('reports')}
-                  className="text-[12px] text-[#34D399] hover:underline cursor-pointer"
+                  className="text-[12px] text-emerald-accent hover:underline cursor-pointer"
                 >
                   Full reports
                 </button>
@@ -348,14 +348,14 @@ export function HomeView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Target className="w-4 h-4 text-[#10B981] shrink-0" />
-            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">
+            <h2 className="text-[14px] font-semibold text-fg">
               {isToday ? "Today's Priorities" : 'Priorities'}
             </h2>
             {priorities.length > 0 && (
-              <span className="text-[12px] text-[#8A99A0] tabular-nums">
+              <span className="text-[12px] text-fg-secondary tabular-nums">
                 {priorities.filter((p) => p.is_done === 1).length}/{priorities.length} done
                 {priorities.some((p) => p.is_done === 1) && (
-                  <span className="text-[#34D399]">
+                  <span className="text-emerald-accent">
                     {' '}· +{priorities.reduce((s, p) => s + (p.is_done ? p.earned_pass_min : 0), 0)}m earned
                   </span>
                 )}
@@ -367,14 +367,14 @@ export function HomeView({
               <button
                 type="button"
                 onClick={onOpenWrapUp}
-                className="text-[12px] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                className="text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
               >
                 Wrap up
               </button>
               <button
                 type="button"
                 onClick={onOpenMorningPlan}
-                className="text-[12px] text-[#34D399] hover:underline cursor-pointer"
+                className="text-[12px] text-emerald-accent hover:underline cursor-pointer"
               >
                 {priorities.length > 0 ? 'Edit plan' : 'Open Morning Plan'}
               </button>
@@ -383,7 +383,7 @@ export function HomeView({
         </div>
 
         {priorities.length > 0 && (
-          <div className="flex flex-col divide-y divide-white/[0.055]">
+          <div className="flex flex-col divide-y divide-line-xs">
             {priorities.map((p) => {
               const liveTrackedMs =
                 isToday && live?.active_priority?.id === p.id
@@ -402,8 +402,8 @@ export function HomeView({
                         onClick={() => handleTogglePriority(p.id)}
                         className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                           p.is_done === 1
-                            ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
-                            : 'border-white/[0.2] hover:border-[#10B981]'
+                            ? 'bg-[#10B981] border-[#10B981] text-[var(--brand-fg)]'
+                            : 'border-[var(--checkbox-border)] hover:border-[#10B981]'
                         }`}
                         aria-label={p.is_done === 1 ? `Mark "${p.title}" undone` : `Mark "${p.title}" done`}
                       >
@@ -415,27 +415,27 @@ export function HomeView({
                         onClick={() => handleSetActivePriority(p.id)}
                         className={`text-[13px] truncate text-left ${
                           p.is_done === 1
-                            ? 'line-through text-[#5C6B73] cursor-default'
+                            ? 'line-through text-fg-muted cursor-default'
                             : isActive
-                              ? 'text-[#EDF2F4] font-medium cursor-pointer'
-                              : 'text-[#C8D3D6] hover:text-[#EDF2F4] cursor-pointer'
+                              ? 'text-fg font-medium cursor-pointer'
+                              : 'text-fg-body hover:text-fg cursor-pointer'
                         }`}
                         title={p.is_done === 1 ? p.title : 'Click to track live productive time on this mission'}
                       >
                         {p.title}
                       </button>
                       {isActive && (
-                        <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[#10B981]/14 text-[#34D399]">
+                        <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[#10B981]/14 text-emerald-accent">
                           Active
                         </span>
                       )}
                       {subs.length > 0 && (
-                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] text-[#8A99A0] tabular-nums">
+                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-tint-sm text-fg-secondary tabular-nums">
                           {subsDone}/{subs.length} steps
                         </span>
                       )}
                       {p.is_done === 1 && p.earned_pass_min > 0 && (
-                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] text-[#86EFAC] tabular-nums">
+                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-tint-sm text-emerald-accent tabular-nums">
                           +{p.earned_pass_min}m
                         </span>
                       )}
@@ -444,17 +444,17 @@ export function HomeView({
                       <button
                         type="button"
                         onClick={() => setExpandedPriorities((prev) => ({ ...prev, [p.id]: !subsOpen }))}
-                        className="text-[11px] text-[#8A99A0] hover:text-[#EDF2F4] px-1.5 py-0.5 rounded-md hover:bg-white/[0.05] cursor-pointer"
+                        className="text-[11px] text-fg-secondary hover:text-fg px-1.5 py-0.5 rounded-md hover:bg-tint-sm cursor-pointer"
                       >
                         {subsOpen ? 'Hide steps' : '+ Steps'}
                       </button>
-                      <span className="text-[12px] text-[#8A99A0] tabular-nums min-w-[38px] text-right">
+                      <span className="text-[12px] text-fg-secondary tabular-nums min-w-[38px] text-right">
                         {liveTrackedMs > 0 ? formatDuration(liveTrackedMs) : '—'}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleDeletePriority(p.id)}
-                        className="p-1 rounded-md text-[#5C6B73] opacity-0 group-hover:opacity-100 hover:text-[#F87171] hover:bg-[#F87171]/10 transition-opacity cursor-pointer"
+                        className="p-1 rounded-md text-fg-muted opacity-0 group-hover:opacity-100 hover:text-danger-accent hover:bg-[#F87171]/10 transition-opacity cursor-pointer"
                         aria-label={`Remove "${p.title}"`}
                       >
                         <X className="w-3.5 h-3.5" />
@@ -463,7 +463,7 @@ export function HomeView({
                   </div>
 
                   {subsOpen && (
-                    <div className="pl-6 flex flex-col gap-1.5 border-l border-white/[0.07] ml-2">
+                    <div className="pl-6 flex flex-col gap-1.5 border-l border-line-xs ml-2">
                       {subs.map((sub) => (
                         <div key={sub.id} className="flex items-center justify-between gap-2 text-[12px] group/sub">
                           <button
@@ -474,20 +474,20 @@ export function HomeView({
                             <span
                               className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 ${
                                 sub.is_done === 1
-                                  ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
-                                  : 'border-white/[0.2] hover:border-[#10B981]'
+                                  ? 'bg-[#10B981] border-[#10B981] text-[var(--brand-fg)]'
+                                  : 'border-[var(--checkbox-border)] hover:border-[#10B981]'
                               }`}
                             >
                               {sub.is_done === 1 && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                             </span>
-                            <span className={sub.is_done === 1 ? 'line-through text-[#5C6B73] truncate' : 'text-[#C8D3D6] truncate'}>
+                            <span className={sub.is_done === 1 ? 'line-through text-fg-muted truncate' : 'text-fg-body truncate'}>
                               {sub.title}
                             </span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteSubtask(sub.id)}
-                            className="p-0.5 rounded text-[#5C6B73] opacity-0 group-hover/sub:opacity-100 hover:text-[#F87171] cursor-pointer"
+                            className="p-0.5 rounded text-fg-muted opacity-0 group-hover/sub:opacity-100 hover:text-danger-accent cursor-pointer"
                             aria-label={`Remove step ${sub.title}`}
                           >
                             <X className="w-3 h-3" />
@@ -507,12 +507,12 @@ export function HomeView({
                           onChange={(e) => setSubtaskDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
                           placeholder="Add a subtask..."
                           maxLength={100}
-                          className="glass-input flex-1 px-2.5 py-1 rounded-lg text-[12px] placeholder-[#66757F]"
+                          className="glass-input flex-1 px-2.5 py-1 rounded-lg text-[12px] placeholder:text-fg-muted"
                         />
                         <button
                           type="submit"
                           disabled={!(subtaskDrafts[p.id] ?? '').trim()}
-                          className="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 text-[11px] text-[#EDF2F4] cursor-pointer"
+                          className="btn-glass px-2 py-1 rounded-lg disabled:opacity-35 text-[11px] cursor-pointer"
                         >
                           Add
                         </button>
@@ -537,7 +537,7 @@ export function HomeView({
                   : `Add priority ${priorities.length + 1} of 3...`
               }
               maxLength={120}
-              className="glass-input flex-1 px-3 py-1.5 rounded-xl text-[12px] placeholder-[#66757F]"
+              className="glass-input flex-1 px-3 py-1.5 rounded-xl text-[12px] placeholder:text-fg-muted"
             />
             <button
               type="submit"
@@ -556,7 +556,7 @@ export function HomeView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Sparkles className="w-4 h-4 text-[#10B981] shrink-0" />
-            <span className="text-[13px] font-medium text-[#EDF2F4]">
+            <span className="text-[13px] font-medium text-fg">
               {aiSummary
                 ? 'Daily AI Review'
                 : topLeak && topLeak.total_ms >= 5 * 60_000
@@ -569,7 +569,7 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => setAiExpanded((e) => !e)}
-                className="text-[12px] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                className="text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
               >
                 {aiExpanded ? 'Hide' : 'Read'}
               </button>
@@ -578,7 +578,7 @@ export function HomeView({
               type="button"
               disabled={aiLoading || !settings?.openrouter_api_key?.trim()}
               onClick={handleQuickSummary}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#34D399] hover:underline disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-accent hover:underline disabled:opacity-40 cursor-pointer"
             >
               {aiLoading && <Loader2 className="w-3 h-3 animate-spin" />}
               {aiSummary ? 'Refresh' : 'Generate review'}
@@ -586,7 +586,7 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onNavigate('assistant')}
-              className="text-[12px] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+              className="text-[12px] text-fg-secondary hover:text-fg cursor-pointer"
             >
               Ask AI Coach
             </button>
@@ -594,30 +594,30 @@ export function HomeView({
         </div>
 
         {aiSummary && aiExpanded && (
-          <div className="pt-2 border-t border-white/[0.06] text-[13px] text-[#C8D3D6] leading-relaxed whitespace-pre-line">
+          <div className="pt-2 border-t border-line-xs text-[13px] text-fg-body leading-relaxed whitespace-pre-line">
             {aiSummary.summary_md.replace(/\*\*/g, '')}
           </div>
         )}
 
         {calEvents.length > 0 && (
-          <div className="pt-3 border-t border-white/[0.06] flex flex-col gap-2">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[#8A99A0] flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[#FBBF24]" />
+          <div className="pt-3 border-t border-line-xs flex flex-col gap-2">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-warn-accent" />
               Today&apos;s Schedule
             </div>
             {calEvents.map((ev) => (
               <div key={ev.id} className="flex items-center justify-between gap-3 text-[13px]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-[#8A99A0] text-[12px] tabular-nums shrink-0">
+                  <span className="text-fg-secondary text-[12px] tabular-nums shrink-0">
                     {ev.is_all_day ? 'All day' : `${formatTimeOfDay(ev.start_ts)} – ${formatTimeOfDay(ev.end_ts)}`}
                   </span>
-                  <span className="text-[#EDF2F4] truncate">{ev.title}</span>
+                  <span className="text-fg truncate">{ev.title}</span>
                 </div>
                 {ev.join_url && (
                   <button
                     type="button"
                     onClick={() => window.flowline.openExternal(ev.join_url!)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 text-[#34D399] text-[11px] font-medium cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981]/14 hover:bg-[#10B981]/24 text-emerald-accent text-[11px] font-medium cursor-pointer shrink-0"
                   >
                     <ExternalLink className="w-3 h-3" />
                     Join
@@ -632,7 +632,7 @@ export function HomeView({
       {/* Section 3: Unified "What You Did Today" — zero duplicate cards */}
       <section className="panel-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-[15px] font-semibold text-[#F3F6F8]">What you did today</h2>
+          <h2 className="text-[15px] font-semibold text-fg">What you did today</h2>
           <div className="glass-segmented flex items-center gap-0.5 flex-wrap">
             {(
               [
@@ -648,7 +648,7 @@ export function HomeView({
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-                  tab === t.id ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  tab === t.id ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
                 }`}
               >
                 {t.label}
@@ -660,11 +660,11 @@ export function HomeView({
 
         {(tab === 'apps' || tab === 'distractions') && (
           appsList.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-[#8A99A0]">
+            <p className="py-8 text-center text-[13px] text-fg-secondary">
               {tab === 'distractions' ? 'No distracting apps or sites logged today.' : 'No apps tracked yet for this day.'}
             </p>
           ) : (
-            <div className="flex flex-col divide-y divide-white/[0.055]">
+            <div className="flex flex-col divide-y divide-line-xs">
               {appsList.map((item) => {
                 const maxMs = Math.max(1, appsList[0].total_ms);
                 const pct = Math.round((item.total_ms / maxMs) * 100);
@@ -682,24 +682,24 @@ export function HomeView({
                         <div className="flex items-center gap-2 min-w-0">
                           {hasDetails && (
                             isOpen
-                              ? <ChevronDown className="w-3.5 h-3.5 text-[#8A99A0] shrink-0" />
-                              : <ChevronRight className="w-3.5 h-3.5 text-[#8A99A0] shrink-0" />
+                              ? <ChevronDown className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
+                              : <ChevronRight className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
                           )}
-                          <span className="font-medium text-[#EDF2F4] truncate">
+                          <span className="font-medium text-fg truncate">
                             {displayTarget(item.app_name, item.domain)}
                           </span>
                           {item.split_label && (
                             <span
                               className={`shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md ${
                                 item.split_label === 'Distracting'
-                                  ? 'bg-[#F87171]/14 text-[#FCA5A5]'
-                                  : 'bg-[#10B981]/14 text-[#34D399]'
+                                  ? 'bg-[#F87171]/14 text-danger-soft'
+                                  : 'bg-[#10B981]/14 text-emerald-accent'
                               }`}
                             >
                               {item.split_label}
                             </span>
                           )}
-                          <span className="text-[11px] text-[#8A99A0] shrink-0">{item.category_name}</span>
+                          <span className="text-[11px] text-fg-secondary shrink-0">{item.category_name}</span>
                           {item.mode === 'distraction' && (
                             item.block_policy === 'never' ? (
                               <button
@@ -708,14 +708,14 @@ export function HomeView({
                                   e.stopPropagation();
                                   void blockInFocus(item);
                                 }}
-                                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F87171]/12 hover:bg-[#F87171]/22 text-[11px] text-[#FCA5A5] cursor-pointer"
+                                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F87171]/12 hover:bg-[#F87171]/22 text-[11px] text-danger-soft cursor-pointer"
                                 title="Block during Focus sessions"
                               >
                                 <ShieldBan className="w-3 h-3" />
                                 Block
                               </button>
                             ) : (
-                              <span className="shrink-0 text-[10px] text-[#8A99A0] px-1.5 py-0.5 rounded-md bg-white/[0.05]">
+                              <span className="shrink-0 text-[10px] text-fg-secondary px-1.5 py-0.5 rounded-md bg-tint-sm">
                                 Blocked
                               </span>
                             )
@@ -723,26 +723,33 @@ export function HomeView({
                         </div>
                         <span
                           className="tabular-nums font-medium shrink-0"
-                          style={{ color: item.mode === 'distraction' ? '#F87171' : item.mode === 'focus' ? '#34D399' : '#D8E1E3' }}
+                          style={{
+                            color:
+                              item.mode === 'distraction'
+                                ? 'var(--accent-danger)'
+                                : item.mode === 'focus'
+                                  ? 'var(--accent-emerald)'
+                                  : 'var(--text-body)',
+                          }}
                         >
                           {formatDuration(item.total_ms)}
                         </span>
                       </div>
-                      <div className="mt-2 h-1 rounded-full bg-white/[0.05] overflow-hidden">
+                      <div className="mt-2 h-1 rounded-full bg-tint-sm overflow-hidden">
                         <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: barColor }} />
                       </div>
                     </div>
 
                     {isOpen && hasDetails && (
-                      <div className="mt-2.5 pl-6 flex flex-col gap-1.5 border-l border-white/[0.07]">
+                      <div className="mt-2.5 pl-6 flex flex-col gap-1.5 border-l border-line-xs">
                         {item.details.map((d) => {
                           const isDist = d.mode === 'distraction';
                           return (
                             <div key={d.title} className="flex items-center justify-between gap-3 text-[12px] group">
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[#C8D3D6] truncate" title={d.title}>{d.title}</span>
+                                <span className="text-fg-body truncate" title={d.title}>{d.title}</span>
                                 {d.override_source && (
-                                  <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] text-[#8A99A0]">
+                                  <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-tint-sm text-fg-secondary">
                                     {d.override_source === 'ai' ? 'AI' : 'Custom'}
                                   </span>
                                 )}
@@ -761,16 +768,16 @@ export function HomeView({
                                     });
                                     onRefresh();
                                   }}
-                                  className={`text-[11px] px-2 py-0.5 rounded-md border border-white/[0.07] transition-colors cursor-pointer ${
+                                  className={`text-[11px] px-2 py-0.5 rounded-md border border-line-sm transition-colors cursor-pointer ${
                                     isDist
-                                      ? 'text-[#8A99A0] hover:text-[#34D399] hover:border-[#10B981]/35'
-                                      : 'text-[#8A99A0] hover:text-[#FCA5A5] hover:border-[#F87171]/35'
+                                      ? 'text-fg-secondary hover:text-emerald-accent hover:border-[#10B981]/35'
+                                      : 'text-fg-secondary hover:text-danger-soft hover:border-[#F87171]/35'
                                   }`}
                                   title={isDist ? 'Always count this item as Work' : 'Always count this item as Distracting'}
                                 >
                                   {isDist ? 'Mark Work' : 'Mark Distraction'}
                                 </button>
-                                <span className="text-[#8A99A0] tabular-nums min-w-[40px] text-right">
+                                <span className="text-fg-secondary tabular-nums min-w-[40px] text-right">
                                   {formatDuration(d.total_ms)}
                                 </span>
                               </div>
@@ -790,26 +797,26 @@ export function HomeView({
           const list = tab === 'videos' ? videos : messaging;
           if (list.length === 0) {
             return (
-              <p className="py-8 text-center text-[13px] text-[#8A99A0]">
+              <p className="py-8 text-center text-[13px] text-fg-secondary">
                 {tab === 'videos' ? 'No videos watched today.' : 'No messaging or chat activity logged today.'}
               </p>
             );
           }
           const maxMs = Math.max(1, list[0].total_ms);
           return (
-            <div className="flex flex-col divide-y divide-white/[0.055]">
+            <div className="flex flex-col divide-y divide-line-xs">
               {list.map((item) => (
                 <div key={item.key} className="py-2.5">
                   <div className="flex items-center justify-between gap-3 text-[13px]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[#EDF2F4] font-medium truncate" title={item.title}>{item.title}</span>
-                      <span className="text-[11px] text-[#8A99A0] shrink-0">{displayTarget(item.app_name, item.domain)}</span>
+                      <span className="text-fg font-medium truncate" title={item.title}>{item.title}</span>
+                      <span className="text-[11px] text-fg-secondary shrink-0">{displayTarget(item.app_name, item.domain)}</span>
                     </div>
-                    <span className="text-[12px] text-[#C8D3D6] tabular-nums shrink-0">
+                    <span className="text-[12px] text-fg-body tabular-nums shrink-0">
                       {item.visits > 1 ? `${item.visits}× · ` : ''}{formatDuration(item.total_ms)}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1 rounded-full bg-white/[0.05] overflow-hidden">
+                  <div className="mt-1.5 h-1 rounded-full bg-tint-sm overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{
@@ -826,11 +833,11 @@ export function HomeView({
 
         {tab === 'sessions' && (
           (summary?.sessions.length ?? 0) === 0 ? (
-            <p className="py-8 text-center text-[13px] text-[#8A99A0]">
+            <p className="py-8 text-center text-[13px] text-fg-secondary">
               Focus sessions appear automatically after 15 minutes of productive work, or click Start Focus above.
             </p>
           ) : (
-            <div className="flex flex-col divide-y divide-white/[0.055]">
+            <div className="flex flex-col divide-y divide-line-xs">
               {summary?.sessions
                 .slice()
                 .reverse()
@@ -840,14 +847,14 @@ export function HomeView({
                     <div key={s.id} className="py-2.5 flex items-center justify-between gap-4 text-[13px]">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                        <span className="font-medium text-[#EDF2F4] capitalize">{s.goal || s.kind}</span>
-                        <span className="text-[11px] text-[#8A99A0] capitalize">{s.source}</span>
+                        <span className="font-medium text-fg capitalize">{s.goal || s.kind}</span>
+                        <span className="text-[11px] text-fg-secondary capitalize">{s.source}</span>
                       </div>
                       <div className="flex items-center gap-4 shrink-0 tabular-nums text-[12px]">
-                        <span className="text-[#8A99A0]">
+                        <span className="text-fg-secondary">
                           {formatTimeOfDay(s.start_ts)} – {s.end_ts ? formatTimeOfDay(s.end_ts) : 'Now'}
                         </span>
-                        <span className="text-[#EDF2F4] font-medium min-w-[48px] text-right">
+                        <span className="text-fg font-medium min-w-[48px] text-right">
                           {formatDuration(s.duration_ms)}
                         </span>
                       </div>

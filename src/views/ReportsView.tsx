@@ -139,29 +139,29 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
   });
 
   const tooltipStyle = {
-    backgroundColor: 'rgba(18, 23, 29, 0.88)',
+    backgroundColor: 'var(--tooltip-bg)',
     backdropFilter: 'blur(20px)',
-    border: '1px solid rgba(255,255,255,0.16)',
+    border: '1px solid var(--border-strong)',
     borderRadius: 12,
     fontSize: 12,
-    color: '#F3F6F8',
-    boxShadow: '0 12px 28px rgba(0,0,0,0.45)',
+    color: 'var(--text-primary)',
+    boxShadow: 'var(--tooltip-shadow)',
   };
 
   const renderRankedList = (items: AppStat[], variant: 'work' | 'leak') => {
     if (items.length === 0) {
       return (
-        <p className="py-6 text-center text-[13px] text-[#8A99A0]">
+        <p className="py-6 text-center text-[13px] text-fg-secondary">
           {variant === 'work' ? 'No productive activity logged in this range.' : 'No distracting activity logged in this range.'}
         </p>
       );
     }
     const maxMs = Math.max(1, items[0].total_ms);
     const accent = variant === 'work' ? '#10B981' : '#F87171';
-    const textAccent = variant === 'work' ? '#34D399' : '#F87171';
+    const textAccent = variant === 'work' ? 'var(--accent-emerald)' : 'var(--accent-danger)';
 
     return (
-      <div className="flex flex-col divide-y divide-white/[0.055]">
+      <div className="flex flex-col divide-y divide-line-xs">
         {items.slice(0, 6).map((item) => {
           const pct = Math.round((item.total_ms / maxMs) * 100);
           const hasDetails = item.details && item.details.length > 0;
@@ -176,29 +176,29 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                   <span className="flex items-center gap-2 min-w-0">
                     {hasDetails && (
                       isOpen
-                        ? <ChevronDown className="w-3.5 h-3.5 text-[#8A99A0] shrink-0" />
-                        : <ChevronRight className="w-3.5 h-3.5 text-[#8A99A0] shrink-0" />
+                        ? <ChevronDown className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
+                        : <ChevronRight className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
                     )}
-                    <span className="font-medium text-[#EDF2F4] truncate">
+                    <span className="font-medium text-fg truncate">
                       {displayTarget(item.app_name, item.domain)}
                     </span>
-                    <span className="text-[11px] text-[#8A99A0] shrink-0">{item.category_name}</span>
+                    <span className="text-[11px] text-fg-secondary shrink-0">{item.category_name}</span>
                   </span>
                   <span className="tabular-nums font-medium shrink-0" style={{ color: textAccent }}>
                     {formatDuration(item.total_ms)}
                   </span>
                 </div>
-                <div className="mt-1.5 h-1 rounded-full bg-white/[0.05] overflow-hidden">
+                <div className="mt-1.5 h-1 rounded-full bg-tint-sm overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: accent }} />
                 </div>
               </div>
               {isOpen && hasDetails && (
-                <div className="mt-2 pl-5 flex flex-col gap-1.5 border-l border-white/[0.07]">
+                <div className="mt-2 pl-5 flex flex-col gap-1.5 border-l border-line-xs">
                   {item.details.slice(0, 5).map((d) => {
                     const isDist = d.mode === 'distraction';
                     return (
                       <div key={d.title} className="flex items-center justify-between gap-2 text-[12px]">
-                        <span className="text-[#C8D3D6] truncate" title={d.title}>{d.title}</span>
+                        <span className="text-fg-body truncate" title={d.title}>{d.title}</span>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
@@ -206,11 +206,11 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                               e.stopPropagation();
                               void flipItemMode(item, d.title, d.url, isDist);
                             }}
-                            className="text-[10px] px-1.5 py-0.5 rounded border border-white/[0.08] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                            className="text-[10px] px-1.5 py-0.5 rounded border border-line-sm text-fg-secondary hover:text-fg cursor-pointer"
                           >
                             {isDist ? 'Mark Work' : 'Mark Leak'}
                           </button>
-                          <span className="text-[#8A99A0] tabular-nums">{formatDuration(d.total_ms)}</span>
+                          <span className="text-fg-secondary tabular-nums">{formatDuration(d.total_ms)}</span>
                         </div>
                       </div>
                     );
@@ -236,7 +236,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                 type="button"
                 onClick={() => setRange(r)}
                 className={`px-3 py-1 rounded-full text-[12px] font-medium capitalize transition-all cursor-pointer ${
-                  range === r ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  range === r ? 'btn-brand' : 'text-fg-secondary hover:text-fg'
                 }`}
               >
                 {r}
@@ -257,7 +257,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                 type="button"
                 onClick={() => setSubTab(t.id)}
                 className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-                  subTab === t.id ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  subTab === t.id ? 'glass-segment-active' : 'text-fg-secondary hover:text-fg'
                 }`}
               >
                 {t.label}
@@ -266,7 +266,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           </div>
 
           {report && (
-            <span className="text-[12px] text-[#5C6B73] tabular-nums">
+            <span className="text-[12px] text-fg-muted tabular-nums">
               {report.start_day === report.end_day
                 ? formatShortDate(report.end_day)
                 : `${formatShortDate(report.start_day)} – ${formatShortDate(report.end_day)}`}
@@ -276,7 +276,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          {exportMsg && <span className="text-[12px] text-[#34D399] mr-1">{exportMsg}</span>}
+          {exportMsg && <span className="text-[12px] text-emerald-accent mr-1">{exportMsg}</span>}
           <button
             type="button"
             onClick={() => handleExport('csv')}
@@ -299,29 +299,29 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
       {/* 6 Summary KPIs with Period Deltas & Context */}
       <section className="panel-surface p-5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5">
         <div>
-          <div className="text-[12px] text-[#8A99A0]">Avg Focus Score</div>
+          <div className="text-[12px] text-fg-secondary">Avg Focus Score</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-[24px] font-semibold tabular-nums text-[#34D399]">
+            <span className="text-[24px] font-semibold tabular-nums text-emerald-accent">
               {report?.totals.avg_focus_score ?? '—'}
             </span>
             {scoreDelta !== null && (
-              <span className={`text-[11px] tabular-nums font-medium ${scoreDelta >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'}`}>
+              <span className={`text-[11px] tabular-nums font-medium ${scoreDelta >= 0 ? 'text-emerald-accent' : 'text-danger-accent'}`}>
                 {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta}
               </span>
             )}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#5C6B73]">out of 100</div>
+          <div className="mt-0.5 text-[11px] text-fg-muted">out of 100</div>
         </div>
 
         <div>
-          <div className="text-[12px] text-[#8A99A0]">Productive Time</div>
+          <div className="text-[12px] text-fg-secondary">Productive Time</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-[24px] font-semibold tabular-nums text-[#EDF2F4]">
+            <span className="text-[24px] font-semibold tabular-nums text-fg">
               {formatDuration(report?.totals.focus_ms ?? 0)}
             </span>
-            <span className="text-[11px] text-[#34D399] tabular-nums">{productivePct}%</span>
+            <span className="text-[11px] text-emerald-accent tabular-nums">{productivePct}%</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
             {focusDeltaLabel
               ? `${focusDeltaLabel} vs prev`
               : report?.insights.avg_daily_focus_ms
@@ -331,46 +331,46 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
         </div>
 
         <div>
-          <div className="text-[12px] text-[#8A99A0]">Distracting Time</div>
+          <div className="text-[12px] text-fg-secondary">Distracting Time</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-[24px] font-semibold tabular-nums text-[#F87171]">
+            <span className="text-[24px] font-semibold tabular-nums text-danger-accent">
               {formatDuration(report?.totals.distraction_ms ?? 0)}
             </span>
-            <span className="text-[11px] text-[#8A99A0] tabular-nums">{wastedPct}%</span>
+            <span className="text-[11px] text-fg-secondary tabular-nums">{wastedPct}%</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
             {distDeltaLabel ? `${distDeltaLabel} vs prev` : `of ${formatDuration(totalActiveMs)} active`}
           </div>
         </div>
 
         <div>
-          <div className="text-[12px] text-[#8A99A0]">Longest Streak</div>
-          <div className="mt-1 text-[24px] font-semibold tabular-nums text-[#EDF2F4]">
+          <div className="text-[12px] text-fg-secondary">Longest Streak</div>
+          <div className="mt-1 text-[24px] font-semibold tabular-nums text-fg">
             {report?.insights.longest_streak_ms ? formatDuration(report.insights.longest_streak_ms) : '—'}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
             {report?.insights.focus_sessions_count ?? 0} focus {report?.insights.focus_sessions_count === 1 ? 'session' : 'sessions'}
           </div>
         </div>
 
         <div>
-          <div className="text-[12px] text-[#8A99A0]">App Switches</div>
-          <div className="mt-1 text-[24px] font-semibold tabular-nums text-[#EDF2F4]">
+          <div className="text-[12px] text-fg-secondary">App Switches</div>
+          <div className="mt-1 text-[24px] font-semibold tabular-nums text-fg">
             {report?.totals.context_switches ?? 0}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
             {switchesPerHour > 0 ? `~${switchesPerHour} / hr active` : 'Low fragmentation'}
           </div>
         </div>
 
         <div>
-          <div className="text-[12px] text-[#8A99A0]">Priorities &amp; Guard</div>
-          <div className="mt-1 text-[24px] font-semibold tabular-nums text-[#EDF2F4]">
+          <div className="text-[12px] text-fg-secondary">Priorities &amp; Guard</div>
+          <div className="mt-1 text-[24px] font-semibold tabular-nums text-fg">
             {report && report.insights.priorities_total > 0
               ? `${report.insights.priorities_done}/${report.insights.priorities_total}`
               : '—'}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#5C6B73] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-fg-muted tabular-nums">
             {report?.insights.blocker_saves
               ? `${report.insights.blocker_saves} distractions blocked`
               : `${formatDuration(report?.totals.break_ms ?? 0)} breaks`}
@@ -383,13 +383,13 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
         <div className="panel-surface px-4 py-3.5 flex items-start gap-3">
           <Clock className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <div className="text-[11px] text-[#8A99A0]">Peak Focus Hour</div>
-            <div className="mt-0.5 text-[13px] font-semibold text-[#EDF2F4] tabular-nums">
+            <div className="text-[11px] text-fg-secondary">Peak Focus Hour</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-fg tabular-nums">
               {report?.insights.peak_focus_hour
                 ? formatHourWindow(report.insights.peak_focus_hour.hour)
                 : 'Not enough data'}
             </div>
-            <div className="text-[11px] text-[#5C6B73] tabular-nums">
+            <div className="text-[11px] text-fg-muted tabular-nums">
               {report?.insights.peak_focus_hour
                 ? `${report.insights.peak_focus_hour.focus_min}m productive in this hour`
                 : 'Keep tracking to spot peak hours'}
@@ -398,15 +398,15 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
         </div>
 
         <div className="panel-surface px-4 py-3.5 flex items-start gap-3">
-          <ShieldAlert className="w-4 h-4 text-[#F87171] shrink-0 mt-0.5" />
+          <ShieldAlert className="w-4 h-4 text-danger-accent shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <div className="text-[11px] text-[#8A99A0]">Worst Distraction Hour</div>
-            <div className="mt-0.5 text-[13px] font-semibold text-[#EDF2F4] tabular-nums">
+            <div className="text-[11px] text-fg-secondary">Worst Distraction Hour</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-fg tabular-nums">
               {report?.insights.worst_leak_hour
                 ? formatHourWindow(report.insights.worst_leak_hour.hour)
                 : 'None logged'}
             </div>
-            <div className="text-[11px] text-[#5C6B73] tabular-nums">
+            <div className="text-[11px] text-fg-muted tabular-nums">
               {report?.insights.worst_leak_hour
                 ? `${report.insights.worst_leak_hour.distraction_min}m distracted in this hour`
                 : 'Clean schedule so far'}
@@ -415,26 +415,26 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
         </div>
 
         <div className="panel-surface px-4 py-3.5 flex items-start gap-3">
-          <TrendingUp className="w-4 h-4 text-[#60A5FA] shrink-0 mt-0.5" />
+          <TrendingUp className="w-4 h-4 text-[#3B82F6] shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <div className="text-[11px] text-[#8A99A0]">Top Work Tool</div>
-            <div className="mt-0.5 text-[13px] font-semibold text-[#EDF2F4] truncate">
+            <div className="text-[11px] text-fg-secondary">Top Work Tool</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-fg truncate">
               {topWorkTool ? displayTarget(topWorkTool.app_name, topWorkTool.domain) : 'None yet'}
             </div>
-            <div className="text-[11px] text-[#5C6B73] tabular-nums">
+            <div className="text-[11px] text-fg-muted tabular-nums">
               {topWorkTool ? `${formatDuration(topWorkTool.total_ms)} · ${topWorkTool.category_name}` : '—'}
             </div>
           </div>
         </div>
 
         <div className="panel-surface px-4 py-3.5 flex items-start gap-3">
-          <Flame className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5" />
+          <Flame className="w-4 h-4 text-warn-accent shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <div className="text-[11px] text-[#8A99A0]">Biggest Time Leak</div>
-            <div className="mt-0.5 text-[13px] font-semibold text-[#EDF2F4] truncate">
+            <div className="text-[11px] text-fg-secondary">Biggest Time Leak</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-fg truncate">
               {topLeakTool ? displayTarget(topLeakTool.app_name, topLeakTool.domain) : 'No leaks'}
             </div>
-            <div className="text-[11px] text-[#5C6B73] tabular-nums">
+            <div className="text-[11px] text-fg-muted tabular-nums">
               {topLeakTool ? `${formatDuration(topLeakTool.total_ms)} across ${topLeakTool.sessions_count} visits` : '0m wasted'}
             </div>
           </div>
@@ -448,17 +448,17 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
             <section className="panel-surface p-5 flex flex-col gap-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Chronotype Energy Map</h2>
-                  <p className="text-[12px] text-[#8A99A0] mt-0.5">{report.chronotype.advice}</p>
+                  <h2 className="text-[14px] font-semibold text-fg">Chronotype Energy Map</h2>
+                  <p className="text-[12px] text-fg-secondary mt-0.5">{report.chronotype.advice}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-[11px]">
                   {report.chronotype.peak_window && (
-                    <span className="px-2.5 py-1 rounded-lg bg-[#10B981]/14 text-[#34D399] tabular-nums">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#10B981]/14 text-emerald-accent tabular-nums">
                       Peak: {formatShortHour(report.chronotype.peak_window.start_hour)}–{formatShortHour(report.chronotype.peak_window.end_hour)}
                     </span>
                   )}
                   {report.chronotype.cliff_window && (
-                    <span className="px-2.5 py-1 rounded-lg bg-[#F87171]/14 text-[#FCA5A5] tabular-nums">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F87171]/14 text-danger-soft tabular-nums">
                       Cliff: {formatShortHour(report.chronotype.cliff_window.start_hour)}–{formatShortHour(report.chronotype.cliff_window.end_hour)}
                     </span>
                   )}
@@ -472,7 +472,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                   const intensity = Math.min(1, Math.max(0.22, total / maxAny));
                   const bg =
                     total < 2
-                      ? 'rgba(255,255,255,0.04)'
+                      ? 'var(--tint-xs)'
                       : ratio >= 0.65
                         ? `rgba(16, 185, 129, ${intensity})`
                         : ratio <= 0.35
@@ -484,8 +484,8 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                       className="flex flex-col items-center gap-1"
                       title={`${formatShortHour(b.hour)}: ${b.focus_min}m productive · ${b.distraction_min}m distracting`}
                     >
-                      <div className="w-full h-7 rounded-md border border-white/[0.05]" style={{ backgroundColor: bg }} />
-                      <span className="text-[9px] text-[#5C6B73] tabular-nums">{b.hour % 3 === 0 ? `${b.hour}h` : ''}</span>
+                      <div className="w-full h-7 rounded-md border border-line-xs" style={{ backgroundColor: bg }} />
+                      <span className="text-[9px] text-fg-muted tabular-nums">{b.hour % 3 === 0 ? `${b.hour}h` : ''}</span>
                     </div>
                   );
                 })}
@@ -497,8 +497,8 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="panel-surface p-5">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Productive vs. Distracting Hours</h2>
-                <div className="flex items-center gap-3 text-[11px] text-[#8A99A0]">
+                <h2 className="text-[14px] font-semibold text-fg">Productive vs. Distracting Hours</h2>
+                <div className="flex items-center gap-3 text-[11px] text-fg-secondary">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#10B981]" />
                     Productive
@@ -512,11 +512,11 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
               <div className="h-[235px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={dailyChartData}>
-                    <CartesianGrid stroke="rgba(255,255,255,0.045)" vertical={false} />
-                    <XAxis dataKey="day" stroke="#5C6B73" fontSize={11} tickLine={false} axisLine={false} />
+                    <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} axisLine={false} />
                     <YAxis
                       domain={[0, yAxisMax]}
-                      stroke="#5C6B73"
+                      stroke="var(--chart-axis)"
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
@@ -524,7 +524,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                     />
                     <Tooltip contentStyle={tooltipStyle} />
                     {targetHours <= yAxisMax + 1 && (
-                      <ReferenceLine y={targetHours} stroke="#34D399" strokeDasharray="4 4" strokeOpacity={0.45} />
+                      <ReferenceLine y={targetHours} stroke="#10B981" strokeDasharray="4 4" strokeOpacity={0.5} />
                     )}
                     <Bar dataKey="productiveHrs" name="Productive (h)" fill="#10B981" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     <Bar dataKey="distractingHrs" name="Distracting (h)" fill="#F87171" radius={[4, 4, 0, 0]} isAnimationActive={false} />
@@ -535,23 +535,23 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
 
             <div className="panel-surface p-5">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Best &amp; Worst Hours of the Day</h2>
-                <span className="text-[11px] text-[#5C6B73]">Minutes by hour</span>
+                <h2 className="text-[14px] font-semibold text-fg">Best &amp; Worst Hours of the Day</h2>
+                <span className="text-[11px] text-fg-muted">Minutes by hour</span>
               </div>
               <div className="h-[235px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={report?.peak_hours ?? []}>
-                    <CartesianGrid stroke="rgba(255,255,255,0.045)" vertical={false} />
+                    <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                     <XAxis
                       dataKey="hour"
                       ticks={[0, 3, 6, 9, 12, 15, 18, 21]}
                       tickFormatter={(h: number) => `${h}h`}
-                      stroke="#5C6B73"
+                      stroke="var(--chart-axis)"
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
                     />
-                    <YAxis stroke="#5C6B73" fontSize={11} tickLine={false} axisLine={false} unit="m" />
+                    <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} axisLine={false} unit="m" />
                     <Tooltip contentStyle={tooltipStyle} />
                     <Bar dataKey="focus_min" name="Productive (m)" fill="#10B981" radius={[3, 3, 0, 0]} isAnimationActive={false} />
                     <Bar dataKey="distraction_min" name="Distracting (m)" fill="#F87171" radius={[3, 3, 0, 0]} isAnimationActive={false} />
@@ -565,8 +565,8 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-5">
             <div className="panel-surface p-5">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Focus Score Trend</h2>
-                <span className="text-[11px] text-[#5C6B73]">Daily score (0–100)</span>
+                <h2 className="text-[14px] font-semibold text-fg">Focus Score Trend</h2>
+                <span className="text-[11px] text-fg-muted">Daily score (0–100)</span>
               </div>
               <div className="h-[210px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -577,11 +577,11 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                         <stop offset="100%" stopColor="#10B981" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid stroke="rgba(255,255,255,0.045)" vertical={false} />
-                    <XAxis dataKey="day" stroke="#5C6B73" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} stroke="#5C6B73" fontSize={11} tickLine={false} axisLine={false} />
+                    <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis dataKey="day" stroke="var(--chart-axis)" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} stroke="var(--chart-axis)" fontSize={11} tickLine={false} axisLine={false} />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <ReferenceLine y={70} stroke="#34D399" strokeDasharray="3 3" strokeOpacity={0.35} />
+                    <ReferenceLine y={70} stroke="#10B981" strokeDasharray="3 3" strokeOpacity={0.35} />
                     <Area
                       type="monotone"
                       dataKey="score"
@@ -600,17 +600,17 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
 
             <div className="panel-surface p-5 flex flex-col">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Time by Category</h2>
+                <h2 className="text-[14px] font-semibold text-fg">Time by Category</h2>
                 <button
                   type="button"
                   onClick={() => setSubTab('categories')}
-                  className="text-[12px] text-[#34D399] hover:underline cursor-pointer"
+                  className="text-[12px] text-emerald-accent hover:underline cursor-pointer"
                 >
                   Donut view
                 </button>
               </div>
               {(report?.categories.length ?? 0) === 0 ? (
-                <p className="py-8 text-center text-[13px] text-[#8A99A0]">No categories tracked yet.</p>
+                <p className="py-8 text-center text-[13px] text-fg-secondary">No categories tracked yet.</p>
               ) : (
                 <div className="flex flex-col gap-3">
                   {report?.categories.map((c) => (
@@ -618,13 +618,13 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                       <div className="flex items-center justify-between gap-3 text-[12px] mb-1">
                         <span className="flex items-center gap-2 min-w-0">
                           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-                          <span className="text-[#EDF2F4] font-medium truncate">{c.name}</span>
+                          <span className="text-fg font-medium truncate">{c.name}</span>
                         </span>
-                        <span className="text-[#C8D3D6] tabular-nums shrink-0">
-                          {formatDuration(c.total_ms)} <span className="text-[#8A99A0] ml-1">{c.pct}%</span>
+                        <span className="text-fg-body tabular-nums shrink-0">
+                          {formatDuration(c.total_ms)} <span className="text-fg-secondary ml-1">{c.pct}%</span>
                         </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-white/[0.05] overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-tint-sm overflow-hidden">
                         <div className="h-full rounded-full" style={{ width: `${Math.max(2, c.pct)}%`, backgroundColor: c.color }} />
                       </div>
                     </div>
@@ -638,8 +638,8 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           {report && report.project_breakdown.length > 0 && (
             <section className="panel-surface p-5">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Time by Project</h2>
-                <span className="text-[11px] text-[#5C6B73]">Client &amp; repo auto-tagging</span>
+                <h2 className="text-[14px] font-semibold text-fg">Time by Project</h2>
+                <span className="text-[11px] text-fg-muted">Client &amp; repo auto-tagging</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
                 {report.project_breakdown.map((p) => (
@@ -647,13 +647,13 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                     <div className="flex items-center justify-between gap-3 text-[12px] mb-1">
                       <span className="flex items-center gap-2 min-w-0">
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
-                        <span className="text-[#EDF2F4] font-medium truncate">{p.name}</span>
+                        <span className="text-fg font-medium truncate">{p.name}</span>
                       </span>
-                      <span className="text-[#C8D3D6] tabular-nums shrink-0">
-                        {formatDuration(p.total_ms)} <span className="text-[#8A99A0] ml-1">{p.pct}%</span>
+                      <span className="text-fg-body tabular-nums shrink-0">
+                        {formatDuration(p.total_ms)} <span className="text-fg-secondary ml-1">{p.pct}%</span>
                       </span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-white/[0.05] overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-tint-sm overflow-hidden">
                       <div className="h-full rounded-full" style={{ width: `${Math.max(2, p.pct)}%`, backgroundColor: p.color }} />
                     </div>
                   </div>
@@ -666,16 +666,16 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="panel-surface p-5">
               <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Top Productive Work</h2>
-                <span className="text-[11px] text-[#5C6B73]">Click to inspect pages</span>
+                <h2 className="text-[14px] font-semibold text-fg">Top Productive Work</h2>
+                <span className="text-[11px] text-fg-muted">Click to inspect pages</span>
               </div>
               {renderRankedList(report?.top_productive ?? [], 'work')}
             </div>
 
             <div className="panel-surface p-5">
               <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Top Time Leaks</h2>
-                <span className="text-[11px] text-[#5C6B73]">Click to flip Work / Leak</span>
+                <h2 className="text-[14px] font-semibold text-fg">Top Time Leaks</h2>
+                <span className="text-[11px] text-fg-muted">Click to flip Work / Leak</span>
               </div>
               {renderRankedList(report?.top_wasters ?? [], 'leak')}
             </div>
@@ -683,9 +683,9 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
 
           {/* Row 4: Day-by-Day Breakdown Table */}
           <div className="panel-surface overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between gap-3">
-              <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Day-by-Day Breakdown</h2>
-              <span className="text-[12px] text-[#5C6B73] tabular-nums">
+            <div className="px-5 py-3.5 border-b border-line-xs flex items-center justify-between gap-3">
+              <h2 className="text-[14px] font-semibold text-fg">Day-by-Day Breakdown</h2>
+              <span className="text-[12px] text-fg-muted tabular-nums">
                 {activeDayRows.length} tracked {activeDayRows.length === 1 ? 'day' : 'days'}
               </span>
             </div>
@@ -707,7 +707,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                 <tbody>
                   {activeDayRows.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="text-center text-[#8A99A0] py-8">
+                      <td colSpan={9} className="text-center text-fg-secondary py-8">
                         No tracked days in this range.
                       </td>
                     </tr>
@@ -716,39 +716,39 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                       const pri = report?.daily_priorities[d.day];
                       const scoreColor =
                         d.focus_score === null
-                          ? '#8A99A0'
+                          ? 'var(--text-secondary)'
                           : d.focus_score >= 70
-                            ? '#34D399'
+                            ? 'var(--accent-emerald)'
                             : d.focus_score >= 45
-                              ? '#FBBF24'
-                              : '#F87171';
+                              ? 'var(--accent-warning)'
+                              : 'var(--accent-danger)';
                       return (
                         <tr key={d.day}>
-                          <td data-label="Day" className="font-medium text-[#EDF2F4]">
+                          <td data-label="Day" className="font-medium text-fg">
                             {formatShortDate(d.day)}
                           </td>
                           <td data-label="Score" className="tabular-nums font-semibold" style={{ color: scoreColor }}>
                             {d.focus_score ?? '—'}
                           </td>
-                          <td data-label="Productive" className="tabular-nums text-[#34D399]">
+                          <td data-label="Productive" className="tabular-nums text-emerald-accent">
                             {formatDuration(d.focus_ms)}
                           </td>
-                          <td data-label="Neutral" className="tabular-nums text-[#8A99A0]">
+                          <td data-label="Neutral" className="tabular-nums text-fg-secondary">
                             {formatDuration(d.neutral_ms)}
                           </td>
-                          <td data-label="Distracting" className="tabular-nums text-[#F87171]">
+                          <td data-label="Distracting" className="tabular-nums text-danger-accent">
                             {formatDuration(d.distraction_ms)}
                           </td>
-                          <td data-label="Breaks" className="tabular-nums text-[#8A99A0]">
+                          <td data-label="Breaks" className="tabular-nums text-fg-secondary">
                             {d.break_ms > 0 ? formatDuration(d.break_ms) : '—'}
                           </td>
-                          <td data-label="Switches" className="tabular-nums text-[#C8D3D6]">
+                          <td data-label="Switches" className="tabular-nums text-fg-body">
                             {d.context_switches}
                           </td>
-                          <td data-label="Longest Streak" className="tabular-nums text-[#C8D3D6]">
+                          <td data-label="Longest Streak" className="tabular-nums text-fg-body">
                             {d.longest_streak_ms > 0 ? formatDuration(d.longest_streak_ms) : '—'}
                           </td>
-                          <td data-label="Priorities" className="tabular-nums text-[#C8D3D6]" style={{ textAlign: 'right' }}>
+                          <td data-label="Priorities" className="tabular-nums text-fg-body" style={{ textAlign: 'right' }}>
                             {pri && pri.total > 0 ? `${pri.done}/${pri.total}` : '—'}
                           </td>
                         </tr>
@@ -764,9 +764,9 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
 
       {subTab === 'categories' && (
         <div className="panel-surface p-6">
-          <h2 className="text-[14px] font-semibold text-[#EDF2F4] mb-5">Time by Category</h2>
+          <h2 className="text-[14px] font-semibold text-fg mb-5">Time by Category</h2>
           {(report?.categories.length ?? 0) === 0 ? (
-            <p className="py-8 text-center text-[13px] text-[#8A99A0]">No activity recorded in this range.</p>
+            <p className="py-8 text-center text-[13px] text-fg-secondary">No activity recorded in this range.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-8 items-center">
               <div className="h-[220px]">
@@ -790,15 +790,15 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="flex flex-col divide-y divide-white/[0.055]">
+              <div className="flex flex-col divide-y divide-line-xs">
                 {report?.categories.map((c) => (
                   <div key={c.category_id} className="py-2.5 flex items-center justify-between gap-4 text-[13px]">
                     <span className="flex items-center gap-2.5 min-w-0">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-                      <span className="text-[#EDF2F4] font-medium truncate">{c.name}</span>
+                      <span className="text-fg font-medium truncate">{c.name}</span>
                     </span>
-                    <span className="text-[#C8D3D6] tabular-nums shrink-0">
-                      {formatDuration(c.total_ms)} <span className="text-[#8A99A0] ml-1.5">{c.pct}%</span>
+                    <span className="text-fg-body tabular-nums shrink-0">
+                      {formatDuration(c.total_ms)} <span className="text-fg-secondary ml-1.5">{c.pct}%</span>
                     </span>
                   </div>
                 ))}
@@ -813,14 +813,14 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           <ActivityBreakdownPanel items={report?.activity_breakdown ?? []} title="Videos, Messaging & Specific Pages" />
 
           <div className="panel-surface overflow-hidden">
-            <div className="p-4 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[14px] font-semibold text-[#EDF2F4]">All Apps &amp; Websites</h2>
+            <div className="p-4 border-b border-line-xs flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[14px] font-semibold text-fg">All Apps &amp; Websites</h2>
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter apps or domains..."
-                className="glass-input w-60 px-3 py-1.5 rounded-full text-[12px] placeholder-[#66757F]"
+                className="glass-input w-60 px-3 py-1.5 rounded-full text-[12px] placeholder:text-fg-muted"
               />
             </div>
             <div className="table-wrapper max-h-[420px]" tabIndex={0} role="region" aria-label="Top apps and websites table">
@@ -837,7 +837,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                 <tbody>
                   {filteredApps.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="text-center text-[#8A99A0] py-8">
+                      <td colSpan={5} className="text-center text-fg-secondary py-8">
                         No activity recorded in this range.
                       </td>
                     </tr>
@@ -849,20 +849,20 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                       return (
                         <Fragment key={a.key}>
                           <tr onClick={() => hasDetails && toggleApp(a.key)} className={hasDetails ? 'cursor-pointer' : undefined}>
-                            <td data-label="App / Website" className="font-medium text-[#EDF2F4]">
+                            <td data-label="App / Website" className="font-medium text-fg">
                               <span className="inline-flex items-center gap-1.5">
                                 {hasDetails && (
                                   isOpen
-                                    ? <ChevronDown className="w-3.5 h-3.5 text-[#8A99A0] shrink-0" />
-                                    : <ChevronRight className="w-3.5 h-3.5 text-[#8A99A0] shrink-0" />
+                                    ? <ChevronDown className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
+                                    : <ChevronRight className="w-3.5 h-3.5 text-fg-secondary shrink-0" />
                                 )}
                                 {displayTarget(a.app_name, a.domain)}
                                 {a.split_label && (
                                   <span
                                     className={`text-[10px] px-1.5 py-0.5 rounded ${
                                       a.split_label === 'Distracting'
-                                        ? 'bg-[#F87171]/14 text-[#FCA5A5]'
-                                        : 'bg-[#10B981]/14 text-[#34D399]'
+                                        ? 'bg-[#F87171]/14 text-danger-soft'
+                                        : 'bg-[#10B981]/14 text-emerald-accent'
                                     }`}
                                   >
                                     {a.split_label}
@@ -876,21 +876,21 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                                 {a.category_name}
                               </span>
                             </td>
-                            <td data-label="Impact" className="text-[#8A99A0]">{impactLabel}</td>
-                            <td data-label="Visits" className="tabular-nums text-[#8A99A0]">{a.sessions_count}</td>
-                            <td data-label="Total Time" className="tabular-nums font-medium text-[#EDF2F4]" style={{ textAlign: 'right' }}>
+                            <td data-label="Impact" className="text-fg-secondary">{impactLabel}</td>
+                            <td data-label="Visits" className="tabular-nums text-fg-secondary">{a.sessions_count}</td>
+                            <td data-label="Total Time" className="tabular-nums font-medium text-fg" style={{ textAlign: 'right' }}>
                               {formatDuration(a.total_ms)}
                             </td>
                           </tr>
                           {isOpen && hasDetails && (
-                            <tr className="bg-white/[0.03]/70">
+                            <tr className="bg-tint-xs">
                               <td colSpan={5} style={{ padding: '8px 18px 12px 34px' }}>
                                 <div className="flex flex-col gap-1.5">
                                   {a.details.map((d) => {
                                     const isDist = d.mode === 'distraction';
                                     return (
                                       <div key={d.title} className="flex items-center justify-between gap-3 text-[12px]">
-                                        <span className="text-[#C8D3D6] truncate" title={d.title}>{d.title}</span>
+                                        <span className="text-fg-body truncate" title={d.title}>{d.title}</span>
                                         <div className="flex items-center gap-2.5 shrink-0">
                                           <button
                                             type="button"
@@ -898,11 +898,11 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                                               e.stopPropagation();
                                               void flipItemMode(a, d.title, d.url, isDist);
                                             }}
-                                            className="text-[10px] px-1.5 py-0.5 rounded border border-white/[0.08] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                                            className="text-[10px] px-1.5 py-0.5 rounded border border-line-sm text-fg-secondary hover:text-fg cursor-pointer"
                                           >
                                             {isDist ? 'Mark Work' : 'Mark Leak'}
                                           </button>
-                                          <span className="text-[#8A99A0] tabular-nums">
+                                          <span className="text-fg-secondary tabular-nums">
                                             {d.visits > 1 ? `${d.visits}× · ` : ''}{formatDuration(d.total_ms)}
                                           </span>
                                         </div>

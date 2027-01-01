@@ -77,7 +77,7 @@ export function QuickCaptureOverlay() {
 
   return (
     <div
-      className="w-screen h-screen glass-tray rounded-[14px] p-4 flex flex-col justify-between gap-3 select-none"
+      className="w-screen h-screen glass-tray rounded-[8px] p-4 flex flex-col justify-between gap-3 select-none"
       onKeyDown={handleKeyDown}
     >
       <div className="flex items-center justify-between gap-2">
@@ -94,7 +94,7 @@ export function QuickCaptureOverlay() {
                   inputRef.current?.focus();
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-                  active ? 'glass-segment-active text-[#6EE7B7]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
+                  active ? 'glass-segment-active text-emerald-bright' : 'text-fg-secondary hover:text-fg'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -106,7 +106,7 @@ export function QuickCaptureOverlay() {
         <button
           type="button"
           onClick={handleClose}
-          className="p-1.5 rounded-full text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.08] cursor-pointer transition-colors"
+          className="p-1.5 rounded-full text-fg-secondary hover:text-fg hover:bg-tint-md cursor-pointer transition-colors"
           aria-label="Close quick capture"
         >
           <X className="w-4 h-4" />
@@ -122,15 +122,13 @@ export function QuickCaptureOverlay() {
           onChange={(e) => setText(e.target.value)}
           placeholder={DEST_META[dest].placeholder}
           maxLength={140}
-          className="glass-input flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-[13px] placeholder-[#66757F]"
+          className="glass-input flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-[13px] placeholder:text-fg-muted"
         />
         <button
           type="submit"
           disabled={!text.trim() && !saved}
           className={`px-4 py-2.5 rounded-xl text-[12px] inline-flex items-center gap-1.5 shrink-0 transition-all ${
-            text.trim() || saved
-              ? 'btn-brand cursor-pointer'
-              : 'bg-white/[0.08] border border-white/[0.1] text-[#9BA8B1]/70 cursor-default'
+            text.trim() || saved ? 'btn-brand cursor-pointer' : 'btn-glass-disabled'
           }`}
         >
           {saved ? (
@@ -144,8 +142,8 @@ export function QuickCaptureOverlay() {
         </button>
       </form>
 
-      <div className="flex items-center justify-between text-[11px] text-[#9BA8B1]/70">
-        <span>{error ? <span className="text-[#F87171]">{error}</span> : 'Tab switches destination · Enter saves · Esc closes'}</span>
+      <div className="flex items-center justify-between text-[11px] text-fg-secondary">
+        <span>{error ? <span className="text-danger-accent">{error}</span> : 'Tab switches destination · Enter saves · Esc closes'}</span>
         <span>Quick Capture</span>
       </div>
     </div>

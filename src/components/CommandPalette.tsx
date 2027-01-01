@@ -14,6 +14,7 @@ import {
   Shield,
   Sparkles,
   Square,
+  Sun,
   Target,
 } from 'lucide-react';
 import type { LiveState, PillMode } from '../types/flowline';
@@ -27,6 +28,7 @@ interface CommandPaletteProps {
   onStartBreak: () => void;
   onEndSession: () => void;
   onToggleSilent: () => void;
+  onToggleTheme: () => void;
   onSetPillMode: (mode: PillMode) => void;
   onOpenWrapUp: () => void;
 }
@@ -49,6 +51,7 @@ export function CommandPalette({
   onStartBreak,
   onEndSession,
   onToggleSilent,
+  onToggleTheme,
   onSetPillMode,
   onOpenWrapUp,
 }: CommandPaletteProps) {
@@ -107,32 +110,44 @@ export function CommandPalette({
     }
 
     list.push(
-      { id: 'break-10', group: 'Actions', label: 'Take a 10m Break', icon: <Coffee className="w-4 h-4 text-[#84CC16]" />, run: onStartBreak },
-      { id: 'wrap-up', group: 'Actions', label: 'End-of-Day Wrap-Up', hint: 'Tomorrow top 3', icon: <Moon className="w-4 h-4 text-[#34D399]" />, run: onOpenWrapUp },
+      { id: 'break-10', group: 'Actions', label: 'Take a 10m Break', icon: <Coffee className="w-4 h-4 text-[#10B981]" />, run: onStartBreak },
+      { id: 'wrap-up', group: 'Actions', label: 'End-of-Day Wrap-Up', hint: 'Tomorrow top 3', icon: <Moon className="w-4 h-4 text-emerald-accent" />, run: onOpenWrapUp },
       {
         id: 'silent',
         group: 'Actions',
         label: live?.silent_mode ? 'Disable Silent Mode' : 'Enable Silent Mode',
-        icon: <BellOff className="w-4 h-4 text-[#F59E0B]" />,
+        icon: <BellOff className="w-4 h-4 text-warn-accent" />,
         run: onToggleSilent,
       },
-      { id: 'nav-home', group: 'Navigate', label: 'Go to Home', icon: <Home className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('home') },
-      { id: 'nav-timeline', group: 'Navigate', label: 'Go to Timeline', icon: <Clock className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('timeline') },
-      { id: 'nav-focus', group: 'Navigate', label: 'Go to Focus & Blocker', icon: <Target className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('focus') },
-      { id: 'nav-notes', group: 'Navigate', label: 'Go to Notes', icon: <NotebookPen className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('notes') },
-      { id: 'nav-reports', group: 'Navigate', label: 'Go to Reports', icon: <BarChart3 className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('reports') },
-      { id: 'nav-assistant', group: 'Navigate', label: 'Go to AI Coach', icon: <Sparkles className="w-4 h-4 text-[#34D399]" />, run: () => onNavigate('assistant') },
-      { id: 'nav-rules', group: 'Navigate', label: 'Go to Apps & Rules', icon: <Shield className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('rules') },
-      { id: 'nav-settings', group: 'Navigate', label: 'Go to Settings', icon: <Settings className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('settings') },
-      { id: 'pill-timer', group: 'Floating Pill', label: 'Pill Mode: Focus Timer', icon: <LayoutPanelTop className="w-4 h-4 text-[#8D9A9E]" />, run: () => onSetPillMode('timer') },
-      { id: 'pill-work', group: 'Floating Pill', label: 'Pill Mode: Work Hours', icon: <LayoutPanelTop className="w-4 h-4 text-[#8D9A9E]" />, run: () => onSetPillMode('work') },
-      { id: 'pill-expanded', group: 'Floating Pill', label: 'Pill Mode: Expanded', icon: <LayoutPanelTop className="w-4 h-4 text-[#8D9A9E]" />, run: () => onSetPillMode('expanded') },
-      { id: 'pill-minimal', group: 'Floating Pill', label: 'Pill Mode: Minimal Orb', icon: <LayoutPanelTop className="w-4 h-4 text-[#8D9A9E]" />, run: () => onSetPillMode('minimal') },
+      {
+        id: 'toggle-theme',
+        group: 'Actions',
+        label: live?.resolved_theme === 'light' ? 'Switch to Dark Glass Theme' : 'Switch to Light Glass Theme',
+        icon:
+          live?.resolved_theme === 'light' ? (
+            <Moon className="w-4 h-4 text-fg-secondary" />
+          ) : (
+            <Sun className="w-4 h-4 text-warn-accent" />
+          ),
+        run: onToggleTheme,
+      },
+      { id: 'nav-home', group: 'Navigate', label: 'Go to Home', icon: <Home className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('home') },
+      { id: 'nav-timeline', group: 'Navigate', label: 'Go to Timeline', icon: <Clock className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('timeline') },
+      { id: 'nav-focus', group: 'Navigate', label: 'Go to Focus & Blocker', icon: <Target className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('focus') },
+      { id: 'nav-notes', group: 'Navigate', label: 'Go to Notes', icon: <NotebookPen className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('notes') },
+      { id: 'nav-reports', group: 'Navigate', label: 'Go to Reports', icon: <BarChart3 className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('reports') },
+      { id: 'nav-assistant', group: 'Navigate', label: 'Go to AI Coach', icon: <Sparkles className="w-4 h-4 text-emerald-accent" />, run: () => onNavigate('assistant') },
+      { id: 'nav-rules', group: 'Navigate', label: 'Go to Apps & Rules', icon: <Shield className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('rules') },
+      { id: 'nav-settings', group: 'Navigate', label: 'Go to Settings', icon: <Settings className="w-4 h-4 text-fg-secondary" />, run: () => onNavigate('settings') },
+      { id: 'pill-timer', group: 'Floating Pill', label: 'Pill Mode: Focus Timer', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('timer') },
+      { id: 'pill-work', group: 'Floating Pill', label: 'Pill Mode: Work Hours', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('work') },
+      { id: 'pill-expanded', group: 'Floating Pill', label: 'Pill Mode: Expanded', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('expanded') },
+      { id: 'pill-minimal', group: 'Floating Pill', label: 'Pill Mode: Minimal Orb', icon: <LayoutPanelTop className="w-4 h-4 text-fg-secondary" />, run: () => onSetPillMode('minimal') },
     );
 
     const q = query.trim().toLowerCase();
     return q ? list.filter((i) => i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q)) : list;
-  }, [live, query, onStartFocus, onStartBreak, onEndSession, onToggleSilent, onNavigate, onSetPillMode, onOpenWrapUp]);
+  }, [live, query, onStartFocus, onStartBreak, onEndSession, onToggleSilent, onToggleTheme, onNavigate, onSetPillMode, onOpenWrapUp]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -160,8 +175,8 @@ export function CommandPalette({
       onKeyDown={handleKeyDown}
     >
       <div className="glass-modal overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.1]">
-          <Search className="w-4 h-4 text-[#9BA8B1] shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line-sm">
+          <Search className="w-4 h-4 text-fg-secondary shrink-0" />
           <input
             ref={inputRef}
             autoFocus
@@ -169,16 +184,16 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Type a command or jump to a view..."
-            className="w-full bg-transparent text-[14px] text-[#F3F6F8] placeholder-[#66757F] focus:outline-none"
+            className="w-full bg-transparent text-[14px] text-fg placeholder:text-fg-muted focus:outline-none"
           />
-          <kbd className="text-[11px] px-2 py-0.5 rounded-md bg-white/[0.08] text-[#9BA8B1] border border-white/[0.12]">
+          <kbd className="text-[11px] px-2 py-0.5 rounded-md bg-tint-md text-fg-secondary border border-line-sm">
             Esc
           </kbd>
         </div>
 
         <div className="max-h-[360px] flow-scroll p-2">
           {items.length === 0 ? (
-            <div className="py-8 text-center text-[13px] text-[#8D9A9E]">No matching commands</div>
+            <div className="py-8 text-center text-[13px] text-fg-secondary">No matching commands</div>
           ) : (
             items.map((item, idx) => (
               <button
@@ -190,14 +205,14 @@ export function CommandPalette({
                   onClose();
                 }}
                 className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-left text-[13px] transition-colors cursor-pointer ${
-                  idx === activeIdx ? 'bg-[#10B981]/16 text-[#EEF2F3]' : 'text-[#C8D3D6] hover:bg-white/[0.04]'
+                  idx === activeIdx ? 'bg-[#10B981]/16 text-fg' : 'text-fg-body hover:bg-tint-sm'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   {item.icon}
                   <span className="truncate">{item.label}</span>
                 </span>
-                <span className="text-[11px] text-[#8D9A9E] shrink-0">{item.hint ?? item.group}</span>
+                <span className="text-[11px] text-fg-secondary shrink-0">{item.hint ?? item.group}</span>
               </button>
             ))
           )}

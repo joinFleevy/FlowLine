@@ -21,12 +21,12 @@ function renderSimpleMarkdown(text: string) {
     if (!trimmed) return <div key={i} className="h-2" />;
     const parts = trimmed.split(/(\*\*[^*]+\*\*)/g).map((seg, j) => {
       if (seg.startsWith('**') && seg.endsWith('**')) {
-        return <strong key={j} className="font-semibold text-[#EDF2F4]">{seg.slice(2, -2)}</strong>;
+        return <strong key={j} className="font-semibold text-fg">{seg.slice(2, -2)}</strong>;
       }
       return <span key={j}>{seg}</span>;
     });
     return (
-      <p key={i} className="text-[13px] leading-relaxed text-[#C8D3D6]">
+      <p key={i} className="text-[13px] leading-relaxed text-fg-body">
         {parts}
       </p>
     );
@@ -103,8 +103,8 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
   return (
     <div className="max-w-[980px] mx-auto h-full flex flex-col gap-5 min-h-0">
       {!hasKey && (
-        <div className="panel-surface p-4 border-[#FBBF24]/25 bg-[#FBBF24]/8 flex items-center justify-between gap-4">
-          <p className="text-[13px] text-[#FDE68A]">
+        <div className="panel-surface p-4 border-[#FBBF24]/25 bg-[#FBBF24]/10 flex items-center justify-between gap-4">
+          <p className="text-[13px] text-warn-soft">
             Add your OpenRouter API key in Settings to generate daily summaries and chat with your history.
           </p>
           <button
@@ -118,7 +118,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
       )}
 
       {error && (
-        <div className="panel-surface px-4 py-3 border-[#F87171]/30 bg-[#F87171]/10 text-[13px] text-[#FCA5A5]">
+        <div className="panel-surface px-4 py-3 border-[#F87171]/30 bg-[#F87171]/10 text-[13px] text-danger-soft">
           {error}
         </div>
       )}
@@ -127,11 +127,11 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-4 h-4 text-[#10B981]" />
-            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">
+            <h2 className="text-[14px] font-semibold text-fg">
               Daily Review · {formatDayLabel(day)}
             </h2>
             {summary && (
-              <span className="text-[11px] text-[#5C6B73] tabular-nums">
+              <span className="text-[11px] text-fg-muted tabular-nums">
                 {formatTimeOfDay(summary.generated_at)} · {summary.model}
               </span>
             )}
@@ -140,7 +140,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
             type="button"
             disabled={genLoading || !hasKey}
             onClick={handleGenerateSummary}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#10B981]/15 hover:bg-[#10B981]/24 disabled:opacity-40 text-[#34D399] text-[12px] font-medium cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#10B981]/15 hover:bg-[#10B981]/24 disabled:opacity-40 text-emerald-accent text-[12px] font-medium cursor-pointer"
           >
             {genLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {summary ? 'Refresh' : 'Generate review'}
@@ -150,20 +150,20 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
         {summary ? (
           <div className="flex flex-col gap-1">{renderSimpleMarkdown(summary.summary_md)}</div>
         ) : (
-          <p className="text-[13px] text-[#8A99A0]">
-            Click <strong className="text-[#EDF2F4] font-medium">Generate review</strong> for a plain-English summary of {formatDayLabel(day).toLowerCase()} using <code className="text-[#34D399]">{model}</code>.
+          <p className="text-[13px] text-fg-secondary">
+            Click <strong className="text-fg font-medium">Generate review</strong> for a plain-English summary of {formatDayLabel(day).toLowerCase()} using <code className="text-emerald-accent">{model}</code>.
           </p>
         )}
       </div>
 
       <div className="panel-surface flex-1 flex flex-col overflow-hidden min-h-[320px]">
-        <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between">
-          <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Ask your history</h2>
+        <div className="px-5 py-3 border-b border-line-xs flex items-center justify-between">
+          <h2 className="text-[14px] font-semibold text-fg">Ask your history</h2>
           {messages.length > 0 && (
             <button
               type="button"
               onClick={handleClear}
-              className="flex items-center gap-1.5 text-[12px] text-[#8A99A0] hover:text-[#F87171] cursor-pointer"
+              className="flex items-center gap-1.5 text-[12px] text-fg-secondary hover:text-danger-accent cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Clear chat
@@ -174,7 +174,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
         <div className="flex-1 flow-scroll p-5 flex flex-col gap-3">
           {messages.length === 0 ? (
             <div className="flex flex-col gap-3 my-auto items-center text-center max-w-[520px] mx-auto">
-              <p className="text-[13px] text-[#8A99A0]">
+              <p className="text-[13px] text-fg-secondary">
                 Ask anything about your tracked apps, YouTube videos, chats, Focus Score, or peak hours over the last 7 days.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
@@ -197,8 +197,8 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
                 key={m.id}
                 className={`max-w-[82%] rounded-2xl px-4 py-3 ${
                   m.role === 'user'
-                    ? 'self-end bg-[#10B981]/18 border border-[#34D399]/30 text-[#F3F6F8] text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-                    : 'self-start bg-white/[0.055] border border-white/[0.1]'
+                    ? 'self-end bg-[#10B981]/18 border border-[#34D399]/30 text-fg text-[13px] shadow-[inset_0_1px_0_var(--specular-subtle)]'
+                    : 'self-start bg-tint-sm border border-line-sm'
                 }`}
               >
                 {m.role === 'user' ? m.content : <div className="flex flex-col gap-1">{renderSimpleMarkdown(m.content)}</div>}
@@ -206,7 +206,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
             ))
           )}
           {chatLoading && (
-            <div className="self-start flex items-center gap-2 text-[12px] text-[#8A99A0] px-2">
+            <div className="self-start flex items-center gap-2 text-[12px] text-fg-secondary px-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#10B981]" />
               Thinking...
             </div>
@@ -219,7 +219,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
             e.preventDefault();
             void handleSend();
           }}
-          className="p-3.5 border-t border-white/[0.06] flex items-center gap-2.5"
+          className="p-3.5 border-t border-line-xs flex items-center gap-2.5"
         >
           <input
             type="text"
@@ -227,7 +227,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
             onChange={(e) => setInput(e.target.value)}
             disabled={!hasKey || chatLoading}
             placeholder="Ask about your day, distracting apps, or best focus hours..."
-            className="glass-input flex-1 px-3.5 py-2.5 rounded-xl text-[13px] placeholder-[#66757F] disabled:opacity-50"
+            className="glass-input flex-1 px-3.5 py-2.5 rounded-xl text-[13px] placeholder:text-fg-muted disabled:opacity-50"
           />
           <button
             type="submit"
