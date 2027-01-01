@@ -188,7 +188,7 @@ export function AppShell() {
           key={id}
           type="button"
           onClick={() => setView(id)}
-          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all cursor-pointer ${
+          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
             active
               ? 'glass-nav-active'
               : 'text-fg-secondary hover:text-fg hover:bg-tint-sm'
@@ -204,7 +204,7 @@ export function AppShell() {
   return (
     <div className="flex h-screen w-screen overflow-hidden glass-app-shell text-fg">
       <aside
-        className="shrink-0 flex flex-col glass-sidebar transition-[width] duration-200"
+        className="shrink-0 flex flex-col glass-sidebar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{ width: collapsed ? 64 : 216 }}
       >
         <div className="h-14 px-3.5 flex items-center justify-between border-b border-line-xs pill-drag">
@@ -383,51 +383,53 @@ export function AppShell() {
         </header>
 
         <main className={view === 'notes' ? 'flex-1 overflow-hidden min-h-0' : 'flex-1 flow-scroll px-7 py-6'}>
-          {view === 'home' && (
-            <HomeView
-              day={selectedDay}
-              live={live}
-              refreshTick={refreshTick}
-              onRefresh={bumpRefresh}
-              onStartBreak={handleStartBreak}
-              onOpenMorningPlan={() => setMorningPlanOpen(true)}
-              onOpenWrapUp={() => setWrapUpOpen(true)}
-              onNavigate={(v) => setView(v as ViewId)}
-            />
-          )}
-          {view === 'timeline' && (
-            <TimelineView
-              day={selectedDay}
-              rolloverHour={live?.day_rollover_hour ?? 5}
-              refreshTick={refreshTick}
-              onRefresh={bumpRefresh}
-            />
-          )}
-          {view === 'focus' && (
-            <FocusView
-              live={live}
-              refreshTick={refreshTick}
-              onRefresh={bumpRefresh}
-              onStartFocus={handleStartFocus}
-              onStartBreak={handleStartBreak}
-              onEndSession={handleEndSession}
-            />
-          )}
-          {view === 'notes' && (
-            <Suspense fallback={null}>
-              <NotesView onRefresh={bumpRefresh} />
-            </Suspense>
-          )}
-          {view === 'reports' && (
-            <Suspense fallback={null}>
-              <ReportsView anchorDay={selectedDay} refreshTick={refreshTick} />
-            </Suspense>
-          )}
-          {view === 'assistant' && (
-            <AssistantView day={selectedDay} todayKey={todayKey} onNavigate={(v) => setView(v as ViewId)} />
-          )}
-          {view === 'rules' && <RulesView refreshTick={refreshTick} onRefresh={bumpRefresh} />}
-          {view === 'settings' && <SettingsView onRefresh={bumpRefresh} />}
+          <div key={view} className={view === 'notes' ? 'h-full view-enter' : 'view-enter'}>
+            {view === 'home' && (
+              <HomeView
+                day={selectedDay}
+                live={live}
+                refreshTick={refreshTick}
+                onRefresh={bumpRefresh}
+                onStartBreak={handleStartBreak}
+                onOpenMorningPlan={() => setMorningPlanOpen(true)}
+                onOpenWrapUp={() => setWrapUpOpen(true)}
+                onNavigate={(v) => setView(v as ViewId)}
+              />
+            )}
+            {view === 'timeline' && (
+              <TimelineView
+                day={selectedDay}
+                rolloverHour={live?.day_rollover_hour ?? 5}
+                refreshTick={refreshTick}
+                onRefresh={bumpRefresh}
+              />
+            )}
+            {view === 'focus' && (
+              <FocusView
+                live={live}
+                refreshTick={refreshTick}
+                onRefresh={bumpRefresh}
+                onStartFocus={handleStartFocus}
+                onStartBreak={handleStartBreak}
+                onEndSession={handleEndSession}
+              />
+            )}
+            {view === 'notes' && (
+              <Suspense fallback={null}>
+                <NotesView onRefresh={bumpRefresh} />
+              </Suspense>
+            )}
+            {view === 'reports' && (
+              <Suspense fallback={null}>
+                <ReportsView anchorDay={selectedDay} refreshTick={refreshTick} />
+              </Suspense>
+            )}
+            {view === 'assistant' && (
+              <AssistantView day={selectedDay} todayKey={todayKey} onNavigate={(v) => setView(v as ViewId)} />
+            )}
+            {view === 'rules' && <RulesView refreshTick={refreshTick} onRefresh={bumpRefresh} />}
+            {view === 'settings' && <SettingsView onRefresh={bumpRefresh} />}
+          </div>
         </main>
       </div>
 

@@ -122,10 +122,13 @@ function getRendererUrl(hashRoute = ''): string {
   return `file://${indexHtml.replace(/\\/g, '/')}?theme=${resolved}${hashRoute ? `#${hashRoute}` : ''}`;
 }
 
+const PILL_PAD = 12;
+const PILL_COLLAPSED_H = 44;
+
 function pillSizeForMode(mode: PillMode): { width: number; height: number } {
-  if (mode === 'minimal') return { width: 64, height: 64 };
-  if (mode === 'work') return { width: 256, height: 64 };
-  return { width: 320, height: 64 };
+  if (mode === 'minimal') return { width: 44 + PILL_PAD * 2, height: PILL_COLLAPSED_H + PILL_PAD * 2 };
+  if (mode === 'work') return { width: 256 + PILL_PAD * 2, height: PILL_COLLAPSED_H + PILL_PAD * 2 };
+  return { width: 272 + PILL_PAD * 2, height: PILL_COLLAPSED_H + PILL_PAD * 2 };
 }
 
 function createMainWindow(): BrowserWindow {
@@ -220,21 +223,20 @@ function createPillWindow(): BrowserWindow {
     y: pos.y,
     title: 'Flowline — Pill',
     frame: false,
-    transparent: false,
+    transparent: true,
     alwaysOnTop: true,
-    resizable: true,
+    resizable: false,
     maximizable: false,
     minimizable: false,
     fullscreenable: false,
     thickFrame: false,
-    roundedCorners: true,
+    roundedCorners: false,
     autoHideMenuBar: true,
     skipTaskbar: true,
     focusable: true,
-    hasShadow: true,
+    hasShadow: false,
     show: false,
     backgroundColor: '#00000000',
-    backgroundMaterial: 'acrylic',
     webPreferences: {
       preload: getPreloadPath(),
       contextIsolation: true,
@@ -247,33 +249,33 @@ function createPillWindow(): BrowserWindow {
   win.setMenuBarVisibility(false);
   win.setAlwaysOnTop(true, 'screen-saver');
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
+  tracker?.registerOwnWindow(hwnd);
   win.on('blur', () => {
     pillInputFocused = false;
     if (!win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
   });
-  win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
+  win.on('closed', () => tracker?.unregisterOwnWindow(hwnd));
   win.loadURL(getRendererUrl('/pill'));
 
   win.once('ready-to-show', () => {
-    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
     setTimeout(() => {
       if (!win.isDestroyed() && db.getSettings().pill_visible) {
         win.showInactive();
         win.setAlwaysOnTop(true, 'screen-saver');
         startPillHoverLoop();
       }
-    }, 80);
+    }, 60);
   });
   return win;
 }
 
 let pillSaveTimer: NodeJS.Timeout | null = null;
+let pillCollapseTimer: NodeJS.Timeout | null = null;
 let pillExpanded = false;
 let pillCollapsedBounds: { x: number; y: number; width: number; height: number } | null = null;
 let pillExpandDirection: 'down' | 'up' = 'down';
 let pillDynamicWidth: number | null = null;
-let pillDesiredExpandedH = 220;
+let pillDesiredExpandedH = 210;
 let pillInputFocused = false;
 let pillHoverLoopTimer: NodeJS.Timeout | null = null;
 let pillInsideTicks = 0;
@@ -284,6 +286,10 @@ function stopPillHoverLoop(): void {
   if (pillHoverLoopTimer) {
     clearInterval(pillHoverLoopTimer);
     pillHoverLoopTimer = null;
+  }
+  if (pillCollapseTimer) {
+    clearTimeout(pillCollapseTimer);
+    pillCollapseTimer = null;
   }
   pillInsideTicks = 0;
   pillOutsideTicks = 0;
@@ -317,19 +323,30 @@ function setPillExpandedState(expanded: boolean): void {
   if (!pillWindow || pillWindow.isDestroyed()) return;
   const settings = db.getSettings();
   const baseSize = pillSizeForMode(settings.pill_mode);
-  const targetCollapsedW = settings.pill_mode === 'minimal' ? baseSize.width : (pillDynamicWidth ?? baseSize.width);
+  const targetCollapsedW =
+    settings.pill_mode === 'minimal'
+      ? baseSize.width
+      : pillDynamicWidth !== null
+        ? pillDynamicWidth + PILL_PAD * 2
+        : baseSize.width;
 
   if (expanded) {
-    if (!pillExpanded) {
+    if (pillCollapseTimer) {
+      clearTimeout(pillCollapseTimer);
+      pillCollapseTimer = null;
+    }
+    if (!pillExpanded && !pillCollapsedBounds) {
       const cur = pillWindow.getBounds();
       pillCollapsedBounds = { x: cur.x, y: cur.y, width: targetCollapsedW, height: baseSize.height };
     }
     const anchor = pillCollapsedBounds ?? pillWindow.getBounds();
     const { workArea } = screen.getDisplayMatching(anchor);
-    const expandedW = Math.max(296, targetCollapsedW);
-    const expandedH = Math.max(140, Math.min(420, Math.round(pillDesiredExpandedH)));
+    const expandedInnerW = Math.max(296, targetCollapsedW - PILL_PAD * 2);
+    const expandedInnerH = Math.max(128, Math.min(410, Math.round(pillDesiredExpandedH)));
+    const expandedW = expandedInnerW + PILL_PAD * 2;
+    const expandedH = expandedInnerH + PILL_PAD * 2;
 
-    const fitsBelow = anchor.y + expandedH <= workArea.y + workArea.height - 8;
+    const fitsBelow = anchor.y + expandedH <= workArea.y + workArea.height - 4;
     const direction: 'down' | 'up' = fitsBelow ? 'down' : 'up';
     const rawY = direction === 'down' ? anchor.y : anchor.y + anchor.height - expandedH;
     const clamped = clampToWorkArea(anchor.x, rawY, expandedW, expandedH);
@@ -347,16 +364,27 @@ function setPillExpandedState(expanded: boolean): void {
   pillInputFocused = false;
   const restore = pillCollapsedBounds ?? pillWindow.getBounds();
   const clamped = clampToWorkArea(restore.x, restore.y, targetCollapsedW, baseSize.height);
-  setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: targetCollapsedW, height: baseSize.height });
-  pillCollapsedBounds = null;
-  if (wasExpanded) emitPillState();
+  if (wasExpanded) {
+    emitPillState();
+    if (pillCollapseTimer) clearTimeout(pillCollapseTimer);
+    pillCollapseTimer = setTimeout(() => {
+      pillCollapseTimer = null;
+      if (!pillExpanded && pillWindow && !pillWindow.isDestroyed()) {
+        setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: targetCollapsedW, height: baseSize.height });
+        pillCollapsedBounds = null;
+      }
+    }, 230);
+  } else if (!pillCollapseTimer) {
+    setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: targetCollapsedW, height: baseSize.height });
+    pillCollapsedBounds = null;
+  }
 }
 
 function startPillHoverLoop(): void {
   stopPillHoverLoop();
   pillHoverLoopTimer = setInterval(() => {
     if (!pillWindow || pillWindow.isDestroyed() || !pillWindow.isVisible()) return;
-    if (Date.now() - pillLastDragTs < 400) {
+    if (Date.now() - pillLastDragTs < 360) {
       pillInsideTicks = 0;
       pillOutsideTicks = 0;
       return;
@@ -366,7 +394,13 @@ function startPillHoverLoop(): void {
     const b = pillWindow.getBounds();
 
     if (!pillExpanded) {
-      const inside = pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
+      // Hit-test the actual capsule inside the transparent shadow gutter
+      const inset = PILL_PAD - 2;
+      const inside =
+        pt.x >= b.x + inset &&
+        pt.x <= b.x + b.width - inset &&
+        pt.y >= b.y + inset &&
+        pt.y <= b.y + b.height - inset;
       if (inside) {
         pillInsideTicks += 1;
         pillOutsideTicks = 0;
@@ -380,17 +414,16 @@ function startPillHoverLoop(): void {
       return;
     }
 
-    // Expanded: stay open while typing in input or while cursor is anywhere inside expanded box (+8px cushion)
+    // Expanded: stay open while typing in input or while cursor is inside expanded card
     if (pillInputFocused) {
       pillOutsideTicks = 0;
       return;
     }
-    const pad = 8;
     const insideExpanded =
-      pt.x >= b.x - pad &&
-      pt.x <= b.x + b.width + pad &&
-      pt.y >= b.y - pad &&
-      pt.y <= b.y + b.height + pad;
+      pt.x >= b.x &&
+      pt.x <= b.x + b.width &&
+      pt.y >= b.y &&
+      pt.y <= b.y + b.height;
 
     if (insideExpanded) {
       pillOutsideTicks = 0;
@@ -401,7 +434,7 @@ function startPillHoverLoop(): void {
         setPillExpandedState(false);
       }
     }
-  }, 80);
+  }, 75);
 }
 
 function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
@@ -821,8 +854,8 @@ function registerIpc(): void {
     }, 250);
   });
   ipcMain.handle('flowline:set-pill-metrics', (_e, metrics: { width: number; expandedHeight: number }) => {
-    const nextW = Math.max(264, Math.min(410, Math.round(metrics.width)));
-    const nextH = Math.max(140, Math.min(420, Math.round(metrics.expandedHeight)));
+    const nextW = Math.max(248, Math.min(396, Math.round(metrics.width)));
+    const nextH = Math.max(128, Math.min(410, Math.round(metrics.expandedHeight)));
     const changed = pillDynamicWidth !== nextW || pillDesiredExpandedH !== nextH;
     pillDynamicWidth = nextW;
     pillDesiredExpandedH = nextH;
@@ -1218,7 +1251,7 @@ app.whenReady().then(() => {
     tracker.registerGlassWindow(getWin32Hwnd(mainWindow), { rounded: true, backdrop: 3, dark: isDarkInit });
   }
   if (pillWindow && !pillWindow.isDestroyed()) {
-    tracker.registerGlassWindow(getWin32Hwnd(pillWindow), { rounded: true, backdrop: 3, dark: isDarkInit });
+    tracker.registerOwnWindow(getWin32Hwnd(pillWindow));
   }
 }).catch((err) => {
   console.error('[Flowline] Fatal startup error:', err);

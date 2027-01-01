@@ -159,20 +159,85 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ===== Smooth Spring Motion Primitives ===== */
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fl-view-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fl-modal-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fl-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fl-dot-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.view-enter {
+  animation: fl-view-enter 200ms var(--ease-spring) both;
+}
+
+.pill-dot-ring {
+  animation: fl-dot-pulse 2.2s var(--ease-spring) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter,
+  .glass-modal,
+  .pill-dot-ring {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ===== Apple Liquid Glass Surfaces (Dark) ===== */
 .glass-app-shell {
   background:
     radial-gradient(ellipse 65% 48% at 10% -6%, rgba(16, 185, 129, 0.085), transparent 62%),
     radial-gradient(ellipse 55% 45% at 92% 106%, rgba(96, 165, 250, 0.065), transparent 60%),
     radial-gradient(ellipse 40% 35% at 52% 45%, rgba(255, 255, 255, 0.02), transparent 70%),
-    rgba(10, 14, 18, 0.66);
+    rgba(10, 14, 18, 0.68);
 }
 
 .glass-sidebar {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.022) 100%),
-    rgba(12, 16, 21, 0.5);
-  backdrop-filter: blur(28px) saturate(185%);
+    rgba(12, 16, 21, 0.56);
   border-right: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.03);
 }
@@ -180,8 +245,7 @@
 .glass-header {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.015) 100%),
-    rgba(12, 16, 21, 0.42);
-  backdrop-filter: blur(24px) saturate(185%);
+    rgba(12, 16, 21, 0.48);
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -197,10 +261,10 @@
 .panel-surface {
   background:
     linear-gradient(165deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.048) 100%),
-    rgba(18, 23, 28, 0.48);
-  backdrop-filter: blur(28px) saturate(185%);
+    rgba(18, 23, 28, 0.56);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 20px;
+  contain: layout style;
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
@@ -209,34 +273,40 @@
 
 .glass-tray {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.045) 26%, rgba(255, 255, 255, 0.024) 100%),
-    rgba(18, 22, 27, 0.52);
-  backdrop-filter: blur(36px) saturate(190%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.045) 28%, rgba(255, 255, 255, 0.022) 100%),
+    rgba(16, 20, 26, 0.86);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 0 0 rgba(255, 255, 255, 0.07),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 8px 24px -6px rgba(0, 0, 0, 0.58),
+    0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .glass-tray-focus {
   box-shadow:
-    inset 0 1px 0 rgba(167, 243, 208, 0.42),
-    inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+    inset 0 1px 0 rgba(167, 243, 208, 0.38),
+    inset 0 0 0 1px rgba(52, 211, 153, 0.4),
+    0 8px 24px -6px rgba(0, 0, 0, 0.58),
+    0 0 16px -4px rgba(16, 185, 129, 0.28);
 }
 
 .glass-tray-distracted {
   box-shadow:
-    inset 0 1px 0 rgba(254, 202, 202, 0.36),
-    inset 0 0 0 1px rgba(248, 113, 113, 0.36);
+    inset 0 1px 0 rgba(254, 202, 202, 0.34),
+    inset 0 0 0 1px rgba(248, 113, 113, 0.42),
+    0 8px 24px -6px rgba(0, 0, 0, 0.58),
+    0 0 16px -4px rgba(248, 113, 113, 0.28);
 }
 
 .glass-modal {
   background:
     linear-gradient(168deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.038) 38%, rgba(255, 255, 255, 0.055) 100%),
-    rgba(16, 21, 27, 0.72);
-  backdrop-filter: blur(40px) saturate(195%);
+    rgba(16, 21, 27, 0.84);
+  backdrop-filter: blur(18px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 24px;
+  animation: fl-modal-enter 200ms var(--ease-spring) both;
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
     inset 0 -1px 0 0 rgba(255, 255, 255, 0.06),
@@ -382,25 +452,30 @@
 
 :root[data-theme='light'] .glass-tray {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.76) 42%, rgba(241, 245, 249, 0.74) 100%),
-    rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(36px) saturate(190%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 48%, rgba(241, 245, 249, 0.9) 100%),
+    rgba(255, 255, 255, 0.88);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
+    inset 0 1px 0 0 #FFFFFF,
     inset 0 -1px 0 0 rgba(15, 23, 42, 0.06),
-    inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+    inset 0 0 0 1px rgba(15, 23, 42, 0.12),
+    0 8px 24px -6px rgba(15, 23, 42, 0.22),
+    0 2px 6px rgba(15, 23, 42, 0.1);
 }
 
 :root[data-theme='light'] .glass-tray-focus {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 0 0 1.5px rgba(5, 150, 105, 0.45);
+    inset 0 1px 0 #FFFFFF,
+    inset 0 0 0 1.5px rgba(5, 150, 105, 0.45),
+    0 8px 24px -6px rgba(15, 23, 42, 0.2),
+    0 0 16px -4px rgba(5, 150, 105, 0.24);
 }
 
 :root[data-theme='light'] .glass-tray-distracted {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 0 0 1.5px rgba(220, 38, 38, 0.45);
+    inset 0 1px 0 #FFFFFF,
+    inset 0 0 0 1.5px rgba(220, 38, 38, 0.45),
+    0 8px 24px -6px rgba(15, 23, 42, 0.2),
+    0 0 16px -4px rgba(220, 38, 38, 0.22);
 }
 
 :root[data-theme='light'] .glass-modal {
@@ -506,7 +581,8 @@ dialog:modal {
 
 dialog::backdrop {
   background: rgba(5, 8, 12, 0.52);
-  backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(130%);
+  animation: fl-backdrop-enter 160ms ease-out both;
   overflow: hidden;
   overscroll-behavior: contain;
 }
