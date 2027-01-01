@@ -24,10 +24,19 @@ export function isIgnoredShellApp(appName: string): boolean {
   return IGNORED_SHELL_APPS.has((appName || '').trim().toLowerCase());
 }
 
-export function isInternalFlowlineWindow(appName: string, windowTitle: string): boolean {
+export function isInternalFlowlineWindow(
+  appName: string,
+  windowTitle: string,
+  opts?: { pid?: number; ownPid?: number; hwnd?: number; ownHwnds?: Set<number> },
+): boolean {
+  if (opts?.ownPid && opts.pid && opts.pid === opts.ownPid) return true;
+  if (opts?.ownHwnds && opts.hwnd && opts.ownHwnds.has(opts.hwnd)) return true;
   const app = (appName || '').trim().toLowerCase();
   if (app === 'flowline.exe') return true;
-  if (app === 'electron.exe' && (windowTitle || '').trim().toLowerCase() === 'flowline') return true;
+  if (app === 'electron.exe') {
+    const t = (windowTitle || '').trim().toLowerCase();
+    if (t === 'flowline' || t.startsWith('flowline —') || t.startsWith('flowline -')) return true;
+  }
   return false;
 }
 
@@ -124,19 +133,21 @@ export function countSwitchesInWindow(switchTimestamps: number[], nowTs: number,
   return count;
 }
 
-export function localDayKey(ts: number): string {
-  const d = new Date(ts);
+export function localDayKey(ts: number, rolloverHour = 0): string {
+  const h = Math.max(0, Math.min(12, Math.floor(rolloverHour || 0)));
+  const d = new Date(ts - h * 3_600_000);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
 
-export function dayRangeBounds(dayKey: string): { startTs: number; endTs: number } {
+export function dayRangeBounds(dayKey: string, rolloverHour = 0): { startTs: number; endTs: number } {
+  const h = Math.max(0, Math.min(12, Math.floor(rolloverHour || 0)));
   const [y, m, d] = dayKey.split('-').map(Number);
-  const start = new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
-  const end = new Date(y, (m || 1) - 1, d || 1, 23, 59, 59, 999);
-  return { startTs: start.getTime(), endTs: end.getTime() };
+  const start = new Date(y, (m || 1) - 1, d || 1, h, 0, 0, 0);
+  const nextStart = new Date(y, (m || 1) - 1, (d || 1) + 1, h, 0, 0, 0);
+  return { startTs: start.getTime(), endTs: nextStart.getTime() - 1 };
 }
 
 export function shiftDayKey(dayKey: string, deltaDays: number): string {

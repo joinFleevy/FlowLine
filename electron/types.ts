@@ -162,15 +162,85 @@ export interface DailyPriority {
   subtasks: PrioritySubtask[];
 }
 
+export interface ProjectItem {
+  id: number;
+  name: string;
+  color: string;
+  patterns: string[];
+  is_work: number;
+  created_at: number;
+}
+
+export interface UpsertProjectInput {
+  id?: number;
+  name: string;
+  color?: string;
+  patterns: string[];
+  is_work?: number;
+}
+
+export interface ProjectBreakdownItem {
+  project_id: number;
+  name: string;
+  color: string;
+  total_ms: number;
+  pct: number;
+}
+
+export interface QuickFiller {
+  id: number;
+  title: string;
+  is_done: number;
+  position: number;
+  created_at: number;
+  completed_at: number | null;
+}
+
+export interface WrapUpRecord {
+  day: string;
+  focus_score: number | null;
+  priorities_done: number;
+  priorities_total: number;
+  biggest_leak: string | null;
+  ai_suggestion: string | null;
+  tomorrow_planned: number;
+  completed_at: number;
+}
+
+export interface ChronotypeSummary {
+  peak_window: { start_hour: number; end_hour: number; focus_min: number } | null;
+  cliff_window: { start_hour: number; end_hour: number; distraction_min: number } | null;
+  advice: string;
+}
+
+export interface DataInfo {
+  db_path: string;
+  data_dir: string;
+  is_packaged: boolean;
+}
+
 export interface AppSettings {
   daily_target_min: number;
   workdays: number[];
   work_start_hour: number;
   work_end_hour: number;
+  day_rollover_hour: number;
   auto_guard_work_hours: boolean;
+  auto_detect_games: boolean;
   morning_plan_enabled: boolean;
   day_off_date: string | null;
   morning_plan_dismissed_day: string | null;
+  eod_wrapup_enabled: boolean;
+  eod_wrapup_dismissed_day: string | null;
+  comms_batching_enabled: boolean;
+  comms_window_every_min: number;
+  comms_window_duration_min: number;
+  comms_microcheck_enabled: boolean;
+  comms_microcheck_threshold: number;
+  wind_down_enabled: boolean;
+  wind_down_hour: number;
+  wind_down_block_distractions: boolean;
+  quick_capture_shortcut: string;
   auto_focus_ratio: number;
   auto_focus_min_sec: number;
   idle_threshold_sec: number;
@@ -191,6 +261,13 @@ export interface AppSettings {
   openrouter_api_key: string;
   openrouter_model: string;
   ai_context_classifier: boolean;
+  telegram_bot_token: string;
+  telegram_chat_id: string;
+  telegram_daily_enabled: boolean;
+  telegram_daily_hour: number;
+  telegram_last_sent_day: string | null;
+  webhook_url: string;
+  onboarding_completed: boolean;
 }
 
 export interface AiSummary {
@@ -242,18 +319,23 @@ export interface WatcherEvent {
   type: 'activity' | 'idle' | 'heartbeat' | 'error' | 'pong';
   ts: number;
   hwnd?: number;
+  pid?: number;
   app_name?: string;
   exe_path?: string;
   window_title?: string;
   url?: string | null;
   domain?: string | null;
   is_incognito?: boolean;
+  is_fullscreen?: boolean;
   idle_ms?: number;
   message?: string;
 }
 
 export interface LiveState {
   ts: number;
+  current_day: string;
+  day_rollover_hour: number;
+  daily_target_min: number;
   status: 'focus' | 'break' | 'meeting' | 'distracted' | 'idle' | 'neutral';
   current_app: string;
   current_domain: string | null;
@@ -261,6 +343,7 @@ export interface LiveState {
   current_category_name: string;
   current_category_color: string;
   current_mode: ActivityMode;
+  current_project: { id: number; name: string; color: string } | null;
   active_session: Session | null;
   time_since_break_ms: number;
   switches_5m: number;
@@ -272,6 +355,7 @@ export interface LiveState {
   blocker_disabled_for_session: boolean;
   watcher_connected: boolean;
   in_work_hours: boolean;
+  in_wind_down: boolean;
   guard_active: boolean;
   is_day_off: boolean;
   active_priority: DailyPriority | null;
@@ -280,7 +364,12 @@ export interface LiveState {
   priorities_total_count: number;
   earned_pass_min: number;
   morning_plan_due: boolean;
+  wrap_up_due: boolean;
+  onboarding_due: boolean;
   active_work_pass: { target: string; remaining_sec: number } | null;
+  comms_window: { active: boolean; remaining_sec: number; next_in_min: number } | null;
+  comms_radar_count_15m: number;
+  quick_fillers: QuickFiller[];
 }
 
 export interface BlockerPrompt {
@@ -294,6 +383,9 @@ export interface BlockerPrompt {
   hard_mode: boolean;
   is_dual_use: boolean;
   session_id: number | null;
+  next_filler?: { id: number; title: string } | null;
+  comms_next_window_min?: number | null;
+  reason_banner?: string | null;
 }
 
 export interface BreakPrompt {
@@ -409,6 +501,8 @@ export interface ReportData {
     total_ms: number;
     pct: number;
   }>;
+  project_breakdown: ProjectBreakdownItem[];
+  chronotype: ChronotypeSummary;
   peak_hours: Array<{
     hour: number;
     focus_min: number;
@@ -459,7 +553,7 @@ export interface FlowlineApi {
   showDashboard: () => Promise<void>;
   showPillMenu: () => Promise<void>;
   respondBlocker: (
-    choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+    choice: 'back_to_work' | 'do_filler' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
     waitedSec: number,
   ) => Promise<void>;
   setContextOverride: (input: {
@@ -505,9 +599,27 @@ export interface FlowlineApi {
   deleteNote: (id: number) => Promise<void>;
   sendNoteToMission: (noteId: number, day?: string) => Promise<DailyPriority | null>;
   toggleDayOff: (day?: string) => Promise<boolean>;
+  getProjects: () => Promise<ProjectItem[]>;
+  upsertProject: (input: UpsertProjectInput) => Promise<ProjectItem>;
+  deleteProject: (id: number) => Promise<void>;
+  getQuickFillers: () => Promise<QuickFiller[]>;
+  addQuickFiller: (title: string) => Promise<QuickFiller[]>;
+  toggleQuickFiller: (id: number) => Promise<QuickFiller[]>;
+  deleteQuickFiller: (id: number) => Promise<QuickFiller[]>;
+  clearDoneFillers: () => Promise<QuickFiller[]>;
+  getWrapUp: (day: string) => Promise<WrapUpRecord | null>;
+  completeWrapUp: (input: { day: string; tomorrow_titles: string[]; ai_suggestion?: string | null }) => Promise<WrapUpRecord>;
+  dismissWrapUp: (day: string) => Promise<void>;
+  generateWrapUpSuggestion: (day: string) => Promise<string>;
+  submitQuickCapture: (dest: 'filler' | 'priority' | 'note', text: string) => Promise<{ ok: boolean; error?: string }>;
+  closeQuickCapture: () => Promise<void>;
+  sendTestScorecard: (day?: string) => Promise<{ ok: boolean; telegram?: string; webhook?: string; error?: string }>;
+  getDataInfo: () => Promise<DataInfo>;
+  openDataFolder: () => Promise<void>;
   onLiveState: (cb: (state: LiveState) => void) => () => void;
   onBlockerPrompt: (cb: (prompt: BlockerPrompt | null) => void) => () => void;
   onBreakPrompt: (cb: (prompt: BreakPrompt | null) => void) => () => void;
   onNavigate: (cb: (view: string) => void) => () => void;
-  onPillState: (cb: (state: { expanded: boolean; direction: 'down' | 'up' }) => void) => () => void;
+  onPillState: (cb: (state: { expanded: boolean; direction: 'down' | 'up'; tab?: 'subtasks' | 'fillers' }) => void) => () => void;
+  onOpenWrapUp: (cb: () => void) => () => void;
 }

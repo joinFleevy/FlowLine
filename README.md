@@ -1,27 +1,29 @@
 # Flowline
 
-A free, local-first automatic time tracker, distraction blocker, and AI productivity coach for Windows.
+A free, local-first automatic time tracker, context-aware distraction blocker, and AI focus coach for Windows.
 
 ## Features
-- **Automatic Windows Tracking:** Lightweight Python 3.12 Win32 sidecar reads active windows, idle time, and Chromium URLs (Chrome, Edge, Brave, Opera, Vivaldi) with zero browser extensions.
-- **Granular Activity Reports:** Cleans window titles to surface exact videos watched, chats messaged, and expandable per-app drill-downs across Day, Week, and Month views.
-- **Focus Score & Live Timeline:** Honest 0–100 Focus Score (weighted across focus ratio, streak depth, context switches, and distraction leakage) plus a 24h dual-track timeline.
-- **Focus Mode & Urge-Surfing Blocker:** Custom timers, grace threshold, 10-second urge-surfing override lock, optional hard auto-minimize, and passive 15-minute distraction-spiral alerts.
-- **AI Coach (OpenRouter):** Bring your own OpenRouter key in **Settings → AI Coach** for daily summaries and natural-language chat over your tracked history.
-- **Calendar Sync (Google & Outlook):** Paste any `.ics` secret iCal URL in **Settings → Calendar Sync** to see upcoming meetings, get 2-minute reminders, auto-log meeting sessions, and join calls in one click.
-- **100% Local Storage:** All activity data lives locally in SQLite (`data/flowline.db`).
+- **Zero-Python Native Windows Tracking:** Lightweight compiled C# Win32 + UI Automation sidecar (`watcher/flowline-watcher.exe`, with Python fallback in `watcher/tracker.py`) tracks active windows, fullscreen state, idle time, and Chromium URLs with zero browser extensions and an automatic heartbeat watchdog.
+- **Custom Day Rollover & Forgiving Streaks:** Group late-night sessions before your chosen rollover hour (default `05:00`) with yesterday, and calculate real focus streaks that forgive brief neutral glances (`<=45s`).
+- **Auto-Game Detection & Project Tagging:** Detects installed/fullscreen games automatically unless overridden by a user rule, and maps domains, wildcards (`*.sslip.io`), window titles, and repo names to **Time by Project** reports.
+- **Dual-Use Context Engine & Comms Batching:** Separates work surfaces from scrolling traps via URL-path rules, cached AI title checks, timed 5m/10m Work Passes, scheduled comms windows, and a rapid micro-check radar.
+- **Morning Plan, End-of-Day Wrap-Up & Quick Capture:** Plan 1–3 daily priorities, close out the day with a 60-second wrap-up and tomorrow's top 3, and hit `Alt+Shift+N` anywhere to drop a **2m Filler** (also accessible on the Floating Pill and Blocker redirect), priority, or quick note.
+- **Chronotype Map, Wind-Down & Notes:** Spots your strongest 3-hour focus block and 2-hour distraction cliff, optionally guards late-night distractions, and includes a built-in TipTap Notes & Tasks workspace.
+- **Calendar Sync, AI Coach & Scorecard Push:** Connect `.ics` feeds (Google/Outlook), bring your own OpenRouter key for reviews/chat, and optionally send a daily scorecard to Telegram or an HTTPS webhook.
+- **100% Local & Encrypted Secrets:** All history lives locally in SQLite (with API keys and tokens encrypted via Windows DPAPI).
 
-## Setup
+## Development
 
 ```bash
 npm install
-python -m venv watcher/.venv
-watcher/.venv/Scripts/pip install -r watcher/requirements.txt
+npm run build:icon
 npm run build
 npm start
 ```
 
-## Development
-
 - Run unit tests: `npm test`
-- Build renderer and Electron main process: `npm run build`
+- Build Windows `.exe` installer (`release/Flowline Setup 1.0.0.exe`): `npm run dist:win`
+- Note: The native watcher compiles using Windows' built-in `.NET Framework 4.x` `csc.exe`, so end users of the `.exe` installer do not need Python or .NET SDK installed.
+
+## Distribution Note
+Public unsigned Windows installers trigger a standard Microsoft SmartScreen prompt until code-signed with an EV/OV certificate.

@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { isDualUseTarget, matchActivityRule, normalizeDomain, urlPathMatches } from '../electron/core/rules';
-import { evaluateWorkSchedule } from '../electron/core/schedule';
-import { computeFocusScore, computeFocusScoreBreakdown } from '../electron/core/scorer';
+import { countCommsVisitsInWindow, evaluateCommsWindow, isCommsTarget } from '../electron/core/comms';
+import { matchProject, patternMatchesValue } from '../electron/core/projects';
+import { isDualUseTarget, isLikelyGameProcess, matchActivityRule, normalizeDomain, urlPathMatches } from '../electron/core/rules';
+import { computeChronotype, evaluateWorkSchedule } from '../electron/core/schedule';
+import { computeFocusScore, computeFocusScoreBreakdown, computeFocusStreaks } from '../electron/core/scorer';
 import {
   capDeltaMs,
   countSwitchesInWindow,
+  dayRangeBounds,
   evaluateAutoFocus,
   isInternalFlowlineWindow,
   isMeaningfulContextSwitch,
+  localDayKey,
   MAX_TICK_GAP_MS,
 } from '../electron/core/sessions';
 import { parseIcsCalendar, extractJoinUrl } from '../electron/core/calendar';
 import { classifyActivityKind, cleanWindowTitle } from '../electron/core/titles';
 import { buildTimelineBlocks } from '../src/lib/timeline';
-import type { ActivityEvent, Category, Rule } from '../electron/types';
+import type { ActivityEvent, Category, ProjectItem, Rule } from '../electron/types';
 
 const categories: Category[] = [
   { id: 1, slug: 'coding', name: 'Coding', color: '#3B82F6', default_mode: 'focus', is_work: 1, sort_order: 1 },
@@ -446,5 +450,158 @@ describe('timeline block coalescing', () => {
     expect(compact[0].primary.app_name).toBe('Antigravity.exe');
     expect(compact[0].apps.length).toBe(2);
     expect(compact[0].mix.length).toBe(2);
+  });
+});
+
+describe('custom day rollover (sleep boundary)', () => {
+  it('groups late-night hours before rolloverHour with yesterday', () => {
+    const at330am = new Date(2027, 0, 1, 3, 30, 0).getTime();
+    const at500am = new Date(2027, 0, 1, 5, 0, 0).getTime();
+    expect(localDayKey(at330am, 5)).toBe('2026-12-31');
+    expect(localDayKey(at500am, 5)).toBe('2027-01-01');
+    expect(localDayKey(at330am, 0)).toBe('2027-01-01');
+
+    const bounds = dayRangeBounds('2026-12-31', 5);
+    expect(bounds.startTs).toBe(new Date(2026, 11, 31, 5, 0, 0, 0).getTime());
+    expect(bounds.endTs).toBe(new Date(2027, 0, 1, 5, 0, 0, 0).getTime() - 1);
+  });
+});
+
+describe('forgiving focus streaks', () => {
+  it('forgives <=45s neutral glances and breaks on distractions or >45s neutral', () => {
+    const t0 = 1_000_000;
+    const streaks = computeFocusStreaks([
+      { start_ts: t0, end_ts: t0 + 10 * 60_000, duration_ms: 10 * 60_000, mode: 'focus' },
+      { start_ts: t0 + 10 * 60_000, end_ts: t0 + 10 * 60_000 + 25_000, duration_ms: 25_000, mode: 'neutral' },
+      { start_ts: t0 + 10 * 60_000 + 25_000, end_ts: t0 + 25 * 60_000 + 25_000, duration_ms: 15 * 60_000, mode: 'focus' },
+      { start_ts: t0 + 25 * 60_000 + 25_000, end_ts: t0 + 26 * 60_000 + 25_000, duration_ms: 60_000, mode: 'neutral' },
+      { start_ts: t0 + 26 * 60_000 + 25_000, end_ts: t0 + 32 * 60_000 + 25_000, duration_ms: 6 * 60_000, mode: 'focus' },
+      { start_ts: t0 + 32 * 60_000 + 25_000, end_ts: t0 + 33 * 60_000 + 25_000, duration_ms: 60_000, mode: 'distraction' },
+    ]);
+    expect(streaks.streakCount).toBe(2);
+    expect(streaks.longestStreakMs).toBe(25 * 60_000);
+    expect(Math.round(streaks.avgStreakMin)).toBe(16);
+  });
+});
+
+describe('auto-game detection', () => {
+  it('detects installed game folders, game launchers, and unknown fullscreen apps without flagging work apps', () => {
+    expect(
+      isLikelyGameProcess({
+        app_name: 'Bannerlord.BLSE.LauncherEx.exe',
+        exe_path: 'D:\\Games\\Mount & Blade II Bannerlord\\bin\\Win64_Shipping_Client\\Bannerlord.BLSE.LauncherEx.exe',
+      }),
+    ).toBe(true);
+    expect(
+      isLikelyGameProcess({
+        app_name: 'SomeIndieGame.exe',
+        exe_path: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Indie\\SomeIndieGame.exe',
+      }),
+    ).toBe(true);
+    expect(isLikelyGameProcess({ app_name: 'UnknownApp.exe', exe_path: 'C:\\bin\\UnknownApp.exe', is_fullscreen: true })).toBe(true);
+
+    // Must never flag known work/media/browser tools
+    expect(isLikelyGameProcess({ app_name: 'chrome.exe', is_fullscreen: true })).toBe(false);
+    expect(isLikelyGameProcess({ app_name: 'T3 Code (Beta).exe', is_fullscreen: true })).toBe(false);
+    expect(isLikelyGameProcess({ app_name: 'Code.exe', is_fullscreen: true })).toBe(false);
+    expect(isLikelyGameProcess({ app_name: 'blender.exe', is_fullscreen: true })).toBe(false);
+    expect(isLikelyGameProcess({ app_name: 'vlc.exe', is_fullscreen: true })).toBe(false);
+
+    const autoMatched = matchActivityRule(
+      {
+        app_name: 'Bannerlord.BLSE.LauncherEx.exe',
+        domain: null,
+        window_title: 'Bannerlord',
+        exe_path: 'D:\\Games\\Bannerlord\\Bannerlord.BLSE.LauncherEx.exe',
+      },
+      [],
+      categories,
+      undefined,
+      { autoDetectGames: true },
+    );
+    expect(autoMatched.matched_by).toBe('auto_game');
+    expect(autoMatched.mode).toBe('distraction');
+  });
+});
+
+describe('project auto-tagging', () => {
+  const projects: ProjectItem[] = [
+    { id: 1, name: 'Fleevy', color: '#10B981', patterns: ['fleevo-web', 'joinfleevy.cv'], is_work: 1, created_at: 0 },
+    { id: 2, name: 'Coolify Staging', color: '#60A5FA', patterns: ['*.sslip.io'], is_work: 1, created_at: 0 },
+  ];
+
+  it('matches exact domains, wildcards, and window titles', () => {
+    expect(patternMatchesValue('vmsmohamadia.185.183.181.158.sslip.io', '*.sslip.io')).toBe(true);
+    expect(patternMatchesValue('google.com', '*.sslip.io')).toBe(false);
+
+    expect(
+      matchProject({ app_name: 'chrome.exe', domain: 'sihazad.185.183.181.158.sslip.io', window_title: 'SihaZad' }, projects)?.name,
+    ).toBe('Coolify Staging');
+    expect(
+      matchProject({ app_name: 'Code.exe', domain: null, window_title: 'page.tsx - fleevo-web - VS Code' }, projects)?.name,
+    ).toBe('Fleevy');
+    expect(matchProject({ app_name: 'chrome.exe', domain: 'youtube.com', window_title: 'Chess' }, projects)).toBeNull();
+  });
+});
+
+describe('comms batching and micro-check radar', () => {
+  it('identifies comms targets, evaluates scheduled windows, and counts 15m visits', () => {
+    expect(isCommsTarget('AyuGram.exe', null)).toBe(true);
+    expect(isCommsTarget('chrome.exe', 'web.whatsapp.com')).toBe(true);
+    expect(isCommsTarget('Code.exe', null)).toBe(false);
+
+    const openAt905 = new Date(2027, 0, 1, 9, 5, 0).getTime();
+    const closedAt925 = new Date(2027, 0, 1, 9, 25, 0).getTime();
+    const cfg = { enabled: true, work_start_hour: 9, every_min: 90, duration_min: 10 };
+    expect(evaluateCommsWindow(openAt905, cfg)?.active).toBe(true);
+    expect(evaluateCommsWindow(closedAt925, cfg)?.active).toBe(false);
+    expect(evaluateCommsWindow(closedAt925, cfg)?.next_in_min).toBe(65);
+
+    const now = 1_000_000;
+    expect(countCommsVisitsInWindow([now - 1_000_000, now - 600_000, now - 120_000, now - 10_000], now, 900_000)).toBe(3);
+  });
+});
+
+describe('wind-down schedule, chronotype, and own-window detection', () => {
+  it('activates wind-down across midnight until day rollover', () => {
+    const cfg = {
+      workdays: [1, 2, 3, 4, 5],
+      work_start_hour: 9,
+      work_end_hour: 18,
+      day_rollover_hour: 5,
+      auto_guard_work_hours: true,
+      day_off_date: null as string | null,
+      wind_down_enabled: true,
+      wind_down_hour: 23,
+      wind_down_block_distractions: true,
+    };
+    const at2330 = new Date(2026, 11, 29, 23, 30, 0).getTime(); // Tue night
+    const at0200 = new Date(2026, 11, 30, 2, 0, 0).getTime(); // Early Wed, still Tue shift
+    const at1400 = new Date(2026, 11, 29, 14, 0, 0).getTime();
+    expect(evaluateWorkSchedule(at2330, cfg).windDownGuardActive).toBe(true);
+    expect(evaluateWorkSchedule(at2330, cfg).afterWorkEnd).toBe(true);
+    expect(evaluateWorkSchedule(at0200, cfg).windDownGuardActive).toBe(true);
+    expect(evaluateWorkSchedule(at0200, cfg).dayKey).toBe('2026-12-29');
+    expect(evaluateWorkSchedule(at1400, cfg).inWindDown).toBe(false);
+  });
+
+  it('finds peak 3h focus block and worst 2h distraction cliff', () => {
+    const buckets = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      focus_min: hour >= 10 && hour <= 12 ? 45 : 5,
+      work_min: hour >= 10 && hour <= 12 ? 50 : 10,
+      distraction_min: hour === 20 || hour === 21 ? 40 : 2,
+    }));
+    const chrono = computeChronotype(buckets);
+    expect(chrono.peak_window?.start_hour).toBe(10);
+    expect(chrono.peak_window?.end_hour).toBe(13);
+    expect(chrono.cliff_window?.start_hour).toBe(20);
+    expect(chrono.cliff_window?.end_hour).toBe(22);
+  });
+
+  it('excludes own Flowline windows by PID, HWND, or title prefix', () => {
+    expect(isInternalFlowlineWindow('other.exe', 'Anything', { pid: 4242, ownPid: 4242 })).toBe(true);
+    expect(isInternalFlowlineWindow('other.exe', 'Anything', { hwnd: 999, ownHwnds: new Set([999]) })).toBe(true);
+    expect(isInternalFlowlineWindow('electron.exe', 'Flowline — Quick Capture')).toBe(true);
   });
 });

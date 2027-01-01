@@ -56,10 +56,12 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
   const [expandedApps, setExpandedApps] = useState<Record<string, boolean>>({});
   const [localRefresh, setLocalRefresh] = useState(0);
 
+  const slowRefreshBucket = Math.floor(refreshTick / 6);
+
   useEffect(() => {
     window.flowline.getReport(range, anchorDay).then(setReport);
     window.flowline.getSettings().then((s) => setTargetHours(s.daily_target_min / 60));
-  }, [range, anchorDay, refreshTick, localRefresh]);
+  }, [range, anchorDay, slowRefreshBucket, localRefresh]);
 
   const handleExport = async (format: 'csv' | 'json') => {
     const res = await window.flowline.exportData(format, range, anchorDay);
@@ -439,6 +441,56 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
 
       {subTab === 'overview' && (
         <>
+          {/* Chronotype Energy Map */}
+          {report && (
+            <section className="panel-surface p-5 flex flex-col gap-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Chronotype Energy Map</h2>
+                  <p className="text-[12px] text-[#8A99A0] mt-0.5">{report.chronotype.advice}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                  {report.chronotype.peak_window && (
+                    <span className="px-2.5 py-1 rounded-lg bg-[#10B981]/14 text-[#34D399] tabular-nums">
+                      Peak: {formatShortHour(report.chronotype.peak_window.start_hour)}–{formatShortHour(report.chronotype.peak_window.end_hour)}
+                    </span>
+                  )}
+                  {report.chronotype.cliff_window && (
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F87171]/14 text-[#FCA5A5] tabular-nums">
+                      Cliff: {formatShortHour(report.chronotype.cliff_window.start_hour)}–{formatShortHour(report.chronotype.cliff_window.end_hour)}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
+                {report.peak_hours.map((b) => {
+                  const total = b.focus_min + b.distraction_min;
+                  const ratio = total > 0 ? b.focus_min / total : 0;
+                  const maxAny = Math.max(10, ...report.peak_hours.map((x) => x.focus_min + x.distraction_min));
+                  const intensity = Math.min(1, Math.max(0.22, total / maxAny));
+                  const bg =
+                    total < 2
+                      ? 'rgba(255,255,255,0.04)'
+                      : ratio >= 0.65
+                        ? `rgba(16, 185, 129, ${intensity})`
+                        : ratio <= 0.35
+                          ? `rgba(248, 113, 113, ${intensity})`
+                          : `rgba(251, 191, 36, ${intensity * 0.85})`;
+                  return (
+                    <div
+                      key={b.hour}
+                      className="flex flex-col items-center gap-1"
+                      title={`${formatShortHour(b.hour)}: ${b.focus_min}m productive · ${b.distraction_min}m distracting`}
+                    >
+                      <div className="w-full h-7 rounded-md border border-white/[0.05]" style={{ backgroundColor: bg }} />
+                      <span className="text-[9px] text-[#5C6B73] tabular-nums">{b.hour % 3 === 0 ? `${b.hour}h` : ''}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Row 1: Productive vs Distracting Hours + Best Hours of the Day */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="panel-surface p-5">
@@ -579,6 +631,34 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
               )}
             </div>
           </div>
+
+          {/* Row 2.5: Time by Project (when projects are configured) */}
+          {report && report.project_breakdown.length > 0 && (
+            <section className="panel-surface p-5">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Time by Project</h2>
+                <span className="text-[11px] text-[#5C6B73]">Client &amp; repo auto-tagging</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+                {report.project_breakdown.map((p) => (
+                  <div key={p.project_id}>
+                    <div className="flex items-center justify-between gap-3 text-[12px] mb-1">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
+                        <span className="text-[#EDF2F4] font-medium truncate">{p.name}</span>
+                      </span>
+                      <span className="text-[#C8D3D6] tabular-nums shrink-0">
+                        {formatDuration(p.total_ms)} <span className="text-[#8A99A0] ml-1">{p.pct}%</span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-white/[0.05] overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, p.pct)}%`, backgroundColor: p.color }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Row 3: Top Productive Work vs. Top Time Leaks (expandable) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

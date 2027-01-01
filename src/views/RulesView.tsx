@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Switch } from '../components/Switch';
 import { displayTarget, formatDuration } from '../lib/format';
-import type { AppStat, BlockPolicy, Category, ContextClassification, MatchType, Mode, Rule } from '../types/flowline';
+import type { AppStat, BlockPolicy, Category, ContextClassification, MatchType, Mode, ProjectItem, Rule } from '../types/flowline';
+
+const PROJECT_COLORS = ['#10B981', '#60A5FA', '#C084FC', '#FBBF24', '#F87171', '#2DD4BF', '#F472B6', '#FB923C'];
 
 interface RulesViewProps {
   refreshTick: number;
@@ -9,15 +12,23 @@ interface RulesViewProps {
 }
 
 export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
-  const [tab, setTab] = useState<'observed' | 'rules' | 'learned'>('observed');
+  const [tab, setTab] = useState<'observed' | 'rules' | 'learned' | 'projects'>('observed');
   const [observed, setObserved] = useState<AppStat[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [learned, setLearned] = useState<ContextClassification[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<number | undefined>(undefined);
+  const [projName, setProjName] = useState('');
+  const [projColor, setProjColor] = useState(PROJECT_COLORS[0]);
+  const [projPatterns, setProjPatterns] = useState('');
+  const [projIsWork, setProjIsWork] = useState(true);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const projectDialogRef = useRef<HTMLDialogElement | null>(null);
   const [matchType, setMatchType] = useState<MatchType>('url_path');
   const [pattern, setPattern] = useState('');
   const [domainScope, setDomainScope] = useState('');
@@ -29,6 +40,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
     window.flowline.getObservedApps().then(setObserved);
     window.flowline.getRules().then(setRules);
     window.flowline.getContextClassifications().then(setLearned);
+    window.flowline.getProjects().then(setProjects);
     window.flowline.getCategories().then((cats) => {
       setCategories(cats);
       if (cats.length > 0) setCategoryId((prev) => prev || cats[0].id);
@@ -41,6 +53,13 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
     if (modalOpen && !dlg.open) dlg.showModal();
     else if (!modalOpen && dlg.open) dlg.close();
   }, [modalOpen]);
+
+  useEffect(() => {
+    const dlg = projectDialogRef.current;
+    if (!dlg) return;
+    if (projectModalOpen && !dlg.open) dlg.showModal();
+    else if (!projectModalOpen && dlg.open) dlg.close();
+  }, [projectModalOpen]);
 
   const q = search.trim().toLowerCase();
   const filteredObserved = observed.filter(
@@ -64,6 +83,48 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       c.target_key.toLowerCase().includes(q) ||
       (c.reason ?? '').toLowerCase().includes(q),
   );
+  const filteredProjects = projects.filter(
+    (p) =>
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.patterns.some((pat) => pat.toLowerCase().includes(q)),
+  );
+
+  const openNewProject = () => {
+    setEditingProjectId(undefined);
+    setProjName('');
+    setProjColor(PROJECT_COLORS[projects.length % PROJECT_COLORS.length]);
+    setProjPatterns('');
+    setProjIsWork(true);
+    setProjectModalOpen(true);
+  };
+
+  const openEditProject = (p: ProjectItem) => {
+    setEditingProjectId(p.id);
+    setProjName(p.name);
+    setProjColor(p.color);
+    setProjPatterns(p.patterns.join(', '));
+    setProjIsWork(p.is_work === 1);
+    setProjectModalOpen(true);
+  };
+
+  const saveProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!projName.trim()) return;
+    const patterns = projPatterns
+      .split(/[,\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await window.flowline.upsertProject({
+      id: editingProjectId,
+      name: projName.trim(),
+      color: projColor,
+      patterns,
+      is_work: projIsWork ? 1 : 0,
+    });
+    setProjectModalOpen(false);
+    onRefresh();
+  };
 
   const updateObserved = async (
     item: AppStat,
@@ -162,6 +223,15 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
           >
             Learned Items ({learned.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('projects')}
+            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+              tab === 'projects' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+            }`}
+          >
+            Projects ({projects.length})
+          </button>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -169,23 +239,34 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search app, domain, rule..."
+            placeholder="Search app, domain, project..."
             className="w-60 px-3 py-1.5 rounded-xl bg-[#0F1315] border border-white/[0.08] text-[12px] text-[#EEF2F3] placeholder-[#5F6D72]"
           />
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="btn-brand flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12px] cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Rule
-          </button>
+          {tab === 'projects' ? (
+            <button
+              type="button"
+              onClick={openNewProject}
+              className="btn-brand flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12px] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Project
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="btn-brand flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12px] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Rule
+            </button>
+          )}
         </div>
       </div>
 
       <div className="panel-surface overflow-hidden">
         <div className="table-wrapper max-h-[calc(100vh-200px)]" tabIndex={0} role="region" aria-label="Apps and rules table">
-          {tab === 'observed' ? (
+          {tab === 'observed' && (
             <table className="data-table responsive-stack">
               <thead>
                 <tr>
@@ -248,7 +329,8 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                 )}
               </tbody>
             </table>
-          ) : (
+          )}
+          {tab === 'rules' && (
             <table className="data-table responsive-stack">
               <thead>
                 <tr>
@@ -390,8 +472,143 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               </tbody>
             </table>
           )}
+          {tab === 'projects' && (
+            <table className="data-table responsive-stack">
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Match Patterns</th>
+                  <th>Work Tagging</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProjects.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="text-center text-[#8A99A0] py-10">
+                      Add client or repo projects (e.g. <code className="text-[#EDF2F4]">my-app, *.sslip.io</code>) to see Time by Project in Reports.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProjects.map((p) => (
+                    <tr key={p.id}>
+                      <td data-label="Project" className="font-medium text-[#EDF2F4]">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
+                          {p.name}
+                        </span>
+                      </td>
+                      <td data-label="Patterns" className="text-[12px] text-[#8A99A0]">
+                        {p.patterns.join(', ') || 'No patterns'}
+                      </td>
+                      <td data-label="Work Tagging" className="text-[12px] text-[#C8D3D6]">
+                        {p.is_work === 1 ? 'Counts as Productive' : 'Track only'}
+                      </td>
+                      <td data-label="Actions" style={{ textAlign: 'right' }}>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditProject(p)}
+                            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.06] cursor-pointer"
+                            aria-label={`Edit project ${p.name}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => window.flowline.deleteProject(p.id).then(onRefresh)}
+                            className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#F87171] hover:bg-[#F87171]/10 cursor-pointer"
+                            aria-label={`Delete project ${p.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
+
+      <dialog ref={projectDialogRef} aria-labelledby="project-modal-title" onCancel={(e) => { e.preventDefault(); setProjectModalOpen(false); }}>
+        <form onSubmit={saveProject} className="panel-surface p-6 flex flex-col gap-4 shadow-2xl">
+          <div className="flex items-center justify-between">
+            <h1 id="project-modal-title" className="text-[17px] font-semibold text-[#EEF2F3]">
+              {editingProjectId ? 'Edit Project' : 'Add Project'}
+            </h1>
+            <button
+              type="button"
+              onClick={() => setProjectModalOpen(false)}
+              className="p-1 rounded-lg text-[#8D9A9E] hover:text-[#EEF2F3] cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+            Project / Client Name
+            <input
+              autoFocus
+              required
+              type="text"
+              value={projName}
+              onChange={(e) => setProjName(e.target.value)}
+              placeholder="e.g. Acme Client"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+            />
+          </label>
+
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+            Patterns (comma-separated domains, wildcards, window titles, or repo names)
+            <textarea
+              required
+              rows={3}
+              value={projPatterns}
+              onChange={(e) => setProjPatterns(e.target.value)}
+              placeholder="acme.com, *.sslip.io, acme-web"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px] resize-none"
+            />
+          </label>
+
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-1.5">
+              {PROJECT_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setProjColor(c)}
+                  className={`w-6 h-6 rounded-full cursor-pointer border-2 ${
+                    projColor === c ? 'border-white' : 'border-transparent'
+                  }`}
+                  style={{ backgroundColor: c }}
+                  aria-label={`Color ${c}`}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-2 text-[12px] text-[#C8D3D6]">
+              <Switch checked={projIsWork} onChange={setProjIsWork} label="Count unmatched URLs as Productive" />
+              <span>Count as Productive</span>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setProjectModalOpen(false)}
+              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[13px] text-[#D8E1E3] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="btn-brand px-4 py-2 rounded-xl text-[13px] cursor-pointer">
+              Save Project
+            </button>
+          </div>
+        </form>
+      </dialog>
 
       <dialog ref={dialogRef} aria-labelledby="add-rule-title" onCancel={(e) => { e.preventDefault(); setModalOpen(false); }}>
         <form onSubmit={createRule} className="panel-surface p-6 flex flex-col gap-4 shadow-2xl">

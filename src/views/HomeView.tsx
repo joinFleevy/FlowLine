@@ -27,6 +27,7 @@ interface HomeViewProps {
   onRefresh: () => void;
   onStartBreak: () => void;
   onOpenMorningPlan: () => void;
+  onOpenWrapUp: () => void;
   onNavigate: (view: string) => void;
 }
 
@@ -46,6 +47,7 @@ export function HomeView({
   onRefresh,
   onStartBreak,
   onOpenMorningPlan,
+  onOpenWrapUp,
   onNavigate,
 }: HomeViewProps) {
   const [summary, setSummary] = useState<DaySummary | null>(null);
@@ -115,7 +117,7 @@ export function HomeView({
     onRefresh();
   };
 
-  const isToday = day === localDayKey();
+  const isToday = day === (live?.current_day || localDayKey());
   const metrics = isToday && live ? live.today : summary?.metrics;
   const yesterdayScore = isToday && live ? live.yesterday_score : summary?.yesterday_score;
 
@@ -184,9 +186,19 @@ export function HomeView({
             </span>
             <span className="text-[#5C6B73]">·</span>
             <span>{live.current_category_name}</span>
+            {live.current_project && (
+              <span className="ml-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.05] text-[#EDF2F4]">
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: live.current_project.color }} />
+                {live.current_project.name}
+              </span>
+            )}
             {live.is_day_off ? (
               <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/12 text-[#FBBF24]">
                 Day Off · Quiet tracking
+              </span>
+            ) : live.in_wind_down ? (
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-[#FBBF24]">
+                Wind-Down active
               </span>
             ) : live.guard_active ? (
               <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#10B981]/12 text-[#34D399]">
@@ -196,6 +208,11 @@ export function HomeView({
                   : `Work hours guarded until ${formatShortHour(settings?.work_end_hour ?? 18)}`}
               </span>
             ) : null}
+            {live.comms_window?.active && (
+              <span className="ml-1 px-2 py-0.5 rounded-full bg-[#FBBF24]/14 text-[#FBBF24] tabular-nums">
+                Comms window open ({Math.max(1, Math.ceil(live.comms_window.remaining_sec / 60))}m left)
+              </span>
+            )}
             {live.active_work_pass && (
               <span className="ml-1 px-2 py-0.5 rounded-full bg-[#60A5FA]/14 text-[#93C5FD] tabular-nums">
                 Work pass · {live.active_work_pass.target} ({Math.max(1, Math.ceil(live.active_work_pass.remaining_sec / 60))}m left)
@@ -346,13 +363,22 @@ export function HomeView({
             )}
           </div>
           {isToday && (
-            <button
-              type="button"
-              onClick={onOpenMorningPlan}
-              className="text-[12px] text-[#34D399] hover:underline cursor-pointer"
-            >
-              {priorities.length > 0 ? 'Edit plan' : 'Open Morning Plan'}
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenWrapUp}
+                className="text-[12px] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+              >
+                Wrap up
+              </button>
+              <button
+                type="button"
+                onClick={onOpenMorningPlan}
+                className="text-[12px] text-[#34D399] hover:underline cursor-pointer"
+              >
+                {priorities.length > 0 ? 'Edit plan' : 'Open Morning Plan'}
+              </button>
+            </div>
           )}
         </div>
 

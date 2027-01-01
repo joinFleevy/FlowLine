@@ -9,7 +9,124 @@ export interface RuleMatchResult {
   mode: Mode;
   block_policy: BlockPolicy;
   matched_rule_id: number | null;
-  matched_by: 'manual_override' | 'url_path' | 'title_keyword' | 'ai_override' | 'domain' | 'app' | 'fallback';
+  matched_by: 'manual_override' | 'url_path' | 'title_keyword' | 'ai_override' | 'domain' | 'app' | 'auto_game' | 'fallback';
+}
+
+const NON_GAME_APPS = new Set([
+  'chrome.exe',
+  'msedge.exe',
+  'brave.exe',
+  'opera.exe',
+  'vivaldi.exe',
+  'arc.exe',
+  'firefox.exe',
+  'zen.exe',
+  'waterfox.exe',
+  'librewolf.exe',
+  'code.exe',
+  'cursor.exe',
+  'antigravity.exe',
+  'windsurf.exe',
+  'devenv.exe',
+  'rider64.exe',
+  'pycharm64.exe',
+  'webstorm64.exe',
+  'idea64.exe',
+  't3 code.exe',
+  't3 code (beta).exe',
+  'claude.exe',
+  'electron.exe',
+  'flowline.exe',
+  'windowsterminal.exe',
+  'pwsh.exe',
+  'powershell.exe',
+  'cmd.exe',
+  'warp.exe',
+  'wezterm-gui.exe',
+  'alacritty.exe',
+  'figma.exe',
+  'blender.exe',
+  'photoshop.exe',
+  'illustrator.exe',
+  'afterfx.exe',
+  'adobe premiere pro.exe',
+  'resolve.exe',
+  'audacity.exe',
+  'godot.exe',
+  'godot_v4.8-stable_win64.exe',
+  'obsidian.exe',
+  'notion.exe',
+  'winword.exe',
+  'excel.exe',
+  'powerpnt.exe',
+  'onenote.exe',
+  'zoom.exe',
+  'teams.exe',
+  'ms-teams.exe',
+  'slack.exe',
+  'outlook.exe',
+  'thunderbird.exe',
+  'telegram.exe',
+  'ayugram.exe',
+  'whatsapp.exe',
+  'discord.exe',
+  'spotify.exe',
+  'vlc.exe',
+  'mpv.exe',
+  'explorer.exe',
+  'searchhost.exe',
+  'shellexperiencehost.exe',
+  'startmenuexperiencehost.exe',
+  'lockapp.exe',
+  'textinputhost.exe',
+  'dwm.exe',
+  'applicationframehost.exe',
+  'taskmgr.exe',
+  'rustyfiles.exe',
+  'notepad.exe',
+]);
+
+const GAME_DIR_MARKERS = [
+  '\\steamapps\\',
+  '\\epic games\\',
+  '\\riot games\\',
+  '\\ubisoft',
+  '\\ea games\\',
+  '\\origin games\\',
+  '\\gog galaxy\\games\\',
+  '\\xboxgames\\',
+  '\\battle.net\\',
+  '\\games\\',
+];
+
+const GAME_NAME_MARKERS = [
+  '-win64-shipping.exe',
+  'bannerlord',
+  'blse.launcher',
+  'overwolf',
+  'gamelauncher',
+];
+
+export function isLikelyGameProcess(input: {
+  app_name: string;
+  exe_path?: string | null;
+  is_fullscreen?: boolean;
+}): boolean {
+  const appLow = (input.app_name || '').trim().toLowerCase();
+  if (!appLow || appLow === 'unknown') return false;
+  if (NON_GAME_APPS.has(appLow)) return false;
+
+  const pathLow = (input.exe_path || '').trim().toLowerCase().replace(/\//g, '\\');
+  if (pathLow && GAME_DIR_MARKERS.some((m) => pathLow.includes(m))) {
+    return true;
+  }
+  if (GAME_NAME_MARKERS.some((m) => appLow.includes(m))) {
+    return true;
+  }
+  if (input.is_fullscreen === true) {
+    return true;
+  }
+  return false;
 }
 
 const DUAL_USE_DOMAINS = new Set([
@@ -96,10 +213,18 @@ export function isDualUseTarget(appName: string, domain: string | null | undefin
 }
 
 export function matchActivityRule(
-  input: { app_name: string; domain: string | null; url?: string | null; window_title: string },
+  input: {
+    app_name: string;
+    domain: string | null;
+    url?: string | null;
+    window_title: string;
+    exe_path?: string | null;
+    is_fullscreen?: boolean;
+  },
   rules: Rule[],
   categories: Category[],
   contextMap?: Map<string, ContextClassification>,
+  opts?: { autoDetectGames?: boolean },
 ): RuleMatchResult {
   const catById = new Map<number, Category>(categories.map((c) => [c.id, c]));
   const catBySlug = new Map<string, Category>(categories.map((c) => [c.slug, c]));
@@ -239,6 +364,21 @@ export function matchActivityRule(
         };
       }
     }
+  }
+
+  // 5. Heuristic auto-game detection (only when no explicit user/domain/app rule matched)
+  if (opts?.autoDetectGames !== false && isLikelyGameProcess(input)) {
+    const distCat = catBySlug.get('distractions') ?? fallbackCat;
+    return {
+      category_id: distCat.id,
+      category_slug: distCat.slug,
+      category_name: distCat.name,
+      category_color: distCat.color,
+      mode: 'distraction',
+      block_policy: 'focus_only',
+      matched_rule_id: null,
+      matched_by: 'auto_game',
+    };
   }
 
   return {

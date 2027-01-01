@@ -5,10 +5,13 @@ const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (filename: string) => SqliteDb;
 };
 
+import { matchProject } from './core/projects';
 import { buildTargetKey, matchActivityRule, normalizeUrlPath } from './core/rules';
-import { computeFocusScore } from './core/scorer';
+import { computeChronotype } from './core/schedule';
+import { computeFocusScore, computeFocusStreaks } from './core/scorer';
 import { dayRangeBounds, IGNORED_SHELL_APPS, isIgnoredShellApp, isInternalFlowlineWindow, localDayKey, shiftDayKey } from './core/sessions';
 import { classifyActivityKind, cleanWindowTitle } from './core/titles';
+import { decryptSecret, encryptSecret, SECRET_SETTING_KEYS } from './secrets';
 import { DEFAULT_CATEGORIES, DEFAULT_RULES, DEFAULT_SETTINGS } from './seed';
 import type {
   ActivityBreakdownItem,
@@ -32,6 +35,9 @@ import type {
   Mode,
   NoteItem,
   PrioritySubtask,
+  ProjectBreakdownItem,
+  ProjectItem,
+  QuickFiller,
   ReportData,
   ReportRange,
   Rule,
@@ -40,7 +46,9 @@ import type {
   SessionSource,
   SessionStatus,
   UpsertNoteInput,
+  UpsertProjectInput,
   UpsertRuleInput,
+  WrapUpRecord,
 } from './types';
 import type { ParsedCalendarEvent } from './core/calendar';
 
@@ -233,6 +241,35 @@ CREATE TABLE IF NOT EXISTS notes (
   updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  color TEXT NOT NULL DEFAULT '#10B981',
+  patterns_json TEXT NOT NULL DEFAULT '[]',
+  is_work INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quick_fillers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  is_done INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  completed_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS wrap_ups (
+  day TEXT PRIMARY KEY,
+  focus_score INTEGER,
+  priorities_done INTEGER NOT NULL DEFAULT 0,
+  priorities_total INTEGER NOT NULL DEFAULT 0,
+  biggest_leak TEXT,
+  ai_suggestion TEXT,
+  tomorrow_planned INTEGER NOT NULL DEFAULT 0,
+  completed_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_activity_start_ts ON activity_events(start_ts);
 CREATE INDEX IF NOT EXISTS idx_activity_domain ON activity_events(domain);
 CREATE INDEX IF NOT EXISTS idx_activity_app ON activity_events(app_name);
@@ -244,11 +281,13 @@ CREATE INDEX IF NOT EXISTS idx_priorities_day ON daily_priorities(day, position)
 CREATE INDEX IF NOT EXISTS idx_subtasks_priority ON priority_subtasks(priority_id, position);
 CREATE INDEX IF NOT EXISTS idx_notes_updated ON notes(is_archived, is_pinned DESC, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ctx_target ON context_classifications(target_key, item_title);
+CREATE INDEX IF NOT EXISTS idx_quick_fillers_order ON quick_fillers(is_done, position, id);
 `;
 
 export class FlowlineDB {
   private db: SqliteDb;
   public readonly dbPath: string;
+  private rolloverHour = 5;
 
   constructor(dbPath: string) {
     this.dbPath = dbPath;
@@ -261,10 +300,33 @@ export class FlowlineDB {
     this.migrateRulesTableForUrlPath();
     this.migrateBlockerEventsTable();
     this.seedIfEmpty();
+    this.rolloverHour = this.readRolloverHourFromDb();
     this.migrateCategoryColors();
     this.ensureNewSeededRules();
     this.repairDistractionRuleModes();
     this.pruneHistoricalNoise();
+    const today = localDayKey(Date.now(), this.rolloverHour);
+    this.recomputeDailyMetrics(today);
+    this.recomputeDailyMetrics(shiftDayKey(today, -1));
+  }
+
+  private readRolloverHourFromDb(): number {
+    const row = this.queryGet<{ value_json: string }>("SELECT value_json FROM settings WHERE key = 'day_rollover_hour'");
+    if (!row?.value_json) return DEFAULT_SETTINGS.day_rollover_hour;
+    try {
+      const val = Number(JSON.parse(row.value_json));
+      return Number.isFinite(val) ? Math.max(0, Math.min(6, Math.floor(val))) : DEFAULT_SETTINGS.day_rollover_hour;
+    } catch {
+      return DEFAULT_SETTINGS.day_rollover_hour;
+    }
+  }
+
+  public getRolloverHour(): number {
+    return this.rolloverHour;
+  }
+
+  public hasAnyActivity(): boolean {
+    return Boolean(this.queryGet<{ x: number }>('SELECT 1 AS x FROM activity_events LIMIT 1'));
   }
 
   private queryAll<T>(sql: string, ...params: unknown[]): T[] {
@@ -386,7 +448,10 @@ export class FlowlineDB {
       }
     });
     if (inserted > 0) {
-      const today = localDayKey(now);
+      const today = localDayKey(now, this.rolloverHour);
+      const yest = shiftDayKey(today, -1);
+      this.retagDayEvents(yest);
+      this.recomputeDailyMetrics(yest);
       this.retagDayEvents(today);
       this.recomputeDailyMetrics(today);
     }
@@ -399,7 +464,7 @@ export class FlowlineDB {
       .prepare(`DELETE FROM activity_events WHERE LOWER(app_name) IN (${placeholders})`)
       .run(...shellNames);
     if (res.changes > 0) {
-      this.recomputeDailyMetrics(localDayKey(Date.now()));
+      this.recomputeDailyMetrics(localDayKey(Date.now(), this.rolloverHour));
     }
   }
 
@@ -410,7 +475,7 @@ export class FlowlineDB {
       .prepare("UPDATE rules SET mode = 'distraction' WHERE category_id = ? AND mode = 'neutral'")
       .run(distCat.id);
     if (res.changes > 0) {
-      const today = localDayKey(Date.now());
+      const today = localDayKey(Date.now(), this.rolloverHour);
       this.retagDayEvents(today);
       this.recomputeDailyMetrics(today);
     }
@@ -515,7 +580,7 @@ export class FlowlineDB {
       }
     }
 
-    const today = localDayKey(now);
+    const today = localDayKey(now, this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
 
@@ -528,16 +593,19 @@ export class FlowlineDB {
 
   public deleteRule(id: number): void {
     this.db.prepare('DELETE FROM rules WHERE id = ?').run(id);
-    const today = localDayKey(Date.now());
+    const today = localDayKey(Date.now(), this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
   }
 
   public retagDayEvents(dayKey: string): void {
-    const { startTs, endTs } = dayRangeBounds(dayKey);
+    const { startTs, endTs } = dayRangeBounds(dayKey, this.rolloverHour);
     const rules = this.getRules();
     const cats = this.getCategories();
     const contextMap = this.getContextClassificationMap();
+    const projects = this.getProjects();
+    const settings = this.getSettings();
+    const codingCat = cats.find((c) => c.slug === 'coding') ?? cats[0];
     const rows = this.queryAll<{
       id: number;
       app_name: string;
@@ -555,8 +623,17 @@ export class FlowlineDB {
     const update = this.db.prepare('UPDATE activity_events SET category_id = ?, mode = ? WHERE id = ?');
     this.withTx(() => {
       for (const row of rows) {
-        const m = matchActivityRule(row, rules, cats, contextMap);
-        update.run(m.category_id, m.mode, row.id);
+        const m = matchActivityRule(row, rules, cats, contextMap, { autoDetectGames: settings.auto_detect_games });
+        let categoryId = m.category_id;
+        let mode = m.mode;
+        if (m.matched_by === 'fallback' && codingCat) {
+          const project = matchProject(row, projects);
+          if (project && project.is_work === 1) {
+            categoryId = codingCat.id;
+            mode = 'focus';
+          }
+        }
+        update.run(categoryId, mode, row.id);
       }
     });
   }
@@ -609,7 +686,7 @@ export class FlowlineDB {
       )
       .run(targetKey, itemTitle, urlPath, input.mode, categorySlug, input.source, input.reason ?? null, now);
 
-    const today = localDayKey(now);
+    const today = localDayKey(now, this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
 
@@ -622,7 +699,7 @@ export class FlowlineDB {
 
   public deleteContextClassification(id: number): void {
     this.db.prepare('DELETE FROM context_classifications WHERE id = ?').run(id);
-    const today = localDayKey(Date.now());
+    const today = localDayKey(Date.now(), this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
   }
@@ -632,7 +709,12 @@ export class FlowlineDB {
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const r of rows) {
       try {
-        out[r.key] = JSON.parse(r.value_json);
+        const parsed = JSON.parse(r.value_json);
+        if (SECRET_SETTING_KEYS.has(r.key) && typeof parsed === 'string') {
+          out[r.key] = decryptSecret(parsed);
+        } else {
+          out[r.key] = parsed;
+        }
       } catch {
         // Keep default if a stored setting value is corrupted
       }
@@ -649,7 +731,16 @@ export class FlowlineDB {
     );
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) continue;
-      stmt.run(k, JSON.stringify(v), now);
+      const storedVal = SECRET_SETTING_KEYS.has(k) && typeof v === 'string' ? encryptSecret(v) : v;
+      stmt.run(k, JSON.stringify(storedVal), now);
+    }
+    if (typeof patch.day_rollover_hour === 'number' && Number.isFinite(patch.day_rollover_hour)) {
+      this.rolloverHour = Math.max(0, Math.min(6, Math.floor(patch.day_rollover_hour)));
+    }
+    if (typeof patch.auto_detect_games === 'boolean') {
+      const today = localDayKey(now, this.rolloverHour);
+      this.retagDayEvents(today);
+      this.recomputeDailyMetrics(today);
     }
     return this.getSettings();
   }
@@ -671,7 +762,7 @@ export class FlowlineDB {
     const last = this.queryGet<ActivityEvent>('SELECT * FROM activity_events ORDER BY id DESC LIMIT 1');
     const canCoalesce =
       last &&
-      localDayKey(last.start_ts) === localDayKey(input.start_ts) &&
+      localDayKey(last.start_ts, this.rolloverHour) === localDayKey(input.start_ts, this.rolloverHour) &&
       last.app_name === input.app_name &&
       (last.domain ?? null) === (input.domain ?? null) &&
       last.window_title === input.window_title &&
@@ -710,7 +801,7 @@ export class FlowlineDB {
   }
 
   public getDayEvents(dayKey: string): ActivityEvent[] {
-    const { startTs, endTs } = dayRangeBounds(dayKey);
+    const { startTs, endTs } = dayRangeBounds(dayKey, this.rolloverHour);
     return this.queryAll<ActivityEvent>(
       `SELECT e.*, c.slug AS category_slug, c.name AS category_name, c.color AS category_color
        FROM activity_events e
@@ -786,7 +877,7 @@ export class FlowlineDB {
   }
 
   public getDaySessions(dayKey: string): Session[] {
-    const { startTs, endTs } = dayRangeBounds(dayKey);
+    const { startTs, endTs } = dayRangeBounds(dayKey, this.rolloverHour);
     return this.queryAll<Session>(
       'SELECT * FROM sessions WHERE start_ts >= ? AND start_ts <= ? ORDER BY start_ts ASC',
       startTs,
@@ -815,17 +906,20 @@ export class FlowlineDB {
   }
 
   public recomputeDailyMetrics(dayKey: string): DailyMetrics {
-    const { startTs, endTs } = dayRangeBounds(dayKey);
+    const { startTs, endTs } = dayRangeBounds(dayKey, this.rolloverHour);
     const events = this.queryAll<{
+      start_ts: number;
+      end_ts: number;
       duration_ms: number;
       mode: ActivityMode;
       is_context_switch: number;
       category_slug: string | null;
     }>(
-      `SELECT e.duration_ms, e.mode, e.is_context_switch, c.slug AS category_slug
+      `SELECT e.start_ts, e.end_ts, e.duration_ms, e.mode, e.is_context_switch, c.slug AS category_slug
        FROM activity_events e
        LEFT JOIN categories c ON c.id = e.category_id
-       WHERE e.start_ts >= ? AND e.start_ts <= ?`,
+       WHERE e.start_ts >= ? AND e.start_ts <= ?
+       ORDER BY e.start_ts ASC`,
       startTs,
       endTs,
     );
@@ -851,11 +945,16 @@ export class FlowlineDB {
     const breakMs = sessions
       .filter((s) => s.kind === 'break')
       .reduce((acc, s) => acc + Math.max(0, s.duration_ms), 0);
-    const longestStreakMs = focusSessions.reduce((max, s) => Math.max(max, s.duration_ms), 0);
+
+    const streaks = computeFocusStreaks(events);
+    const manualFocusMax = focusSessions.reduce((max, s) => Math.max(max, s.duration_ms), 0);
+    const longestStreakMs = Math.max(streaks.longestStreakMs, manualFocusMax);
     const avgStreakMin =
-      focusSessions.length > 0
-        ? focusSessions.reduce((acc, s) => acc + s.duration_ms, 0) / focusSessions.length / 60_000
-        : focusMs / 60_000;
+      streaks.streakCount > 0
+        ? streaks.avgStreakMin
+        : focusSessions.length > 0
+          ? focusSessions.reduce((acc, s) => acc + s.duration_ms, 0) / focusSessions.length / 60_000
+          : Math.min(45, longestStreakMs / 60_000);
 
     const workMs = focusMs + neutralMs;
     const focusScore = computeFocusScore({
@@ -1114,7 +1213,7 @@ export class FlowlineDB {
   }
 
   public getWastedTodayForTarget(appName: string, domain: string | null): number {
-    const { startTs, endTs } = dayRangeBounds(localDayKey(Date.now()));
+    const { startTs, endTs } = dayRangeBounds(localDayKey(Date.now(), this.rolloverHour), this.rolloverHour);
     const row = domain
       ? this.queryGet<{ total: number }>(
           `SELECT COALESCE(SUM(duration_ms), 0) AS total FROM activity_events
@@ -1162,7 +1261,7 @@ export class FlowlineDB {
   }
 
   public getDaySummary(dayKey: string): DaySummary {
-    const { startTs, endTs } = dayRangeBounds(dayKey);
+    const { startTs, endTs } = dayRangeBounds(dayKey, this.rolloverHour);
     const metrics = this.recomputeDailyMetrics(dayKey);
     const prevMetrics = this.getDailyMetrics(shiftDayKey(dayKey, -1));
     const topApps = this.aggregateApps(startTs, endTs);
@@ -1186,7 +1285,7 @@ export class FlowlineDB {
   public getReport(range: ReportRange, anchorDay: string): ReportData {
     const numDays = range === 'day' ? 1 : range === 'week' ? 7 : 30;
     const startDay = shiftDayKey(anchorDay, -(numDays - 1));
-    const today = localDayKey(Date.now());
+    const today = localDayKey(Date.now(), this.rolloverHour);
 
     const dailySeries: DailyMetrics[] = [];
     for (let i = 0; i < numDays; i++) {
@@ -1194,8 +1293,8 @@ export class FlowlineDB {
       dailySeries.push(d === today ? this.recomputeDailyMetrics(d) : this.getDailyMetrics(d));
     }
 
-    const { startTs } = dayRangeBounds(startDay);
-    const { endTs } = dayRangeBounds(anchorDay);
+    const { startTs } = dayRangeBounds(startDay, this.rolloverHour);
+    const { endTs } = dayRangeBounds(anchorDay, this.rolloverHour);
     const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({
       hour,
       focus_ms: 0,
@@ -1203,24 +1302,55 @@ export class FlowlineDB {
       distraction_ms: 0,
     }));
 
-    const rawEvents = this.queryAll<{ start_ts: number; duration_ms: number; mode: ActivityMode }>(
-      `SELECT start_ts, duration_ms, mode FROM activity_events
+    const projects = this.getProjects();
+    const projectTotals = new Map<number, { project: ProjectItem; total_ms: number }>();
+
+    const rawEvents = this.queryAll<{
+      start_ts: number;
+      duration_ms: number;
+      mode: ActivityMode;
+      app_name: string;
+      domain: string | null;
+      url: string | null;
+      window_title: string;
+    }>(
+      `SELECT start_ts, duration_ms, mode, app_name, domain, url, window_title FROM activity_events
        WHERE start_ts >= ? AND start_ts <= ? AND mode != 'idle'`,
       startTs,
       endTs,
     );
     for (const ev of rawEvents) {
       const b = hourBuckets[new Date(ev.start_ts).getHours()];
-      if (!b) continue;
-      if (ev.mode === 'focus') {
-        b.focus_ms += ev.duration_ms;
-        b.work_ms += ev.duration_ms;
-      } else if (ev.mode === 'neutral') {
-        b.work_ms += ev.duration_ms;
-      } else if (ev.mode === 'distraction') {
-        b.distraction_ms += ev.duration_ms;
+      if (b) {
+        if (ev.mode === 'focus') {
+          b.focus_ms += ev.duration_ms;
+          b.work_ms += ev.duration_ms;
+        } else if (ev.mode === 'neutral') {
+          b.work_ms += ev.duration_ms;
+        } else if (ev.mode === 'distraction') {
+          b.distraction_ms += ev.duration_ms;
+        }
+      }
+      if (projects.length > 0 && ev.mode !== 'distraction') {
+        const proj = matchProject(ev, projects);
+        if (proj) {
+          const existing = projectTotals.get(proj.id);
+          if (existing) existing.total_ms += ev.duration_ms;
+          else projectTotals.set(proj.id, { project: proj, total_ms: ev.duration_ms });
+        }
       }
     }
+
+    const projectGrandTotal = [...projectTotals.values()].reduce((s, x) => s + x.total_ms, 0);
+    const projectBreakdown: ProjectBreakdownItem[] = [...projectTotals.values()]
+      .sort((a, b) => b.total_ms - a.total_ms)
+      .map((x) => ({
+        project_id: x.project.id,
+        name: x.project.name,
+        color: x.project.color,
+        total_ms: x.total_ms,
+        pct: projectGrandTotal > 0 ? Math.round((x.total_ms / projectGrandTotal) * 1000) / 10 : 0,
+      }));
 
     const scores = dailySeries.map((d) => d.focus_score).filter((s): s is number => s !== null);
     const activeDaysList = dailySeries.filter((d) => d.work_ms + d.distraction_ms > 0);
@@ -1321,6 +1451,8 @@ export class FlowlineDB {
       },
       daily_priorities: dailyPriorities,
       categories: this.aggregateCategories(startTs, endTs),
+      project_breakdown: projectBreakdown,
+      chronotype: computeChronotype(peakHours),
       peak_hours: peakHours,
       top_productive: allApps.filter((a) => a.mode === 'focus').slice(0, 8),
       top_wasters: allApps.filter((a) => a.mode === 'distraction').slice(0, 8),
@@ -1330,8 +1462,8 @@ export class FlowlineDB {
   }
 
   public getExportEvents(startDay: string, endDay: string): ActivityEvent[] {
-    const { startTs } = dayRangeBounds(startDay);
-    const { endTs } = dayRangeBounds(endDay);
+    const { startTs } = dayRangeBounds(startDay, this.rolloverHour);
+    const { endTs } = dayRangeBounds(endDay, this.rolloverHour);
     return this.queryAll<ActivityEvent>(
       `SELECT e.*, c.slug AS category_slug, c.name AS category_name, c.color AS category_color
        FROM activity_events e
@@ -1448,7 +1580,7 @@ export class FlowlineDB {
   }
 
   public getDayCalendarEvents(dayKey: string): CalendarEvent[] {
-    const { startTs, endTs } = dayRangeBounds(dayKey);
+    const { startTs, endTs } = dayRangeBounds(dayKey, this.rolloverHour);
     return this.queryAll<CalendarEvent>(
       `SELECT e.*, f.name AS feed_name, f.color AS feed_color
        FROM calendar_events e
@@ -1844,6 +1976,164 @@ export class FlowlineDB {
     return this.getDayPriorities(dayKey).find((p) => p.id === target!.id) ?? target;
   }
 
+  public getProjects(): ProjectItem[] {
+    const rows = this.queryAll<{
+      id: number;
+      name: string;
+      color: string;
+      patterns_json: string;
+      is_work: number;
+      created_at: number;
+    }>('SELECT * FROM projects ORDER BY name ASC, id ASC');
+    return rows.map((r) => {
+      let patterns: string[] = [];
+      try {
+        const parsed = JSON.parse(r.patterns_json);
+        if (Array.isArray(parsed)) patterns = parsed.map((p) => String(p).trim()).filter(Boolean);
+      } catch {
+        patterns = [];
+      }
+      return { id: r.id, name: r.name, color: r.color, patterns, is_work: r.is_work, created_at: r.created_at };
+    });
+  }
+
+  public upsertProject(input: UpsertProjectInput): ProjectItem {
+    const name = input.name.trim();
+    const color = input.color?.trim() || '#10B981';
+    const patterns = input.patterns.map((p) => p.trim()).filter(Boolean);
+    const isWork = input.is_work === 0 ? 0 : 1;
+    const now = Date.now();
+    let projectId: number;
+
+    if (input.id) {
+      this.db
+        .prepare('UPDATE projects SET name = ?, color = ?, patterns_json = ?, is_work = ? WHERE id = ?')
+        .run(name, color, JSON.stringify(patterns), isWork, input.id);
+      projectId = input.id;
+    } else {
+      const existing = this.queryGet<{ id: number }>('SELECT id FROM projects WHERE LOWER(name) = LOWER(?)', name);
+      if (existing) {
+        this.db
+          .prepare('UPDATE projects SET color = ?, patterns_json = ?, is_work = ? WHERE id = ?')
+          .run(color, JSON.stringify(patterns), isWork, existing.id);
+        projectId = existing.id;
+      } else {
+        const res = this.db
+          .prepare('INSERT INTO projects (name, color, patterns_json, is_work, created_at) VALUES (?, ?, ?, ?, ?)')
+          .run(name, color, JSON.stringify(patterns), isWork, now);
+        projectId = Number(res.lastInsertRowid);
+      }
+    }
+
+    const today = localDayKey(now, this.rolloverHour);
+    this.retagDayEvents(today);
+    this.recomputeDailyMetrics(today);
+    return this.getProjects().find((p) => p.id === projectId)!;
+  }
+
+  public deleteProject(id: number): void {
+    this.db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+    const today = localDayKey(Date.now(), this.rolloverHour);
+    this.retagDayEvents(today);
+    this.recomputeDailyMetrics(today);
+  }
+
+  public getQuickFillers(): QuickFiller[] {
+    return this.queryAll<QuickFiller>(
+      'SELECT * FROM quick_fillers ORDER BY is_done ASC, position ASC, id DESC',
+    );
+  }
+
+  public addQuickFiller(rawTitle: string): QuickFiller[] {
+    const title = rawTitle.trim().slice(0, 120);
+    if (!title) return this.getQuickFillers();
+    const count = Number(this.queryGet<{ c: number }>('SELECT COUNT(*) AS c FROM quick_fillers')?.c ?? 0);
+    this.db
+      .prepare('INSERT INTO quick_fillers (title, is_done, position, created_at, completed_at) VALUES (?, 0, ?, ?, NULL)')
+      .run(title, count, Date.now());
+    return this.getQuickFillers();
+  }
+
+  public toggleQuickFiller(id: number): QuickFiller[] {
+    const row = this.queryGet<QuickFiller>('SELECT * FROM quick_fillers WHERE id = ?', id);
+    if (!row) return this.getQuickFillers();
+    const nextDone = row.is_done === 1 ? 0 : 1;
+    this.db
+      .prepare('UPDATE quick_fillers SET is_done = ?, completed_at = ? WHERE id = ?')
+      .run(nextDone, nextDone === 1 ? Date.now() : null, id);
+    return this.getQuickFillers();
+  }
+
+  public deleteQuickFiller(id: number): QuickFiller[] {
+    this.db.prepare('DELETE FROM quick_fillers WHERE id = ?').run(id);
+    return this.getQuickFillers();
+  }
+
+  public clearDoneFillers(): QuickFiller[] {
+    this.db.prepare('DELETE FROM quick_fillers WHERE is_done = 1').run();
+    return this.getQuickFillers();
+  }
+
+  public getWrapUp(dayKey: string): WrapUpRecord | null {
+    return this.queryGet<WrapUpRecord>('SELECT * FROM wrap_ups WHERE day = ?', dayKey) ?? null;
+  }
+
+  public saveWrapUp(record: WrapUpRecord): WrapUpRecord {
+    this.db
+      .prepare(
+        `INSERT INTO wrap_ups
+         (day, focus_score, priorities_done, priorities_total, biggest_leak, ai_suggestion, tomorrow_planned, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(day) DO UPDATE SET
+           focus_score = excluded.focus_score,
+           priorities_done = excluded.priorities_done,
+           priorities_total = excluded.priorities_total,
+           biggest_leak = excluded.biggest_leak,
+           ai_suggestion = excluded.ai_suggestion,
+           tomorrow_planned = excluded.tomorrow_planned,
+           completed_at = excluded.completed_at`,
+      )
+      .run(
+        record.day,
+        record.focus_score,
+        record.priorities_done,
+        record.priorities_total,
+        record.biggest_leak,
+        record.ai_suggestion,
+        record.tomorrow_planned,
+        record.completed_at,
+      );
+    return this.getWrapUp(record.day)!;
+  }
+
+  public appendQuickCaptureNote(rawText: string): NoteItem {
+    const text = rawText.trim();
+    const escHtml = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const itemHtml = `<li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p>${escHtml(text)}</p></div></li>`;
+    const existing = this.queryGet<{ id: number; content_html: string; plain_text: string }>(
+      "SELECT id, content_html, plain_text FROM notes WHERE LOWER(title) = 'quick inbox' AND is_archived = 0 ORDER BY updated_at DESC LIMIT 1",
+    );
+    if (existing) {
+      let nextHtml = existing.content_html;
+      if (/<ul[^>]*data-type="taskList"[^>]*>/i.test(nextHtml) && /<\/ul>/i.test(nextHtml)) {
+        const idx = nextHtml.lastIndexOf('</ul>');
+        nextHtml = `${nextHtml.slice(0, idx)}${itemHtml}${nextHtml.slice(idx)}`;
+      } else {
+        nextHtml = `${nextHtml}<ul data-type="taskList">${itemHtml}</ul>`;
+      }
+      const nextPlain = existing.plain_text ? `${existing.plain_text}\n- ${text}` : `- ${text}`;
+      return this.updateNote(existing.id, { content_html: nextHtml, plain_text: nextPlain })!;
+    }
+    return this.createNote({
+      title: 'Quick Inbox',
+      content_html: `<ul data-type="taskList">${itemHtml}</ul>`,
+      plain_text: `- ${text}`,
+      tags: ['inbox'],
+      is_pinned: 1,
+    });
+  }
+
   public resetAllData(): void {
     this.withTx(() => {
       this.db.exec('DELETE FROM activity_events;');
@@ -1854,6 +2144,10 @@ export class FlowlineDB {
       this.db.exec('DELETE FROM ai_messages;');
       this.db.exec('DELETE FROM daily_priorities;');
       this.db.exec('DELETE FROM rules;');
+      this.db.exec('DELETE FROM context_classifications;');
+      this.db.exec('DELETE FROM quick_fillers;');
+      this.db.exec('DELETE FROM wrap_ups;');
+      this.db.exec('DELETE FROM projects;');
     });
     this.seedIfEmpty();
   }

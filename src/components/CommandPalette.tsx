@@ -6,6 +6,8 @@ import {
   Coffee,
   Home,
   LayoutPanelTop,
+  Moon,
+  NotebookPen,
   Play,
   Search,
   Settings,
@@ -26,6 +28,7 @@ interface CommandPaletteProps {
   onEndSession: () => void;
   onToggleSilent: () => void;
   onSetPillMode: (mode: PillMode) => void;
+  onOpenWrapUp: () => void;
 }
 
 interface CommandItem {
@@ -47,6 +50,7 @@ export function CommandPalette({
   onEndSession,
   onToggleSilent,
   onSetPillMode,
+  onOpenWrapUp,
 }: CommandPaletteProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -104,6 +108,7 @@ export function CommandPalette({
 
     list.push(
       { id: 'break-10', group: 'Actions', label: 'Take a 10m Break', icon: <Coffee className="w-4 h-4 text-[#84CC16]" />, run: onStartBreak },
+      { id: 'wrap-up', group: 'Actions', label: 'End-of-Day Wrap-Up', hint: 'Tomorrow top 3', icon: <Moon className="w-4 h-4 text-[#34D399]" />, run: onOpenWrapUp },
       {
         id: 'silent',
         group: 'Actions',
@@ -114,6 +119,7 @@ export function CommandPalette({
       { id: 'nav-home', group: 'Navigate', label: 'Go to Home', icon: <Home className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('home') },
       { id: 'nav-timeline', group: 'Navigate', label: 'Go to Timeline', icon: <Clock className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('timeline') },
       { id: 'nav-focus', group: 'Navigate', label: 'Go to Focus & Blocker', icon: <Target className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('focus') },
+      { id: 'nav-notes', group: 'Navigate', label: 'Go to Notes', icon: <NotebookPen className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('notes') },
       { id: 'nav-reports', group: 'Navigate', label: 'Go to Reports', icon: <BarChart3 className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('reports') },
       { id: 'nav-assistant', group: 'Navigate', label: 'Go to AI Coach', icon: <Sparkles className="w-4 h-4 text-[#34D399]" />, run: () => onNavigate('assistant') },
       { id: 'nav-rules', group: 'Navigate', label: 'Go to Apps & Rules', icon: <Shield className="w-4 h-4 text-[#8D9A9E]" />, run: () => onNavigate('rules') },
@@ -126,7 +132,7 @@ export function CommandPalette({
 
     const q = query.trim().toLowerCase();
     return q ? list.filter((i) => i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q)) : list;
-  }, [live, query, onStartFocus, onStartBreak, onEndSession, onToggleSilent, onNavigate, onSetPillMode]);
+  }, [live, query, onStartFocus, onStartBreak, onEndSession, onToggleSilent, onNavigate, onSetPillMode, onOpenWrapUp]);
 
   useEffect(() => {
     setActiveIdx(0);

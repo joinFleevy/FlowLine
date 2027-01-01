@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { BlockerOverlay } from './overlays/BlockerOverlay';
 import { BreakOverlay } from './overlays/BreakOverlay';
 import { PillOverlay } from './overlays/PillOverlay';
+import { QuickCaptureOverlay } from './overlays/QuickCaptureOverlay';
 
 export default function App() {
   const [hash, setHash] = useState(window.location.hash);
@@ -21,6 +22,9 @@ export default function App() {
   }
   if (hash.startsWith('#/break')) {
     return <BreakOverlay />;
+  }
+  if (hash.startsWith('#/capture')) {
+    return <QuickCaptureOverlay />;
   }
   return <AppShell />;
 }

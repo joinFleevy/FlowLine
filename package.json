@@ -2,6 +2,7 @@
   "name": "flowline",
   "version": "1.0.0",
   "description": "Free, local-first automatic time tracker and behavioral focus coach for Windows",
+  "author": "Fleevy",
   "private": true,
   "type": "module",
   "main": "dist-electron/main.js",
@@ -9,9 +10,50 @@
     "dev:renderer": "vite",
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.electron.json && node --input-type=module -e \"import {mkdirSync,writeFileSync} from 'node:fs'; mkdirSync('dist-electron',{recursive:true}); writeFileSync('dist-electron/package.json', JSON.stringify({type:'commonjs'},null,2));\"",
-    "build": "npm run build:renderer && npm run build:main",
+    "build:watcher": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-watcher.ps1",
+    "build:icon": "node scripts/generate-icon.mjs",
+    "build": "npm run build:renderer && npm run build:main && npm run build:watcher",
+    "dist:win": "npm run build:icon && npm run build && electron-builder --win --x64",
     "start": "electron .",
     "test": "vitest run"
+  },
+  "build": {
+    "appId": "com.flowline.desktop",
+    "productName": "Flowline",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "watcher/flowline-watcher.exe",
+        "to": "watcher/flowline-watcher.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",
@@ -37,6 +79,7 @@
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.5.0",
     "electron": "^35.4.0",
+    "electron-builder": "^26.18.0",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

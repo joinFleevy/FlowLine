@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Clock, X } from 'lucide-react';
-import { displayTarget, formatDuration, formatShortHour, formatTimeOfDay, localDayKey } from '../lib/format';
+import { displayTarget, formatDuration, formatShortHour, formatTimeOfDay } from '../lib/format';
 import { buildTimelineBlocks, ZOOM_PX, type TimelineBlock, type TimelineBlockApp, type ZoomLevel } from '../lib/timeline';
 import type { ActivityEvent, BlockPolicy, CalendarEvent, Category, Mode, Session } from '../types/flowline';
 
 interface TimelineViewProps {
   day: string;
+  rolloverHour?: number;
   refreshTick: number;
   onRefresh: () => void;
 }
 
-export function TimelineView({ day, refreshTick, onRefresh }: TimelineViewProps) {
+export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: TimelineViewProps) {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [calEvents, setCalEvents] = useState<CalendarEvent[]>([]);
@@ -43,27 +44,31 @@ export function TimelineView({ day, refreshTick, onRefresh }: TimelineViewProps)
     [blocks, selectedBlockId],
   );
 
-  // Auto-scroll to the active part of the day (latest work window on Today, or first daytime block on past days)
+  const dayStart = useMemo(() => {
+    const [y, m, d] = day.split('-').map(Number);
+    const h = Math.max(0, Math.min(6, Math.floor(rolloverHour || 0)));
+    return new Date(y, (m || 1) - 1, d || 1, h, 0, 0, 0).getTime();
+  }, [day, rolloverHour]);
+
+  // Auto-scroll to the active part of the day (relative to day rollover hour)
   useEffect(() => {
     if (!scrollRef.current || scrolledRef.current === day) return;
     if (events.length === 0 && sessions.length === 0) return;
-    const isTodayDay = day === localDayKey();
-    let targetHour = 8;
+    const now = Date.now();
+    const isTodayDay = now >= dayStart && now < dayStart + 86_400_000;
+    let targetOffsetHrs = Math.max(0, 9 - rolloverHour);
     if (isTodayDay) {
-      const lastTs = events.length > 0 ? events[events.length - 1].end_ts : Date.now();
-      const dt = new Date(lastTs);
-      targetHour = Math.max(0, dt.getHours() + dt.getMinutes() / 60 - 4.2);
+      const lastTs = events.length > 0 ? events[events.length - 1].end_ts : now;
+      targetOffsetHrs = Math.max(0, (lastTs - dayStart) / 3_600_000 - 4.2);
     } else {
-      const dayStartTs = new Date(`${day}T00:00:00`).getTime();
-      const firstDaytime = events.find((e) => e.start_ts >= dayStartTs + 5 * 3_600_000) ?? events[0];
-      if (firstDaytime) {
-        const dt = new Date(firstDaytime.start_ts);
-        targetHour = Math.max(0, dt.getHours() + dt.getMinutes() / 60 - 0.5);
+      const firstActive = events.find((e) => e.mode !== 'idle') ?? events[0];
+      if (firstActive) {
+        targetOffsetHrs = Math.max(0, (firstActive.start_ts - dayStart) / 3_600_000 - 0.5);
       }
     }
-    scrollRef.current.scrollTop = targetHour * hourHeight;
+    scrollRef.current.scrollTop = targetOffsetHrs * hourHeight;
     scrolledRef.current = day;
-  }, [day, events, sessions, hourHeight]);
+  }, [day, events, sessions, hourHeight, dayStart, rolloverHour]);
 
   const selectBlock = (block: TimelineBlock) => {
     setSelectedBlockId(block.id);
@@ -91,9 +96,9 @@ export function TimelineView({ day, refreshTick, onRefresh }: TimelineViewProps)
     onRefresh();
   };
 
-  const dayStart = new Date(`${day}T00:00:00`).getTime();
-  const isToday = day === localDayKey();
-  const nowMinutes = isToday ? (Date.now() - dayStart) / 60_000 : -1;
+  const nowTs = Date.now();
+  const isToday = nowTs >= dayStart && nowTs < dayStart + 86_400_000;
+  const nowMinutes = isToday ? (nowTs - dayStart) / 60_000 : -1;
   const posFromTs = (ts: number) => Math.max(0, Math.min(totalHeight, ((ts - dayStart) / 3_600_000) * hourHeight));
 
   // Precompute strictly non-overlapping Y coordinates for every activity block
@@ -162,18 +167,21 @@ export function TimelineView({ day, refreshTick, onRefresh }: TimelineViewProps)
         ) : (
           <div ref={scrollRef} className="flex-1 flow-scroll relative">
             <div className="relative grid grid-cols-[64px_1fr_1.5fr] px-3" style={{ height: totalHeight }}>
-              {/* Hour Gridlines */}
-              {Array.from({ length: 24 }, (_, hour) => (
-                <div
-                  key={hour}
-                  className="absolute left-0 right-0 border-t border-white/[0.045] pointer-events-none flex"
-                  style={{ top: hour * hourHeight }}
-                >
-                  <span className="w-16 pl-3 pt-1 text-[11px] text-[#5C6B73] tabular-nums">
-                    {formatShortHour(hour)}
-                  </span>
-                </div>
-              ))}
+              {/* Hour Gridlines (starting at day rollover hour) */}
+              {Array.from({ length: 24 }, (_, idx) => {
+                const hour = (idx + Math.max(0, Math.min(6, Math.floor(rolloverHour || 0)))) % 24;
+                return (
+                  <div
+                    key={idx}
+                    className="absolute left-0 right-0 border-t border-white/[0.045] pointer-events-none flex"
+                    style={{ top: idx * hourHeight }}
+                  >
+                    <span className="w-16 pl-3 pt-1 text-[11px] text-[#5C6B73] tabular-nums">
+                      {formatShortHour(hour)}
+                    </span>
+                  </div>
+                );
+              })}
 
               {/* Live Now Line */}
               {isToday && nowMinutes >= 0 && nowMinutes <= 1440 && (

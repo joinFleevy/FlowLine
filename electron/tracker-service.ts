@@ -4,6 +4,8 @@ import path from 'node:path';
 import { Notification } from 'electron';
 
 import { classifyContextItemWithAi } from './ai-service';
+import { countCommsVisitsInWindow, evaluateCommsWindow, isCommsTarget } from './core/comms';
+import { matchProject } from './core/projects';
 import { buildTargetKey, isDualUseTarget, matchActivityRule } from './core/rules';
 import { evaluateWorkSchedule, type WorkScheduleState } from './core/schedule';
 import { computeFocusScore } from './core/scorer';
@@ -16,9 +18,11 @@ import {
   isInternalFlowlineWindow,
   isMeaningfulContextSwitch,
   localDayKey,
+  shiftDayKey,
   type RollingSample,
 } from './core/sessions';
 import type { FlowlineDB } from './db';
+import { sendDailyIntegrations } from './integrations';
 import type {
   ActivityMode,
   AppSettings,
@@ -34,6 +38,7 @@ export interface TrackerCallbacks {
   onBlockerPrompt: (prompt: BlockerPrompt | null) => void;
   onBreakPrompt: (prompt: BreakPrompt | null) => void;
   onStatusChange: (status: LiveState['status']) => void;
+  onOpenFillers?: () => void;
 }
 
 export class TrackerService {
@@ -49,6 +54,9 @@ export class TrackerService {
   private restartAttempts = 0;
   private tickTimer: NodeJS.Timeout | null = null;
   private watcherConnected = false;
+  private watcherSpawnTs = 0;
+  private lastWatcherRxTs = 0;
+  private lastRestartTs = 0;
 
   private lastTickTs = Date.now();
   private lastMetricsTs = 0;
@@ -57,10 +65,15 @@ export class TrackerService {
   private lastExternalCatName = 'Browsing';
   private lastExternalCatColor = '#8D9A9E';
   private lastExternalMode: ActivityMode = 'neutral';
+  private currentProject: { id: number; name: string; color: string } | null = null;
   private lastForegroundDwellMs = 0;
   private lastSwitchTarget: { app_name: string; domain: string | null; category_slug: string } | null = null;
   private lastFocusHwnd = 0;
   private switchTimestamps: number[] = [];
+  private commsVisitTimestamps: number[] = [];
+  private lastCommsTargetKey: string | null = null;
+  private lastCommsVisitTs = 0;
+  private lastCommsRadarAlertTs = 0;
   private rollingSamples: RollingSample[] = [];
   private meetingAccumMs = 0;
   private idleAccumMs = 0;
@@ -69,6 +82,7 @@ export class TrackerService {
   private lastBreakEndedTs = Date.now();
   private currentStatus: LiveState['status'] = 'neutral';
   private framelessHwnds = new Set<number>();
+  private ownHwnds = new Set<number>();
   private pendingPriorityMs = new Map<number, number>();
 
   private blockedKey: string | null = null;
@@ -76,7 +90,8 @@ export class TrackerService {
   private activeBlockerPrompt: BlockerPrompt | null = null;
   private sessionAllowlist = new Set<string>();
   private timedPasses = new Map<string, number>();
-  private blockerDisabledForSession = false;
+  private blockerMutedDay: string | null = null;
+  private blockerDisabledForActiveSession = false;
 
   private contextDwellKey: string | null = null;
   private contextDwellMs = 0;
@@ -92,6 +107,8 @@ export class TrackerService {
   private lastSwitchAlertTs = 0;
   private targetAlertDay: string | null = null;
   private overworkAlertDay: string | null = null;
+  private windDownAlertDay: string | null = null;
+  private integrationsAttemptDay: string | null = null;
 
   private currentCatName = 'Browsing';
   private currentCatColor = '#8D9A9E';
@@ -132,45 +149,69 @@ export class TrackerService {
     const active = this.db.getActiveSession();
     if (active) this.finalizeSession(active, Date.now(), 'completed');
     this.flushPendingPriorityMs();
-    this.db.recomputeDailyMetrics(localDayKey(Date.now()));
+    this.db.recomputeDailyMetrics(localDayKey(Date.now(), this.db.getRolloverHour()));
+    this.killWatcherProcess();
+  }
+
+  private killWatcherProcess(): void {
     if (!this.proc) return;
     const pid = this.proc.pid;
+    const oldProc = this.proc;
+    this.proc = null;
     try {
       if (process.platform === 'win32' && pid) {
         spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true });
       } else {
-        this.proc.kill();
+        oldProc.kill();
       }
     } catch {
       // Process already exited
     }
-    this.proc = null;
   }
 
-  private getPythonExecutable(): string {
+  private resolveWatcherCommand(): { exe: string; args: string[] } {
+    const resPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+    const candidates = [
+      resPath ? path.join(resPath, 'watcher', 'flowline-watcher.exe') : '',
+      path.join(this.rootDir, 'watcher', 'flowline-watcher.exe'),
+    ].filter(Boolean);
+    for (const exe of candidates) {
+      if (fs.existsSync(exe)) {
+        return { exe, args: ['--idle-sec', '3600', '--poll-ms', '1000'] };
+      }
+    }
     const venvPython = path.join(this.rootDir, 'watcher', '.venv', 'Scripts', 'python.exe');
-    return fs.existsSync(venvPython) ? venvPython : 'python';
+    const py = fs.existsSync(venvPython) ? venvPython : 'python';
+    const script = path.join(this.rootDir, 'watcher', 'tracker.py');
+    return { exe: py, args: [script, '--idle-sec', '3600', '--poll-ms', '1000'] };
   }
 
   private spawnWatcher(): void {
     if (this.stopping) return;
-    const py = this.getPythonExecutable();
-    const script = path.join(this.rootDir, 'watcher', 'tracker.py');
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    const { exe, args } = this.resolveWatcherCommand();
 
     // Electron owns the live idle threshold so Settings updates apply instantly without restart
-    const child = spawn(py, [script, '--idle-sec', '3600', '--poll-ms', '1000'], {
+    const child = spawn(exe, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
     this.proc = child;
-    this.watcherConnected = true;
-    this.restartAttempts = 0;
+    this.stdoutBuf = '';
+    this.watcherConnected = false;
+    this.watcherSpawnTs = Date.now();
+    this.lastWatcherRxTs = 0;
+    this.lastRestartTs = Date.now();
     for (const hwnd of this.framelessHwnds) {
       this.sendCommand({ cmd: 'strip_frame', hwnd });
     }
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
+      if (this.proc !== child) return;
       this.stdoutBuf += chunk;
       const lines = this.stdoutBuf.split(/\r?\n/);
       this.stdoutBuf = lines.pop() ?? '';
@@ -186,27 +227,48 @@ export class TrackerService {
     });
 
     child.on('exit', () => {
+      if (this.proc !== child) return;
       this.watcherConnected = false;
       this.proc = null;
       if (this.stopping) return;
-      const delay = Math.min(30_000, 1500 * Math.pow(2, this.restartAttempts));
-      this.restartAttempts += 1;
-      this.restartTimer = setTimeout(() => this.spawnWatcher(), delay);
+      this.scheduleWatcherRestart();
     });
 
     child.on('error', () => {
+      if (this.proc !== child) return;
       this.watcherConnected = false;
     });
   }
 
+  private scheduleWatcherRestart(): void {
+    if (this.stopping || this.restartTimer) return;
+    const delay = Math.min(30_000, 1500 * Math.pow(2, this.restartAttempts));
+    this.restartAttempts += 1;
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      this.spawnWatcher();
+    }, delay);
+  }
+
+  public registerOwnWindow(hwnd: number): void {
+    if (!hwnd) return;
+    this.ownHwnds.add(hwnd);
+  }
+
+  public unregisterOwnWindow(hwnd: number): void {
+    this.ownHwnds.delete(hwnd);
+  }
+
   public registerFramelessWindow(hwnd: number): void {
     if (!hwnd) return;
+    this.ownHwnds.add(hwnd);
     this.framelessHwnds.add(hwnd);
     this.sendCommand({ cmd: 'strip_frame', hwnd });
   }
 
   public unregisterFramelessWindow(hwnd: number): void {
     this.framelessHwnds.delete(hwnd);
+    this.ownHwnds.delete(hwnd);
   }
 
   public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'strip_frame'; hwnd: number }): void {
@@ -219,8 +281,15 @@ export class TrackerService {
   }
 
   private handleWatcherEvent(ev: WatcherEvent): void {
+    const now = Date.now();
+    this.lastWatcherRxTs = now;
+    if (!this.watcherConnected) {
+      this.watcherConnected = true;
+    }
+    if (this.watcherSpawnTs > 0 && now - this.watcherSpawnTs >= 60_000) {
+      this.restartAttempts = 0;
+    }
     if (ev.type === 'error' || ev.type === 'pong') return;
-    this.watcherConnected = true;
     this.lastEvent = ev;
   }
 
@@ -375,8 +444,20 @@ export class TrackerService {
     this.lastTickTs = now;
     if (deltaMs <= 0) return;
 
+    // Heartbeat watchdog: restart watcher if hung or silent
+    if (this.proc && !this.stopping) {
+      const silentAfterRx = this.lastWatcherRxTs > 0 && now - this.lastWatcherRxTs > 35_000;
+      const silentAfterSpawn = this.lastWatcherRxTs === 0 && this.watcherSpawnTs > 0 && now - this.watcherSpawnTs > 15_000;
+      if (silentAfterRx || silentAfterSpawn) {
+        this.watcherConnected = false;
+        this.lastEvent = null;
+        this.killWatcherProcess();
+        this.scheduleWatcherRestart();
+      }
+    }
+
     const ev = this.lastEvent;
-    if (!ev || !ev.app_name) {
+    if (!this.watcherConnected || !ev || !ev.app_name) {
       this.emitLiveState();
       return;
     }
@@ -388,23 +469,72 @@ export class TrackerService {
     const domain = ev.domain ?? null;
     const windowTitle = ev.window_title || '';
     const isIncognito = Boolean(ev.is_incognito);
-    const isInternal = isInternalFlowlineWindow(appName, windowTitle);
+    const isInternal = isInternalFlowlineWindow(appName, windowTitle, {
+      pid: ev.pid,
+      ownPid: process.pid,
+      hwnd: ev.hwnd,
+      ownHwnds: this.ownHwnds,
+    });
     const isShell = isIgnoredShellApp(appName);
     const isIdle = (ev.idle_ms ?? 0) >= settings.idle_threshold_sec * 1000;
 
-    const matched = matchActivityRule(
-      { app_name: appName, domain, url: isIncognito ? null : ev.url ?? null, window_title: windowTitle },
+    const cats = this.db.getCategories();
+    const matchedRaw = matchActivityRule(
+      {
+        app_name: appName,
+        domain,
+        url: isIncognito ? null : ev.url ?? null,
+        window_title: windowTitle,
+        exe_path: ev.exe_path ?? null,
+        is_fullscreen: ev.is_fullscreen,
+      },
       this.db.getRules(),
-      this.db.getCategories(),
+      cats,
       this.db.getContextClassificationMap(),
+      { autoDetectGames: settings.auto_detect_games },
     );
+
+    const activeProject =
+      !isIdle && !isInternal && !isShell
+        ? matchProject(
+            {
+              app_name: appName,
+              domain,
+              url: isIncognito ? null : ev.url ?? null,
+              window_title: windowTitle,
+              exe_path: ev.exe_path ?? null,
+            },
+            this.db.getProjects(),
+          )
+        : null;
+
+    let matched = matchedRaw;
+    if (matched.matched_by === 'fallback' && activeProject && activeProject.is_work === 1) {
+      const codingCat = cats.find((c) => c.slug === 'coding') ?? cats[0];
+      if (codingCat) {
+        matched = {
+          ...matched,
+          category_id: codingCat.id,
+          category_slug: codingCat.slug,
+          category_name: codingCat.name,
+          category_color: codingCat.color,
+          mode: 'focus',
+          block_policy: 'never',
+        };
+      }
+    }
+
     const effectiveMode: ActivityMode = isIdle ? 'idle' : matched.mode;
     this.currentCatName = isIdle ? 'Idle' : matched.category_name;
     this.currentCatColor = isIdle ? '#64748B' : matched.category_color;
     this.currentMode = effectiveMode;
+    this.currentProject = activeProject
+      ? { id: activeProject.id, name: activeProject.name, color: activeProject.color }
+      : null;
 
     if (!isIdle && !isInternal && !isShell && !isIncognito) {
       this.maybeTriggerAiClassification(deltaMs, appName, domain, ev.url ?? null, windowTitle, matched.matched_by, settings);
+      this.trackCommsVisit(now, appName, domain, schedule, settings);
     }
 
     if (!isInternal && !isShell) {
@@ -553,7 +683,7 @@ export class TrackerService {
     const cacheKey = `${targetKey}|${cleaned.toLowerCase()}`;
     if (this.aiClassifyingKeys.has(cacheKey) || this.aiSkippedKeys.has(cacheKey)) return;
 
-    const today = localDayKey(Date.now());
+    const today = localDayKey(Date.now(), settings.day_rollover_hour);
     if (this.aiCallsDay !== today) {
       this.aiCallsDay = today;
       this.aiCallsToday = 0;
@@ -579,6 +709,48 @@ export class TrackerService {
       });
   }
 
+  private trackCommsVisit(
+    now: number,
+    appName: string,
+    domain: string | null,
+    schedule: WorkScheduleState,
+    settings: AppSettings,
+  ): void {
+    const commsCutoff = now - 900_000;
+    if (this.commsVisitTimestamps.length > 0 && this.commsVisitTimestamps[0] < commsCutoff) {
+      this.commsVisitTimestamps = this.commsVisitTimestamps.filter((t) => t >= commsCutoff);
+    }
+    if (!isCommsTarget(appName, domain)) {
+      this.lastCommsTargetKey = null;
+      return;
+    }
+    const targetKey = buildTargetKey(appName, domain);
+    const isNewVisit = this.lastCommsTargetKey !== targetKey && now - this.lastCommsVisitTs >= 20_000;
+    this.lastCommsTargetKey = targetKey;
+    if (!isNewVisit) return;
+
+    this.lastCommsVisitTs = now;
+    this.commsVisitTimestamps.push(now);
+
+    if (
+      settings.comms_microcheck_enabled &&
+      !settings.silent_mode &&
+      !schedule.isDayOff &&
+      (schedule.inWorkHours || this.db.getActiveSession()?.kind === 'focus')
+    ) {
+      const visits = countCommsVisitsInWindow(this.commsVisitTimestamps, now, 900_000);
+      if (visits >= Math.max(2, settings.comms_microcheck_threshold) && now - this.lastCommsRadarAlertTs >= 20 * 60_000) {
+        this.lastCommsRadarAlertTs = now;
+        const label = domain || appName.replace(/\.exe$/i, '');
+        this.notify(
+          `Checked ${label} ${visits}× in 15m`,
+          'Try batching messages into your next break window to protect your focus streak.',
+          settings,
+        );
+      }
+    }
+  }
+
   private evaluateBlocker(ctx: {
     now: number;
     deltaMs: number;
@@ -600,9 +772,12 @@ export class TrackerService {
     }
 
     const focusSessionActive = activeSession?.kind === 'focus' && activeSession.blocker_enabled === 1;
-    const guardActive = focusSessionActive || (schedule.autoGuardActive && activeSession?.kind !== 'break');
+    const guardActive =
+      focusSessionActive ||
+      ((schedule.autoGuardActive || schedule.windDownGuardActive) && activeSession?.kind !== 'break');
+    const isMuted = this.blockerMutedDay === schedule.dayKey || this.blockerDisabledForActiveSession;
     const shouldEnforce =
-      !this.blockerDisabledForSession &&
+      !isMuted &&
       (blockPolicy === 'always' || (blockPolicy === 'focus_only' && guardActive));
     const targetKey = buildTargetKey(appName, domain);
 
@@ -612,7 +787,19 @@ export class TrackerService {
     }
     const hasWorkPass = (this.timedPasses.get(targetKey) ?? 0) > now;
 
-    if (!shouldEnforce || this.sessionAllowlist.has(targetKey) || hasWorkPass) {
+    // Comms batching: allow messaging apps during scheduled open windows
+    const isComms = isCommsTarget(appName, domain);
+    const commsWindow = isComms
+      ? evaluateCommsWindow(now, {
+          enabled: settings.comms_batching_enabled,
+          work_start_hour: settings.work_start_hour,
+          every_min: settings.comms_window_every_min,
+          duration_min: settings.comms_window_duration_min,
+        })
+      : null;
+    const inOpenCommsWindow = Boolean(commsWindow?.active);
+
+    if (!shouldEnforce || this.sessionAllowlist.has(targetKey) || hasWorkPass || inOpenCommsWindow) {
       this.blockedKey = null;
       this.blockedDwellMs = 0;
       return;
@@ -625,17 +812,21 @@ export class TrackerService {
     if (this.blockedDwellMs < Math.max(3, settings.blocker_grace_sec) * 1000) return;
 
     const activePriority = this.db.getActivePriority(schedule.dayKey);
+    const nextFiller = this.db.getQuickFillers().find((f) => f.is_done === 0) ?? null;
     const prompt: BlockerPrompt = {
       app_name: appName,
       domain,
       window_title: windowTitle,
       hwnd,
-      goal: activeSession?.goal ?? activePriority?.title ?? 'Guarded work hours',
+      goal: activeSession?.goal ?? activePriority?.title ?? (schedule.inWindDown ? 'Late-night Wind-Down' : 'Guarded work hours'),
       wasted_today_ms: this.db.getWastedTodayForTarget(appName, domain),
       urge_surfing_sec: settings.urge_surfing_enabled ? Math.max(1, settings.urge_surfing_sec) : 0,
       hard_mode: settings.hard_mode_minimize,
       is_dual_use: isDualUseTarget(appName, domain),
       session_id: activeSession?.id ?? null,
+      next_filler: nextFiller ? { id: nextFiller.id, title: nextFiller.title } : null,
+      comms_next_window_min: commsWindow && !commsWindow.active ? commsWindow.next_in_min : null,
+      reason_banner: schedule.windDownGuardActive ? 'Wind-Down Guard active' : null,
     };
     this.activeBlockerPrompt = prompt;
     this.db.recordBlockerEvent({ ts: now, session_id: prompt.session_id, app_name: appName, domain, action: 'triggered' });
@@ -654,7 +845,30 @@ export class TrackerService {
     schedule: WorkScheduleState,
     settings: AppSettings,
   ): void {
+    // Auto-send daily scorecard (Telegram / Webhook) once per logical day when scheduled
+    const hasTg = Boolean(settings.telegram_daily_enabled && settings.telegram_bot_token?.trim() && settings.telegram_chat_id?.trim());
+    const hasWh = Boolean(settings.webhook_url?.trim());
+    if ((hasTg || hasWh) && settings.telegram_last_sent_day !== todayKey && this.integrationsAttemptDay !== todayKey) {
+      const localHour = new Date(now).getHours();
+      const todayForPush = this.db.getDailyMetrics(todayKey);
+      if (localHour >= settings.telegram_daily_hour && todayForPush.work_ms + todayForPush.distraction_ms >= 15 * 60_000) {
+        this.integrationsAttemptDay = todayKey;
+        this.db.updateSettings({ telegram_last_sent_day: todayKey });
+        void sendDailyIntegrations(this.db, todayKey);
+      }
+    }
+
     if (settings.silent_mode || activeSession?.kind === 'break' || schedule.isDayOff) return;
+
+    if (schedule.inWindDown && this.windDownAlertDay !== todayKey) {
+      this.windDownAlertDay = todayKey;
+      this.notify(
+        'Wind-Down started',
+        'Time to wrap up for the night. Guarding distractions so tomorrow starts sharp.',
+        settings,
+      );
+    }
+
     if (!schedule.inWorkHours && !activeSession) return;
 
     const switches5m = countSwitchesInWindow(this.switchTimestamps, now, 300_000);
@@ -725,7 +939,7 @@ export class TrackerService {
     const existing = this.db.getActiveSession();
     if (existing) this.finalizeSession(existing, now, 'completed');
     this.sessionAllowlist.clear();
-    this.blockerDisabledForSession = false;
+    this.blockerDisabledForActiveSession = false;
     this.clearBlockerPrompt();
     this.clearBreakPrompt();
 
@@ -737,7 +951,7 @@ export class TrackerService {
       target_end_ts: now + Math.max(1, opts.durationMin) * 60_000,
       blocker_enabled: opts.blockerEnabled !== false,
     });
-    this.db.recomputeDailyMetrics(localDayKey(now));
+    this.db.recomputeDailyMetrics(localDayKey(now, this.db.getRolloverHour()));
     this.emitLiveState();
     return session;
   }
@@ -780,8 +994,8 @@ export class TrackerService {
     this.clearBlockerPrompt();
     this.clearBreakPrompt();
     this.sessionAllowlist.clear();
-    this.blockerDisabledForSession = false;
-    this.db.recomputeDailyMetrics(localDayKey(now));
+    this.blockerDisabledForActiveSession = false;
+    this.db.recomputeDailyMetrics(localDayKey(now, this.db.getRolloverHour()));
     this.emitLiveState();
   }
 
@@ -794,15 +1008,17 @@ export class TrackerService {
   }
 
   public respondBlocker(
-    choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+    choice: 'back_to_work' | 'do_filler' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
     waitedSec: number,
   ): void {
     const prompt = this.activeBlockerPrompt;
     const now = Date.now();
+    const todayKey = localDayKey(now, this.db.getRolloverHour());
     if (prompt) {
       const key = buildTargetKey(prompt.app_name, prompt.domain);
       const actionMap = {
         back_to_work: 'back_to_work',
+        do_filler: 'back_to_work',
         allowlist: 'allowlisted',
         work_pass_5: 'work_pass',
         work_pass_10: 'work_pass',
@@ -820,6 +1036,9 @@ export class TrackerService {
 
       if (choice === 'back_to_work' && this.lastFocusHwnd) {
         this.sendCommand({ cmd: 'focus', hwnd: this.lastFocusHwnd });
+      } else if (choice === 'do_filler') {
+        if (this.lastFocusHwnd) this.sendCommand({ cmd: 'focus', hwnd: this.lastFocusHwnd });
+        this.cb.onOpenFillers?.();
       } else if (choice === 'allowlist') {
         this.sessionAllowlist.add(key);
       } else if (choice === 'work_pass_5') {
@@ -829,7 +1048,8 @@ export class TrackerService {
       } else if (choice === 'end_session') {
         this.endActiveSession();
       } else if (choice === 'disable_blocker') {
-        this.blockerDisabledForSession = true;
+        if (prompt.session_id) this.blockerDisabledForActiveSession = true;
+        else this.blockerMutedDay = todayKey;
       }
     }
     this.blockedKey = null;
@@ -874,7 +1094,7 @@ export class TrackerService {
     const schedule = evaluateWorkSchedule(now, settings);
     const todayKey = schedule.dayKey;
     const today = this.db.getDailyMetrics(todayKey);
-    const yMetrics = this.db.getDailyMetrics(localDayKey(now - 86_400_000));
+    const yMetrics = this.db.getDailyMetrics(shiftDayKey(todayKey, -1));
     const activeSession = this.db.getActiveSession();
     const priorities = this.db.getDayPriorities(todayKey);
     const activePriority = priorities.find((p) => p.is_done === 0 && p.is_active === 1) ?? priorities.find((p) => p.is_done === 0) ?? null;
@@ -886,11 +1106,12 @@ export class TrackerService {
       ? prioritiesWithPending.find((p) => p.id === activePriority.id) ?? activePriority
       : null;
 
+    const isMuted = this.blockerMutedDay === todayKey || this.blockerDisabledForActiveSession;
     const focusSessionActive = activeSession?.kind === 'focus' && activeSession.blocker_enabled === 1;
     const guardActive =
       !schedule.isDayOff &&
-      !this.blockerDisabledForSession &&
-      (focusSessionActive || (schedule.autoGuardActive && activeSession?.kind !== 'break'));
+      !isMuted &&
+      (focusSessionActive || ((schedule.autoGuardActive || schedule.windDownGuardActive) && activeSession?.kind !== 'break'));
 
     const morningPlanDue =
       settings.morning_plan_enabled &&
@@ -898,6 +1119,16 @@ export class TrackerService {
       !schedule.isDayOff &&
       settings.morning_plan_dismissed_day !== todayKey &&
       priorities.length === 0;
+
+    const wrapUpDue =
+      settings.eod_wrapup_enabled &&
+      schedule.afterWorkEnd &&
+      !schedule.isDayOff &&
+      today.work_ms + today.distraction_ms >= 15 * 60_000 &&
+      !this.db.getWrapUp(todayKey) &&
+      settings.eod_wrapup_dismissed_day !== todayKey;
+
+    const onboardingDue = !settings.onboarding_completed && !this.db.hasAnyActivity();
 
     const graceRemaining =
       this.blockedKey && !this.activeBlockerPrompt
@@ -915,8 +1146,18 @@ export class TrackerService {
       }
     }
 
+    const commsWindow = evaluateCommsWindow(now, {
+      enabled: settings.comms_batching_enabled,
+      work_start_hour: settings.work_start_hour,
+      every_min: settings.comms_window_every_min,
+      duration_min: settings.comms_window_duration_min,
+    });
+
     return {
       ts: now,
+      current_day: todayKey,
+      day_rollover_hour: this.db.getRolloverHour(),
+      daily_target_min: settings.daily_target_min,
       status: this.currentStatus,
       current_app: displayEvent?.app_name || 'Waiting',
       current_domain: displayEvent?.domain ?? null,
@@ -924,6 +1165,7 @@ export class TrackerService {
       current_category_name: useExternal ? this.lastExternalCatName : this.currentCatName,
       current_category_color: useExternal ? this.lastExternalCatColor : this.currentCatColor,
       current_mode: useExternal ? this.lastExternalMode : this.currentMode,
+      current_project: this.currentProject,
       active_session: activeSession,
       time_since_break_ms: Math.max(0, now - this.lastBreakEndedTs),
       switches_5m: countSwitchesInWindow(this.switchTimestamps, now, 300_000),
@@ -932,9 +1174,10 @@ export class TrackerService {
       silent_mode: settings.silent_mode,
       pill_mode: settings.pill_mode,
       blocker_grace_remaining_sec: graceRemaining,
-      blocker_disabled_for_session: this.blockerDisabledForSession,
+      blocker_disabled_for_session: isMuted,
       watcher_connected: this.watcherConnected,
       in_work_hours: schedule.inWorkHours,
+      in_wind_down: schedule.inWindDown,
       guard_active: guardActive,
       is_day_off: schedule.isDayOff,
       active_priority: activePriorityWithPending,
@@ -943,7 +1186,12 @@ export class TrackerService {
       priorities_total_count: priorities.length,
       earned_pass_min: priorities.reduce((sum, p) => sum + (p.is_done ? p.earned_pass_min : 0), 0),
       morning_plan_due: morningPlanDue,
+      wrap_up_due: wrapUpDue,
+      onboarding_due: onboardingDue,
       active_work_pass: activeWorkPass,
+      comms_window: commsWindow,
+      comms_radar_count_15m: countCommsVisitsInWindow(this.commsVisitTimestamps, now, 900_000),
+      quick_fillers: this.db.getQuickFillers(),
     };
   }
 

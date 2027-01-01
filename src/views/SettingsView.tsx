@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, Download, Eye, EyeOff, Plus, RefreshCw, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { Calendar, Download, Eye, EyeOff, FolderOpen, Plus, RefreshCw, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
 import { Switch } from '../components/Switch';
 import { formatShortHour, formatTimeOfDay, localDayKey } from '../lib/format';
-import type { AppSettings, CalendarFeed, CalendarProvider, PillMode } from '../types/flowline';
+import type { AppSettings, CalendarFeed, CalendarProvider, DataInfo, PillMode } from '../types/flowline';
 
-type SettingsTab = 'general' | 'coaching' | 'ai' | 'calendars' | 'data';
+type SettingsTab = 'general' | 'coaching' | 'ai' | 'calendars' | 'integrations' | 'data';
 
 const WEEKDAYS = [
   { id: 1, label: 'Mon' },
@@ -43,11 +43,16 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
   const [feedMsg, setFeedMsg] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [showTgToken, setShowTgToken] = useState(false);
+  const [integrationMsg, setIntegrationMsg] = useState<string | null>(null);
+  const [testingIntegration, setTestingIntegration] = useState(false);
+  const [dataInfo, setDataInfo] = useState<DataInfo | null>(null);
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
     window.flowline.getSettings().then(setSettings);
     window.flowline.getCalendarFeeds().then(setFeeds);
+    window.flowline.getDataInfo().then(setDataInfo);
   }, []);
 
   useEffect(() => {
@@ -104,19 +109,36 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
     onRefresh();
   };
 
+  const handleTestScorecard = async () => {
+    setTestingIntegration(true);
+    setIntegrationMsg(null);
+    try {
+      const res = await window.flowline.sendTestScorecard();
+      if (res.ok) {
+        const parts = [res.telegram ? `Telegram: ${res.telegram}` : '', res.webhook ? `Webhook: ${res.webhook}` : ''].filter(Boolean);
+        setIntegrationMsg(parts.join(' · ') || 'Sent!');
+      } else {
+        setIntegrationMsg(res.error || 'Failed to send scorecard.');
+      }
+    } finally {
+      setTestingIntegration(false);
+    }
+  };
+
   if (!settings) return null;
 
   return (
     <div className="max-w-[780px] mx-auto flex flex-col gap-5">
       {/* Clean Horizontal Tabs — replaces long scrolling settings wall */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-0.5 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1">
+        <div className="flex items-center gap-0.5 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1 flex-wrap">
           {(
             [
               { id: 'general', label: 'General' },
               { id: 'coaching', label: 'Nudges & Breaks' },
               { id: 'ai', label: 'AI Coach' },
               { id: 'calendars', label: 'Calendars' },
+              { id: 'integrations', label: 'Integrations' },
               { id: 'data', label: 'Data' },
             ] as Array<{ id: SettingsTab; label: string }>
           ).map((t) => (
@@ -200,6 +222,23 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Day starts at (sleep boundary)</div>
+              <div className="text-[12px] text-[#8A99A0]">Late-night sessions before this hour stay grouped with yesterday</div>
+            </div>
+            <select
+              aria-label="Day rollover hour"
+              value={settings.day_rollover_hour}
+              onChange={(e) => update('day_rollover_hour', Number(e.target.value))}
+              className="px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((h) => (
+                <option key={h} value={h}>{formatShortHour(h)}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
               <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-guard distractions during work hours</div>
               <div className="text-[12px] text-[#8A99A0]">Guards blocked apps and sites automatically without manually starting Focus</div>
             </div>
@@ -212,6 +251,18 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
 
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Auto-detect installed &amp; fullscreen games</div>
+              <div className="text-[12px] text-[#8A99A0]">Flags games launched from game folders or fullscreen binaries as distracting</div>
+            </div>
+            <Switch
+              checked={settings.auto_detect_games}
+              onChange={(v) => update('auto_detect_games', v)}
+              label="Auto-detect games"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
               <div className="text-[13px] font-medium text-[#EDF2F4]">Morning Plan prompt</div>
               <div className="text-[12px] text-[#8A99A0]">Asks for your 1–3 priorities once at the start of each workday</div>
             </div>
@@ -219,6 +270,71 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               checked={settings.morning_plan_enabled}
               onChange={(v) => update('morning_plan_enabled', v)}
               label="Morning Plan prompt"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">End-of-day Wrap-Up prompt</div>
+              <div className="text-[12px] text-[#8A99A0]">Shows a 60s daily receipt and lets you lock in tomorrow&apos;s top 3 priorities</div>
+            </div>
+            <Switch
+              checked={settings.eod_wrapup_enabled}
+              onChange={(v) => update('eod_wrapup_enabled', v)}
+              label="End-of-day Wrap-Up prompt"
+            />
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Late-night Wind-Down guard</div>
+              <div className="text-[12px] text-[#8A99A0]">Nudges you to wrap up and optionally guards distractions until day rollover</div>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <select
+                aria-label="Wind-Down start hour"
+                disabled={!settings.wind_down_enabled}
+                value={settings.wind_down_hour}
+                onChange={(e) => update('wind_down_hour', Number(e.target.value))}
+                className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums disabled:opacity-40"
+              >
+                {[20, 21, 22, 23, 0, 1, 2].map((h) => (
+                  <option key={h} value={h}>{formatShortHour(h)}</option>
+                ))}
+              </select>
+              <Switch
+                checked={settings.wind_down_enabled}
+                onChange={(v) => update('wind_down_enabled', v)}
+                label="Late-night Wind-Down guard"
+              />
+            </div>
+          </div>
+
+          {settings.wind_down_enabled && (
+            <div className="py-3 flex items-center justify-between gap-4">
+              <div className="pl-3 border-l border-white/[0.08]">
+                <div className="text-[13px] font-medium text-[#EDF2F4]">Guard distractions during Wind-Down</div>
+                <div className="text-[12px] text-[#8A99A0]">Shows blocker overlay with Wind-Down notice on blocked apps/sites</div>
+              </div>
+              <Switch
+                checked={settings.wind_down_block_distractions}
+                onChange={(v) => update('wind_down_block_distractions', v)}
+                label="Guard distractions during Wind-Down"
+              />
+            </div>
+          )}
+
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13px] font-medium text-[#EDF2F4]">Quick Capture shortcut</div>
+              <div className="text-[12px] text-[#8A99A0]">Global hotkey to capture a 2m filler, priority, or note from any app</div>
+            </div>
+            <input
+              type="text"
+              value={settings.quick_capture_shortcut}
+              onChange={(e) => update('quick_capture_shortcut', e.target.value)}
+              placeholder="Alt+Shift+N"
+              className="w-36 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] text-right"
             />
           </div>
 
@@ -360,7 +476,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <h2 className="text-[14px] font-semibold text-[#EDF2F4]">OpenRouter AI Coach</h2>
           </div>
           <p className="text-[12px] text-[#8A99A0]">
-            Powers Daily Reviews and natural-language chat over your last 7 days. Your key stays in local SQLite on your D: drive.
+            Powers Daily Reviews and natural-language chat over your last 7 days. Your key stays stored locally on your device (encrypted with Windows DPAPI).
           </p>
 
           <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
@@ -525,15 +641,121 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
         </section>
       )}
 
+      {tab === 'integrations' && (
+        <section className="panel-surface p-5 flex flex-col gap-5">
+          <div>
+            <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Daily Scorecard Push (Telegram &amp; Webhook)</h2>
+            <p className="text-[12px] text-[#8A99A0] mt-1">
+              Optional. Tokens and webhook URLs are stored locally and encrypted with Windows DPAPI.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 pb-4 border-b border-white/[0.06]">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-[13px] font-medium text-[#EDF2F4]">Telegram Daily Scorecard</div>
+                <div className="text-[12px] text-[#8A99A0]">Automatically sends one short recap message each evening</div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <select
+                  value={settings.telegram_daily_hour}
+                  onChange={(e) => update('telegram_daily_hour', Number(e.target.value))}
+                  className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+                >
+                  {[17, 18, 19, 20, 21, 22, 23].map((h) => (
+                    <option key={h} value={h}>{formatShortHour(h)}</option>
+                  ))}
+                </select>
+                <Switch
+                  checked={settings.telegram_daily_enabled}
+                  onChange={(v) => update('telegram_daily_enabled', v)}
+                  label="Enable Telegram Daily Scorecard"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+                Bot Token
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type={showTgToken ? 'text' : 'password'}
+                    value={settings.telegram_bot_token}
+                    onChange={(e) => update('telegram_bot_token', e.target.value)}
+                    placeholder="123456:ABC..."
+                    className="flex-1 px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowTgToken((v) => !v)}
+                    className="p-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                    aria-label={showTgToken ? 'Hide token' : 'Show token'}
+                  >
+                    {showTgToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </label>
+              <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1">
+                Chat ID
+                <input
+                  type="text"
+                  value={settings.telegram_chat_id}
+                  onChange={(e) => update('telegram_chat_id', e.target.value)}
+                  placeholder="e.g. 123456789"
+                  className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                />
+              </label>
+            </div>
+          </div>
+
+          <label className="text-[12px] text-[#8A99A0] flex flex-col gap-1.5">
+            Webhook URL (optional HTTPS JSON POST for dashboards / n8n / Zapier)
+            <input
+              type="url"
+              value={settings.webhook_url}
+              onChange={(e) => update('webhook_url', e.target.value)}
+              placeholder="https://example.com/api/flowline-scorecard"
+              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+            />
+          </label>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={testingIntegration}
+              onClick={handleTestScorecard}
+              className="btn-brand px-4 py-2 rounded-xl text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {testingIntegration ? 'Sending...' : 'Send test scorecard'}
+            </button>
+            {integrationMsg && <span className="text-[12px] text-[#34D399]">{integrationMsg}</span>}
+          </div>
+        </section>
+      )}
+
       {tab === 'data' && (
         <section className="panel-surface p-5 flex flex-col gap-4">
           <div>
             <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Local Storage</h2>
             <p className="text-[12px] text-[#8A99A0] mt-1">
-              All activity logs, AI summaries, and settings are stored locally in SQLite on your D: drive.
+              All activity logs, priorities, notes, and settings are stored locally in SQLite on your device.
             </p>
+            {dataInfo && (
+              <div className="mt-2 px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.06] text-[11px] text-[#8A99A0] font-mono break-all">
+                {dataInfo.db_path}
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => window.flowline.openDataFolder()}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] cursor-pointer"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              Open data folder
+            </button>
             <button
               type="button"
               onClick={() => window.flowline.exportData('csv', 'month', localDayKey())}

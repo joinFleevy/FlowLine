@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Briefcase, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Briefcase, ShieldAlert, Zap } from 'lucide-react';
 import { displayTarget, formatDuration } from '../lib/format';
 import type { BlockerPrompt } from '../types/flowline';
 
@@ -50,6 +50,12 @@ export function BlockerOverlay() {
           <ShieldAlert className="w-6 h-6 text-[#F87171]" />
         </div>
 
+        {prompt.reason_banner && (
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FBBF24]/14 text-[#FBBF24] text-[11px] font-medium mb-3">
+            {prompt.reason_banner}
+          </div>
+        )}
+
         <h1 className="text-[21px] font-semibold tracking-tight text-[#EDF2F4]">
           Pause — {target} is guarded
         </h1>
@@ -60,6 +66,9 @@ export function BlockerOverlay() {
             <>This app is guarded during focus and work hours.</>
           )}{' '}
           You&apos;ve spent <span className="text-[#F87171] font-medium tabular-nums">{formatDuration(prompt.wasted_today_ms)}</span> here today.
+          {prompt.comms_next_window_min ? (
+            <> Next comms window in <span className="text-[#FBBF24] font-medium tabular-nums">{prompt.comms_next_window_min}m</span>.</>
+          ) : null}
         </p>
 
         {prompt.urge_surfing_sec > 0 && (
@@ -99,6 +108,17 @@ export function BlockerOverlay() {
             <ArrowLeft className="w-4 h-4" />
             Back to work
           </button>
+
+          {prompt.next_filler && (
+            <button
+              type="button"
+              onClick={() => window.flowline.respondBlocker('do_filler', elapsed)}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#10B981]/12 hover:bg-[#10B981]/22 border border-[#10B981]/30 text-[#34D399] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Do 2m filler instead: {prompt.next_filler.title}</span>
+            </button>
+          )}
 
           {prompt.is_dual_use && (
             <div className="grid grid-cols-2 gap-2.5">

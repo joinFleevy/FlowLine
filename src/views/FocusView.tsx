@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Coffee, Play, Shield, Square } from 'lucide-react';
+import { ChevronDown, ChevronRight, Coffee, MessageSquare, Play, Shield, Square } from 'lucide-react';
 import { Switch } from '../components/Switch';
 import { displayTarget, formatClockTimer, formatTimeOfDay } from '../lib/format';
 import type { AppSettings, BlockerEvent, LiveState, Rule } from '../types/flowline';
@@ -246,6 +246,92 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
           </div>
         </section>
       </div>
+
+      {settings && (
+        <section className="panel-surface p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-[#FBBF24]" />
+              <h2 className="text-[14px] font-semibold text-[#EDF2F4]">Comms Batching &amp; Micro-Check Radar</h2>
+            </div>
+            {live?.comms_window && (
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/[0.06] text-[#C8D3D6] tabular-nums">
+                {live.comms_window.active
+                  ? `Window open (${Math.max(1, Math.ceil(live.comms_window.remaining_sec / 60))}m left)`
+                  : `Next window in ${live.comms_window.next_in_min}m`}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2.5 p-3.5 rounded-xl bg-[#0D1114] border border-white/[0.06]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-medium text-[#EDF2F4]">Scheduled comms windows</div>
+                  <div className="text-[11px] text-[#8A99A0]">Keep Telegram, WhatsApp &amp; Slack guarded except on schedule</div>
+                </div>
+                <Switch
+                  checked={settings.comms_batching_enabled}
+                  onChange={(v) => updateSetting('comms_batching_enabled', v)}
+                  label="Scheduled comms windows"
+                />
+              </div>
+              <div className="flex items-center gap-2 text-[12px] text-[#8A99A0]">
+                <span>Open for</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={60}
+                  disabled={!settings.comms_batching_enabled}
+                  value={settings.comms_window_duration_min}
+                  onChange={(e) => updateSetting('comms_window_duration_min', Math.max(2, Number(e.target.value) || 10))}
+                  className="w-14 px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[#EDF2F4] text-right tabular-nums disabled:opacity-40"
+                />
+                <span>m every</span>
+                <input
+                  type="number"
+                  min={15}
+                  max={360}
+                  disabled={!settings.comms_batching_enabled}
+                  value={settings.comms_window_every_min}
+                  onChange={(e) => updateSetting('comms_window_every_min', Math.max(15, Number(e.target.value) || 90))}
+                  className="w-16 px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[#EDF2F4] text-right tabular-nums disabled:opacity-40"
+                />
+                <span>m</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5 p-3.5 rounded-xl bg-[#0D1114] border border-white/[0.06]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-medium text-[#EDF2F4]">Micro-check radar</div>
+                  <div className="text-[11px] text-[#8A99A0]">
+                    Gentle nudge after repeated rapid chat checks ({live?.comms_radar_count_15m ?? 0} in last 15m)
+                  </div>
+                </div>
+                <Switch
+                  checked={settings.comms_microcheck_enabled}
+                  onChange={(v) => updateSetting('comms_microcheck_enabled', v)}
+                  label="Micro-check radar"
+                />
+              </div>
+              <div className="flex items-center gap-2 text-[12px] text-[#8A99A0]">
+                <span>Alert after</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={15}
+                  disabled={!settings.comms_microcheck_enabled}
+                  value={settings.comms_microcheck_threshold}
+                  onChange={(e) => updateSetting('comms_microcheck_threshold', Math.max(2, Number(e.target.value) || 3))}
+                  className="w-14 px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[#EDF2F4] text-right tabular-nums disabled:opacity-40"
+                />
+                <span>checks in 15m</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {blockerEvents.length > 0 && (
         <section className="panel-surface px-5 py-3.5">

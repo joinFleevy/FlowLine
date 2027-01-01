@@ -44,11 +44,6 @@ Makes guarding strict on obvious leaks without getting in the way of real work.
 
 ---
 
-## Phase 3 — End-of-Day Wrap-Up & Weekly Trends *(After Phase 2)*
-Closes the feedback loop so leaks don't repeat tomorrow.
-
-1. **60-Second End-of-Day Wrap-Up**
-   - Triggered at workday end (or manually via **Wrap up**): a blunt 3-line summary showing **Priorities Finished**, **Biggest Time Leak**, **Focus Score**, and **1 AI Suggestion for Tomorrow**.
-   - Optional 1-line input to pre-pick tomorrow's **#1 Priority** so tomorrow starts locked in.
-2. **Habit Consistency Metrics**
-   - Track multi-day streaks for completing your #1 priority and keeping morning hours distraction-free.
+## Phase 3 — End-of-Day Wrap-Up, Quick Flow & Packaging *(Completed in v2.5)*
+1. **60-Second End-of-Day Wrap-Up** — Priorities finished, biggest leak, Focus Score, 1-line AI tweak, and tomorrow's top 3 priorities with carry-over chips.
+2. **Flowline v2.5 Reliability & Intelligence** — Zero-Python native Win32/UIA watcher (`flowline-watcher.exe`) + heartbeat watchdog, custom day rollover (`05:00` default), forgiving focus streaks, auto-game detection, comms batching + micro-check radar, project auto-tagging, chronotype energy map + wind-down guard, global Quick Capture (`Alt+Shift+N`) + 2m Fillers, optional Telegram/webhook scorecard push, DPAPI-encrypted secrets, onboarding modal, and `electron-builder` NSIS Windows installer.

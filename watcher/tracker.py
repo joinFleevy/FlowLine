@@ -116,6 +116,27 @@ class LASTINPUTINFO(ctypes.Structure):
     ]
 
 
+class RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", RECT),
+        ("rcWork", RECT),
+        ("dwFlags", wintypes.DWORD),
+    ]
+
+
+MONITOR_DEFAULTTONEAREST = 2
+
+
 # Configure signatures properly for 64-bit Windows handles
 user32.GetForegroundWindow.restype = wintypes.HWND
 user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
@@ -134,6 +155,14 @@ user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.ShowWindow.restype = wintypes.BOOL
 user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.SetForegroundWindow.restype = wintypes.BOOL
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
+user32.GetWindowRect.restype = wintypes.BOOL
+user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+user32.GetClassNameW.restype = ctypes.c_int
+user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+user32.MonitorFromWindow.restype = wintypes.HMONITOR
+user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
+user32.GetMonitorInfoW.restype = wintypes.BOOL
 user32.SetWindowPos.argtypes = [
     wintypes.HWND,
     wintypes.HWND,
@@ -190,10 +219,43 @@ def get_idle_ms() -> int:
     return int(elapsed)
 
 
-def get_foreground_info() -> tuple[int, str, str, str]:
+def is_fullscreen_window(hwnd: int, app_name: str) -> bool:
+    if not hwnd or user32.IsIconic(hwnd):
+        return False
+    if app_name.lower() == "explorer.exe":
+        return False
+    cls_buf = ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(hwnd, cls_buf, 128)
+    if cls_buf.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+        return False
+    rect = RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return False
+    mon = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+    if not mon:
+        return False
+    mi = MONITORINFO()
+    mi.cbSize = ctypes.sizeof(MONITORINFO)
+    if not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+        return False
+    win_w = rect.right - rect.left
+    win_h = rect.bottom - rect.top
+    mon_w = mi.rcMonitor.right - mi.rcMonitor.left
+    mon_h = mi.rcMonitor.bottom - mi.rcMonitor.top
+    if mon_w <= 0 or mon_h <= 0:
+        return False
+    return (
+        win_w >= int(mon_w * 0.98)
+        and win_h >= int(mon_h * 0.98)
+        and rect.left <= mi.rcMonitor.left + 4
+        and rect.top <= mi.rcMonitor.top + 4
+    )
+
+
+def get_foreground_info() -> tuple[int, int, str, str, str, bool]:
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
-        return 0, "", "", ""
+        return 0, 0, "", "", "", False
 
     length = user32.GetWindowTextLengthW(hwnd)
     title_buf = ctypes.create_unicode_buffer(max(length + 1, 1))
@@ -216,7 +278,7 @@ def get_foreground_info() -> tuple[int, str, str, str]:
                 kernel32.CloseHandle(handle)
 
     app_name = os.path.basename(exe_path) if exe_path else ""
-    return int(hwnd), app_name, exe_path, title
+    return int(hwnd), int(pid.value), app_name, exe_path, title, is_fullscreen_window(hwnd, app_name)
 
 
 def is_incognito_title(title: str) -> bool:
@@ -424,7 +486,7 @@ def stdin_command_loop() -> None:
 def snapshot(reader: BrowserUrlReader, idle_threshold_ms: int) -> dict:
     ts = int(time.time() * 1000)
     idle_ms = get_idle_ms()
-    hwnd, app_name, exe_path, title = get_foreground_info()
+    hwnd, pid, app_name, exe_path, title, is_fullscreen = get_foreground_info()
     is_idle = idle_ms >= idle_threshold_ms
 
     incognito = False
@@ -441,12 +503,14 @@ def snapshot(reader: BrowserUrlReader, idle_threshold_ms: int) -> dict:
         "type": "idle" if is_idle else "activity",
         "ts": ts,
         "hwnd": hwnd,
+        "pid": pid,
         "app_name": app_name or "Unknown",
         "exe_path": exe_path,
         "window_title": title,
         "url": url,
         "domain": domain,
         "is_incognito": incognito,
+        "is_fullscreen": is_fullscreen,
         "idle_ms": idle_ms,
     }
 
@@ -486,7 +550,7 @@ def main() -> None:
         while True:
             try:
                 ev = snapshot(reader, idle_threshold_ms)
-                key = (ev["type"], ev["app_name"], ev["domain"], ev["window_title"], ev["is_incognito"])
+                key = (ev["type"], ev["app_name"], ev["domain"], ev["window_title"], ev["is_incognito"], ev["is_fullscreen"])
                 now = ev["ts"]
                 if key != last_key:
                     emit(ev)

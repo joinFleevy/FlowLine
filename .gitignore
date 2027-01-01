@@ -1,9 +1,11 @@
 node_modules/
 dist/
 dist-electron/
+release/
 data/
 watcher/.venv/
 watcher/__pycache__/
+watcher/flowline-watcher.exe
 .env
 .env.*
 *.db

@@ -62,3 +62,69 @@ export function computeFocusScoreBreakdown(input: FocusScoreInput): FocusScoreBr
 export function computeFocusScore(input: FocusScoreInput): number | null {
   return computeFocusScoreBreakdown(input).score;
 }
+
+export interface StreakEvent {
+  start_ts: number;
+  end_ts: number;
+  duration_ms: number;
+  mode: 'focus' | 'neutral' | 'distraction' | 'idle';
+}
+
+export interface FocusStreakStats {
+  longestStreakMs: number;
+  avgStreakMin: number;
+  streakCount: number;
+}
+
+export function computeFocusStreaks(
+  events: StreakEvent[],
+  opts: { forgiveNeutralMs?: number; maxGapMs?: number; minStreakMs?: number } = {},
+): FocusStreakStats {
+  const forgiveNeutralMs = opts.forgiveNeutralMs ?? 45_000;
+  const maxGapMs = opts.maxGapMs ?? 30_000;
+  const minStreakMs = opts.minStreakMs ?? 180_000;
+
+  let currentFocusMs = 0;
+  let pendingNeutralMs = 0;
+  let lastEndTs: number | null = null;
+  const completed: number[] = [];
+
+  const flush = () => {
+    if (currentFocusMs >= minStreakMs) {
+      completed.push(currentFocusMs);
+    }
+    currentFocusMs = 0;
+    pendingNeutralMs = 0;
+  };
+
+  for (const ev of events) {
+    const dur = Math.max(0, ev.duration_ms);
+    if (dur <= 0) continue;
+
+    if (lastEndTs !== null && ev.start_ts - lastEndTs > maxGapMs) {
+      flush();
+    }
+    lastEndTs = lastEndTs === null ? ev.end_ts : Math.max(lastEndTs, ev.end_ts);
+
+    if (ev.mode === 'focus') {
+      currentFocusMs += dur;
+      pendingNeutralMs = 0;
+    } else if (ev.mode === 'neutral' && currentFocusMs > 0) {
+      pendingNeutralMs += dur;
+      if (pendingNeutralMs > forgiveNeutralMs) {
+        flush();
+      }
+    } else {
+      // Distraction or idle immediately ends the active streak
+      flush();
+    }
+  }
+  flush();
+
+  if (completed.length === 0) {
+    return { longestStreakMs: 0, avgStreakMin: 0, streakCount: 0 };
+  }
+  const longestStreakMs = completed.reduce((max, ms) => Math.max(max, ms), 0);
+  const avgStreakMin = completed.reduce((sum, ms) => sum + ms, 0) / completed.length / 60_000;
+  return { longestStreakMs, avgStreakMin, streakCount: completed.length };
+}

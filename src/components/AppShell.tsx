@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
 import { MorningPlanModal } from './MorningPlanModal';
+import { OnboardingModal } from './OnboardingModal';
+import { WrapUpModal } from './WrapUpModal';
 import { HomeView } from '../views/HomeView';
 import { TimelineView } from '../views/TimelineView';
 import { FocusView } from '../views/FocusView';
@@ -66,20 +68,28 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [morningPlanOpen, setMorningPlanOpen] = useState(false);
   const [morningAutoShownDay, setMorningAutoShownDay] = useState<string | null>(null);
+  const [wrapUpOpen, setWrapUpOpen] = useState(false);
+  const [wrapUpAutoShownDay, setWrapUpAutoShownDay] = useState<string | null>(null);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [live, setLive] = useState<LiveState | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const bumpRefresh = useCallback(() => setRefreshTick((t) => t + 1), []);
 
   useEffect(() => {
-    window.flowline.getLiveState().then(setLive);
+    window.flowline.getLiveState().then((s) => {
+      setLive(s);
+      if (s.current_day) setSelectedDay(s.current_day);
+    });
     const unsubLive = window.flowline.onLiveState((s) => setLive(s));
     const unsubNav = window.flowline.onNavigate((v) => {
       if (ALL_NAV.some((n) => n.id === v)) setView(v as ViewId);
     });
+    const unsubWrap = window.flowline.onOpenWrapUp(() => setWrapUpOpen(true));
     return () => {
       unsubLive();
       unsubNav();
+      unsubWrap();
     };
   }, []);
 
@@ -121,24 +131,39 @@ export function AppShell() {
     await window.flowline.toggleSilentMode();
   }, []);
 
+  const todayKey = live?.current_day || localDayKey();
+  const prevTodayRef = useState<string>(todayKey);
+  useEffect(() => {
+    const prev = prevTodayRef[0];
+    if (prev !== todayKey) {
+      if (selectedDay === prev) setSelectedDay(todayKey);
+      prevTodayRef[1](todayKey);
+    }
+  }, [todayKey, selectedDay, prevTodayRef]);
+
   const handleToggleDayOff = useCallback(async () => {
-    await window.flowline.toggleDayOff(localDayKey());
+    await window.flowline.toggleDayOff(todayKey);
     bumpRefresh();
-  }, [bumpRefresh]);
+  }, [bumpRefresh, todayKey]);
 
   useEffect(() => {
-    const today = localDayKey();
-    if (live?.morning_plan_due && morningAutoShownDay !== today) {
-      setMorningAutoShownDay(today);
+    if (live?.morning_plan_due && morningAutoShownDay !== todayKey) {
+      setMorningAutoShownDay(todayKey);
       setMorningPlanOpen(true);
     }
-  }, [live?.morning_plan_due, morningAutoShownDay]);
+  }, [live?.morning_plan_due, morningAutoShownDay, todayKey]);
+
+  useEffect(() => {
+    if (live?.wrap_up_due && wrapUpAutoShownDay !== todayKey && !morningPlanOpen) {
+      setWrapUpAutoShownDay(todayKey);
+      setWrapUpOpen(true);
+    }
+  }, [live?.wrap_up_due, wrapUpAutoShownDay, todayKey, morningPlanOpen]);
 
   const handleSetPillMode = useCallback(async (mode: PillMode) => {
     await window.flowline.setPillMode(mode);
   }, []);
 
-  const todayKey = localDayKey();
   const isToday = selectedDay === todayKey;
   const activeSession = live?.active_session;
   const activeTimerMs = activeSession
@@ -342,10 +367,18 @@ export function AppShell() {
               onRefresh={bumpRefresh}
               onStartBreak={handleStartBreak}
               onOpenMorningPlan={() => setMorningPlanOpen(true)}
+              onOpenWrapUp={() => setWrapUpOpen(true)}
               onNavigate={(v) => setView(v as ViewId)}
             />
           )}
-          {view === 'timeline' && <TimelineView day={selectedDay} refreshTick={refreshTick} onRefresh={bumpRefresh} />}
+          {view === 'timeline' && (
+            <TimelineView
+              day={selectedDay}
+              rolloverHour={live?.day_rollover_hour ?? 5}
+              refreshTick={refreshTick}
+              onRefresh={bumpRefresh}
+            />
+          )}
           {view === 'focus' && (
             <FocusView
               live={live}
@@ -374,6 +407,7 @@ export function AppShell() {
         onEndSession={handleEndSession}
         onToggleSilent={handleToggleSilent}
         onSetPillMode={handleSetPillMode}
+        onOpenWrapUp={() => setWrapUpOpen(true)}
       />
 
       <MorningPlanModal
@@ -382,6 +416,21 @@ export function AppShell() {
         onClose={() => setMorningPlanOpen(false)}
         onSaved={bumpRefresh}
         onDayOff={bumpRefresh}
+      />
+
+      <WrapUpModal
+        open={wrapUpOpen}
+        day={todayKey}
+        onClose={() => setWrapUpOpen(false)}
+        onCompleted={bumpRefresh}
+      />
+
+      <OnboardingModal
+        open={Boolean(live?.onboarding_due && !onboardingDismissed)}
+        onComplete={() => {
+          setOnboardingDismissed(true);
+          bumpRefresh();
+        }}
       />
     </div>
   );

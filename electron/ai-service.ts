@@ -179,6 +179,25 @@ export async function sendAiChat(db: FlowlineDB, userMessage: string, anchorDay:
   return db.addAiMessage('assistant', reply, model);
 }
 
+export async function generateWrapUpSuggestion(db: FlowlineDB, day: string): Promise<string> {
+  const settings = db.getSettings();
+  const model = settings.openrouter_model || DEFAULT_FREE_MODEL;
+  const digest = buildContextDigest(db, day);
+  return callOpenRouter(
+    settings.openrouter_api_key,
+    model,
+    [
+      {
+        role: 'system',
+        content:
+          'You are Flowline, a blunt, practical focus coach. Give ONE concrete tweak for tomorrow in 1–2 short sentences (under 45 words). Cite exact apps, videos, or hours from the data. No hype or clichés.',
+      },
+      { role: 'user', content: `Give one fix for tomorrow based on today's data:\n\n${digest}` },
+    ],
+    { temperature: 0.3, maxTokens: 140, disableReasoning: true },
+  );
+}
+
 export async function classifyContextItemWithAi(
   db: FlowlineDB,
   input: { app_name: string; domain: string | null; url: string | null; window_title: string },
@@ -189,7 +208,7 @@ export async function classifyContextItemWithAi(
   const cleaned = cleanWindowTitle(input.window_title, input.app_name, input.domain).trim();
   if (!cleaned || cleaned.length < 3) return null;
 
-  const today = localDayKey(Date.now());
+  const today = localDayKey(Date.now(), db.getRolloverHour());
   const priorities = db.getDayPriorities(today);
   const priorityContext =
     priorities.length > 0

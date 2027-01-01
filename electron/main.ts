@@ -1,22 +1,40 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, screen, shell, Tray } from 'electron';
 
-import { generateDailySummary, sendAiChat } from './ai-service';
+import { generateDailySummary, generateWrapUpSuggestion, sendAiChat } from './ai-service';
 import { CalendarService } from './calendar-service';
 import { FlowlineDB } from './db';
-import { localDayKey } from './core/sessions';
+import { localDayKey, shiftDayKey } from './core/sessions';
+import { sendDailyIntegrations } from './integrations';
 import { TrackerService } from './tracker-service';
 import { createStatusTrayIcon, statusColor } from './tray';
-import type { AppSettings, BlockerPrompt, BreakPrompt, CalendarProvider, LiveState, Mode, PillMode, ReportRange, UpsertNoteInput, UpsertRuleInput } from './types';
+import type {
+  AppSettings,
+  BlockerPrompt,
+  BreakPrompt,
+  CalendarProvider,
+  LiveState,
+  Mode,
+  PillMode,
+  ReportRange,
+  UpsertNoteInput,
+  UpsertProjectInput,
+  UpsertRuleInput,
+} from './types';
 
 const APP_ROOT = path.resolve(__dirname, '..');
-const DATA_DIR = path.join(APP_ROOT, 'data');
-const USER_DATA_DIR = path.join(DATA_DIR, 'electron-userdata');
+const IS_PACKAGED = app.isPackaged;
+const START_HIDDEN = process.argv.includes('--hidden');
+const DATA_DIR = IS_PACKAGED ? path.join(app.getPath('userData'), 'data') : path.join(APP_ROOT, 'data');
+if (!IS_PACKAGED) {
+  const devUserData = path.join(DATA_DIR, 'electron-userdata');
+  fs.mkdirSync(devUserData, { recursive: true });
+  app.setPath('userData', devUserData);
+} else {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
 const DB_PATH = path.join(DATA_DIR, 'flowline.db');
-
-fs.mkdirSync(USER_DATA_DIR, { recursive: true });
-app.setPath('userData', USER_DATA_DIR);
 app.setAppUserModelId('com.flowline.desktop');
 
 if (!app.requestSingleInstanceLock()) {
@@ -29,11 +47,17 @@ let mainWindow: BrowserWindow | null = null;
 let pillWindow: BrowserWindow | null = null;
 let blockerWindow: BrowserWindow | null = null;
 let breakWindow: BrowserWindow | null = null;
+let captureWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let db: FlowlineDB;
 let tracker: TrackerService;
 let calendar: CalendarService;
 let lastTrayStatus: LiveState['status'] = 'neutral';
+let registeredShortcut: string | null = null;
+
+function todayKey(): string {
+  return localDayKey(Date.now(), db ? db.getRolloverHour() : 5);
+}
 
 const getPreloadPath = () => path.join(__dirname, 'preload.js');
 
@@ -76,7 +100,13 @@ function createMainWindow(): BrowserWindow {
   });
 
   win.loadURL(getRendererUrl(''));
-  win.once('ready-to-show', () => win.show());
+  const hwnd = getWin32Hwnd(win);
+  tracker?.registerOwnWindow(hwnd);
+  win.once('ready-to-show', () => {
+    tracker?.registerOwnWindow(hwnd);
+    if (!START_HIDDEN) win.show();
+  });
+  win.on('closed', () => tracker?.unregisterOwnWindow(hwnd));
   win.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
@@ -113,7 +143,7 @@ function createPillWindow(): BrowserWindow {
     height,
     x: pos.x,
     y: pos.y,
-    title: ' ',
+    title: 'Flowline — Pill',
     frame: false,
     transparent: false,
     alwaysOnTop: true,
@@ -198,16 +228,17 @@ function setPillBoundsIfChanged(next: { x: number; y: number; width: number; hei
   pillWindow.setAlwaysOnTop(true, 'screen-saver');
 }
 
-function emitPillState(): void {
+function emitPillState(tab?: 'subtasks' | 'fillers'): void {
   if (pillWindow && !pillWindow.isDestroyed()) {
     pillWindow.webContents.send('flowline:pill-state', {
       expanded: pillExpanded,
       direction: pillExpandDirection,
+      ...(tab ? { tab } : {}),
     });
   }
 }
 
-function setPillExpandedState(expanded: boolean): void {
+function setPillExpandedState(expanded: boolean, tab?: 'subtasks' | 'fillers'): void {
   if (!pillWindow || pillWindow.isDestroyed()) return;
   const settings = db.getSettings();
   const baseSize = pillSizeForMode(settings.pill_mode);
@@ -228,11 +259,11 @@ function setPillExpandedState(expanded: boolean): void {
     const rawY = direction === 'down' ? anchor.y : anchor.y + anchor.height - expandedH;
     const clamped = clampToWorkArea(anchor.x, rawY, expandedW, expandedH);
 
-    const changed = !pillExpanded || pillExpandDirection !== direction;
+    const changed = !pillExpanded || pillExpandDirection !== direction || Boolean(tab);
     pillExpanded = true;
     pillExpandDirection = direction;
     setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: expandedW, height: expandedH });
-    if (changed) emitPillState();
+    if (changed) emitPillState(tab);
     return;
   }
 
@@ -299,13 +330,13 @@ function startPillHoverLoop(): void {
 }
 
 function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
-  const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
+  const { x, y, width, height } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
   const win = new BrowserWindow({
     x,
     y,
     width,
     height,
-    title: ' ',
+    title: route === '/blocker' ? 'Flowline — Blocker' : 'Flowline — Break',
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -338,8 +369,89 @@ function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
   return win;
 }
 
+function showQuickCaptureWindow(): void {
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const width = 520;
+  const height = 166;
+  const x = Math.round(workArea.x + (workArea.width - width) / 2);
+  const y = Math.round(workArea.y + Math.min(180, Math.max(48, workArea.height * 0.16)));
+
+  if (!captureWindow || captureWindow.isDestroyed()) {
+    captureWindow = new BrowserWindow({
+      x,
+      y,
+      width,
+      height,
+      title: 'Flowline — Quick Capture',
+      frame: false,
+      transparent: false,
+      alwaysOnTop: true,
+      resizable: false,
+      maximizable: false,
+      minimizable: false,
+      fullscreenable: false,
+      thickFrame: false,
+      roundedCorners: true,
+      autoHideMenuBar: true,
+      skipTaskbar: true,
+      hasShadow: true,
+      show: false,
+      backgroundColor: '#111618',
+      webPreferences: {
+        preload: getPreloadPath(),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+      },
+    });
+    captureWindow.setMenu(null);
+    captureWindow.setMenuBarVisibility(false);
+    captureWindow.setAlwaysOnTop(true, 'screen-saver');
+    const hwnd = getWin32Hwnd(captureWindow);
+    tracker?.registerFramelessWindow(hwnd);
+    captureWindow.on('blur', () => {
+      if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide();
+    });
+    captureWindow.on('closed', () => {
+      tracker?.unregisterFramelessWindow(hwnd);
+      captureWindow = null;
+    });
+    captureWindow.loadURL(getRendererUrl('/capture'));
+    captureWindow.once('ready-to-show', () => {
+      captureWindow?.setBounds({ x, y, width, height });
+      captureWindow?.show();
+      captureWindow?.focus();
+    });
+    return;
+  }
+
+  captureWindow.setBounds({ x, y, width, height });
+  captureWindow.show();
+  captureWindow.focus();
+  captureWindow.webContents.send('flowline:navigate', 'capture-reset');
+}
+
+function registerQuickCaptureShortcut(shortcut: string): void {
+  const clean = (shortcut || '').trim() || 'Alt+Shift+N';
+  if (registeredShortcut === clean) return;
+  if (registeredShortcut) {
+    try {
+      globalShortcut.unregister(registeredShortcut);
+    } catch {
+      // Ignore unregister failure
+    }
+    registeredShortcut = null;
+  }
+  try {
+    const ok = globalShortcut.register(clean, () => showQuickCaptureWindow());
+    if (ok) registeredShortcut = clean;
+  } catch {
+    // Invalid accelerator string — leave unregistered
+  }
+}
+
 function broadcast(channel: string, payload: unknown): void {
-  for (const w of [mainWindow, pillWindow, blockerWindow, breakWindow]) {
+  for (const w of [mainWindow, pillWindow, blockerWindow, breakWindow, captureWindow]) {
     if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
   }
 }
@@ -354,6 +466,14 @@ function buildContextMenu(): Menu {
   const active = tracker?.getLiveState().active_session;
   return Menu.buildFromTemplate([
     { label: 'Open Flowline', click: () => showDashboard() },
+    { label: `Quick Capture (${settings.quick_capture_shortcut || 'Alt+Shift+N'})`, click: () => showQuickCaptureWindow() },
+    {
+      label: 'End-of-Day Wrap-Up',
+      click: () => {
+        showDashboard();
+        mainWindow?.webContents.send('flowline:open-wrapup');
+      },
+    },
     { label: 'Reports', click: () => openView('reports') },
     { label: 'Apps & Rules', click: () => openView('rules') },
     { type: 'separator' },
@@ -364,9 +484,9 @@ function buildContextMenu(): Menu {
     {
       label: 'Day Off (Quiet Tracking)',
       type: 'checkbox',
-      checked: settings.day_off_date === localDayKey(Date.now()),
+      checked: settings.day_off_date === todayKey(),
       click: () => {
-        const today = localDayKey(Date.now());
+        const today = todayKey();
         const nextDate = settings.day_off_date === today ? null : today;
         db.updateSettings({ day_off_date: nextDate });
         tracker.emitLiveState();
@@ -457,7 +577,22 @@ function setPillVisible(visible: boolean): void {
 }
 
 function applyStartWithWindows(enabled: boolean): void {
+  if (IS_PACKAGED) {
+    app.setLoginItemSettings({ openAtLogin: enabled, path: process.execPath, args: ['--hidden'] });
+    return;
+  }
   const vbsPath = path.join(APP_ROOT, 'launch-flowline.vbs');
+  const electronExe = path.join(APP_ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
+  const vbsContent = [
+    'Set WshShell = CreateObject("WScript.Shell")',
+    `WshShell.CurrentDirectory = "${APP_ROOT}"`,
+    `WshShell.Run """${electronExe}"" ""${APP_ROOT}"" --hidden", 0, False`,
+  ].join('\r\n');
+  try {
+    fs.writeFileSync(vbsPath, vbsContent, 'utf8');
+  } catch {
+    // Continue registering even if read-only
+  }
   if (fs.existsSync(vbsPath)) {
     app.setLoginItemSettings({ openAtLogin: enabled, path: 'wscript.exe', args: [vbsPath] });
   } else {
@@ -467,13 +602,13 @@ function applyStartWithWindows(enabled: boolean): void {
 
 function registerIpc(): void {
   ipcMain.handle('flowline:get-live-state', () => tracker.getLiveState());
-  ipcMain.handle('flowline:get-day-summary', (_e, day: string) => db.getDaySummary(day || localDayKey(Date.now())));
+  ipcMain.handle('flowline:get-day-summary', (_e, day: string) => db.getDaySummary(day || todayKey()));
   ipcMain.handle('flowline:get-day-timeline', (_e, day: string) => {
-    const key = day || localDayKey(Date.now());
+    const key = day || todayKey();
     return { events: db.getDayEvents(key), sessions: db.getDaySessions(key) };
   });
   ipcMain.handle('flowline:get-report', (_e, range: ReportRange, anchorDay: string) =>
-    db.getReport(range, anchorDay || localDayKey(Date.now())),
+    db.getReport(range, anchorDay || todayKey()),
   );
   ipcMain.handle('flowline:get-categories', () => db.getCategories());
   ipcMain.handle('flowline:get-rules', () => db.getRules());
@@ -494,6 +629,7 @@ function registerIpc(): void {
     if (patch.pill_mode) setPillMode(patch.pill_mode);
     if (typeof patch.pill_visible === 'boolean') setPillVisible(patch.pill_visible);
     if (typeof patch.start_with_windows === 'boolean') applyStartWithWindows(patch.start_with_windows);
+    if (typeof patch.quick_capture_shortcut === 'string') registerQuickCaptureShortcut(patch.quick_capture_shortcut);
     updateTrayMenu();
     tracker.emitLiveState();
     return next;
@@ -569,7 +705,7 @@ function registerIpc(): void {
     'flowline:respond-blocker',
     (
       _e,
-      choice: 'back_to_work' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
+      choice: 'back_to_work' | 'do_filler' | 'allowlist' | 'work_pass_5' | 'work_pass_10' | 'end_session' | 'disable_blocker',
       waitedSec: number,
     ) => {
       tracker.respondBlocker(choice, waitedSec);
@@ -597,7 +733,7 @@ function registerIpc(): void {
   ipcMain.handle('flowline:get-break-prompt', () => tracker.getBreakPrompt());
   ipcMain.handle('flowline:respond-break', (_e, choice: 'extend' | 'skip' | 'done') => tracker.respondBreak(choice));
   ipcMain.handle('flowline:export-data', async (_e, format: 'csv' | 'json', range: ReportRange, anchorDay: string) => {
-    const report = db.getReport(range, anchorDay || localDayKey(Date.now()));
+    const report = db.getReport(range, anchorDay || todayKey());
     const events = db.getExportEvents(report.start_day, report.end_day);
     const defaultName = `flowline-${report.start_day}-to-${report.end_day}.${format}`;
     const options = {
@@ -641,11 +777,11 @@ function registerIpc(): void {
   ipcMain.handle('flowline:open-external', (_e, url: string) => {
     if (url && /^https?:\/\//i.test(url)) void shell.openExternal(url);
   });
-  ipcMain.handle('flowline:get-ai-summary', (_e, day: string) => db.getAiSummary(day || localDayKey(Date.now())));
-  ipcMain.handle('flowline:generate-ai-summary', (_e, day: string) => generateDailySummary(db, day || localDayKey(Date.now())));
+  ipcMain.handle('flowline:get-ai-summary', (_e, day: string) => db.getAiSummary(day || todayKey()));
+  ipcMain.handle('flowline:generate-ai-summary', (_e, day: string) => generateDailySummary(db, day || todayKey()));
   ipcMain.handle('flowline:get-ai-messages', () => db.getAiMessages(60));
   ipcMain.handle('flowline:send-ai-chat', (_e, message: string, anchorDay: string) =>
-    sendAiChat(db, message, anchorDay || localDayKey(Date.now())),
+    sendAiChat(db, message, anchorDay || todayKey()),
   );
   ipcMain.handle('flowline:clear-ai-chat', () => db.clearAiMessages());
   ipcMain.handle('flowline:get-calendar-feeds', () => db.getCalendarFeeds());
@@ -664,28 +800,28 @@ function registerIpc(): void {
   ipcMain.handle('flowline:delete-calendar-feed', (_e, id: number) => db.deleteCalendarFeed(id));
   ipcMain.handle('flowline:sync-calendar-feeds', () => calendar.syncAllFeeds());
   ipcMain.handle('flowline:get-day-calendar-events', (_e, day: string) =>
-    db.getDayCalendarEvents(day || localDayKey(Date.now())),
+    db.getDayCalendarEvents(day || todayKey()),
   );
-  ipcMain.handle('flowline:get-priorities', (_e, day: string) => db.getDayPriorities(day || localDayKey(Date.now())));
+  ipcMain.handle('flowline:get-priorities', (_e, day: string) => db.getDayPriorities(day || todayKey()));
   ipcMain.handle('flowline:get-carryover-priorities', (_e, day: string) =>
-    db.getCarryOverPriorities(day || localDayKey(Date.now())),
+    db.getCarryOverPriorities(day || todayKey()),
   );
   ipcMain.handle('flowline:save-morning-plan', (_e, day: string, titles: string[]) => {
-    const list = db.saveMorningPlan(day || localDayKey(Date.now()), titles);
+    const list = db.saveMorningPlan(day || todayKey(), titles);
     tracker.emitLiveState();
     return list;
   });
   ipcMain.handle('flowline:dismiss-morning-plan', (_e, day: string) => {
-    db.updateSettings({ morning_plan_dismissed_day: day || localDayKey(Date.now()) });
+    db.updateSettings({ morning_plan_dismissed_day: day || todayKey() });
     tracker.emitLiveState();
   });
   ipcMain.handle('flowline:add-priority', (_e, day: string, title: string) => {
-    const item = db.addDayPriority(day || localDayKey(Date.now()), title);
+    const item = db.addDayPriority(day || todayKey(), title);
     tracker.emitLiveState();
     return item;
   });
   ipcMain.handle('flowline:set-active-priority', (_e, day: string, id: number) => {
-    const list = db.setActivePriority(day || localDayKey(Date.now()), id);
+    const list = db.setActivePriority(day || todayKey(), id);
     tracker.emitLiveState();
     return list;
   });
@@ -719,18 +855,110 @@ function registerIpc(): void {
   ipcMain.handle('flowline:update-note', (_e, id: number, patch: Partial<UpsertNoteInput>) => db.updateNote(id, patch));
   ipcMain.handle('flowline:delete-note', (_e, id: number) => db.deleteNote(id));
   ipcMain.handle('flowline:send-note-to-mission', (_e, noteId: number, day?: string) => {
-    const p = db.sendNoteToMission(noteId, day || localDayKey(Date.now()));
+    const p = db.sendNoteToMission(noteId, day || todayKey());
     tracker.emitLiveState();
     return p;
   });
   ipcMain.handle('flowline:toggle-day-off', (_e, day?: string) => {
-    const targetDay = day || localDayKey(Date.now());
+    const targetDay = day || todayKey();
     const current = db.getSettings().day_off_date;
     const isOff = current !== targetDay;
     db.updateSettings({ day_off_date: isOff ? targetDay : null });
     tracker.emitLiveState();
     updateTrayMenu();
     return isOff;
+  });
+  ipcMain.handle('flowline:get-projects', () => db.getProjects());
+  ipcMain.handle('flowline:upsert-project', (_e, input: UpsertProjectInput) => {
+    const proj = db.upsertProject(input);
+    tracker.emitLiveState();
+    return proj;
+  });
+  ipcMain.handle('flowline:delete-project', (_e, id: number) => {
+    db.deleteProject(id);
+    tracker.emitLiveState();
+  });
+  ipcMain.handle('flowline:get-quick-fillers', () => db.getQuickFillers());
+  ipcMain.handle('flowline:add-quick-filler', (_e, title: string) => {
+    const list = db.addQuickFiller(title);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:toggle-quick-filler', (_e, id: number) => {
+    const list = db.toggleQuickFiller(id);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:delete-quick-filler', (_e, id: number) => {
+    const list = db.deleteQuickFiller(id);
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:clear-done-fillers', () => {
+    const list = db.clearDoneFillers();
+    tracker.emitLiveState();
+    return list;
+  });
+  ipcMain.handle('flowline:get-wrap-up', (_e, day: string) => db.getWrapUp(day || todayKey()));
+  ipcMain.handle(
+    'flowline:complete-wrap-up',
+    (_e, input: { day: string; tomorrow_titles: string[]; ai_suggestion?: string | null }) => {
+      const day = input.day || todayKey();
+      const summary = db.getDaySummary(day);
+      const tomorrow = shiftDayKey(day, 1);
+      const titles = input.tomorrow_titles.map((t) => t.trim()).filter(Boolean).slice(0, 3);
+      if (titles.length > 0) {
+        db.saveMorningPlan(tomorrow, titles);
+      }
+      const topLeak = summary.top_wasters[0];
+      const record = db.saveWrapUp({
+        day,
+        focus_score: summary.metrics.focus_score,
+        priorities_done: summary.priorities.filter((p) => p.is_done === 1).length,
+        priorities_total: summary.priorities.length,
+        biggest_leak: topLeak ? `${topLeak.domain || topLeak.app_name}` : null,
+        ai_suggestion: input.ai_suggestion ?? null,
+        tomorrow_planned: titles.length,
+        completed_at: Date.now(),
+      });
+      db.updateSettings({ eod_wrapup_dismissed_day: day });
+      tracker.emitLiveState();
+      return record;
+    },
+  );
+  ipcMain.handle('flowline:dismiss-wrap-up', (_e, day: string) => {
+    db.updateSettings({ eod_wrapup_dismissed_day: day || todayKey() });
+    tracker.emitLiveState();
+  });
+  ipcMain.handle('flowline:generate-wrap-up-suggestion', (_e, day: string) =>
+    generateWrapUpSuggestion(db, day || todayKey()),
+  );
+  ipcMain.handle('flowline:submit-quick-capture', (_e, dest: 'filler' | 'priority' | 'note', text: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return { ok: false, error: 'Enter something to capture.' };
+    if (dest === 'filler') {
+      db.addQuickFiller(clean);
+    } else if (dest === 'priority') {
+      db.addDayPriority(todayKey(), clean);
+    } else {
+      db.appendQuickCaptureNote(clean);
+    }
+    tracker.emitLiveState();
+    return { ok: true };
+  });
+  ipcMain.handle('flowline:close-quick-capture', () => {
+    if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide();
+  });
+  ipcMain.handle('flowline:send-test-scorecard', (_e, day?: string) =>
+    sendDailyIntegrations(db, day || todayKey()),
+  );
+  ipcMain.handle('flowline:get-data-info', () => ({
+    db_path: DB_PATH,
+    data_dir: DATA_DIR,
+    is_packaged: IS_PACKAGED,
+  }));
+  ipcMain.handle('flowline:open-data-folder', () => {
+    void shell.openPath(DATA_DIR);
   });
 }
 
@@ -766,6 +994,8 @@ app.whenReady().then(() => {
         if (!blockerWindow || blockerWindow.isDestroyed()) {
           blockerWindow = createOverlayWindow('/blocker');
           blockerWindow.on('closed', () => (blockerWindow = null));
+        } else {
+          blockerWindow.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds);
         }
         blockerWindow.show();
         blockerWindow.focus();
@@ -785,6 +1015,8 @@ app.whenReady().then(() => {
         if (!breakWindow || breakWindow.isDestroyed()) {
           breakWindow = createOverlayWindow('/break');
           breakWindow.on('closed', () => (breakWindow = null));
+        } else {
+          breakWindow.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds);
         }
         breakWindow.show();
         breakWindow.focus();
@@ -792,6 +1024,12 @@ app.whenReady().then(() => {
           breakWindow?.webContents.send('flowline:break-prompt', prompt);
         });
         breakWindow.webContents.send('flowline:break-prompt', prompt);
+      },
+      onOpenFillers: () => {
+        setPillVisible(true);
+        if (pillWindow && !pillWindow.isDestroyed()) {
+          setPillExpandedState(true, 'fillers');
+        }
       },
     },
     (nowTs) => calendar.getActiveCalendarMeeting(nowTs),
@@ -807,11 +1045,19 @@ app.whenReady().then(() => {
   mainWindow = createMainWindow();
   pillWindow = createPillWindow();
 
+  const initSettings = db.getSettings();
+  if (initSettings.start_with_windows) applyStartWithWindows(true);
+  registerQuickCaptureShortcut(initSettings.quick_capture_shortcut);
+
   calendar.start();
   tracker.start();
   if (pillWindow && !pillWindow.isDestroyed()) {
     tracker.registerFramelessWindow(getWin32Hwnd(pillWindow));
   }
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
 });
 
 app.on('before-quit', () => {
