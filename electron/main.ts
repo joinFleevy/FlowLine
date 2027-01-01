@@ -54,7 +54,27 @@ let db: FlowlineDB;
 let tracker: TrackerService;
 let calendar: CalendarService;
 let lastTrayStatus: LiveState['status'] = 'neutral';
+let lastTrayTooltip = '';
 let registeredShortcut: string | null = null;
+let mainIdleTimer: NodeJS.Timeout | null = null;
+let captureIdleTimer: NodeJS.Timeout | null = null;
+let blockerIdleTimer: NodeJS.Timeout | null = null;
+let breakIdleTimer: NodeJS.Timeout | null = null;
+
+const MAIN_IDLE_DESTROY_MS = 120_000;
+const OVERLAY_IDLE_DESTROY_MS = 60_000;
+
+function clearIdleTimer(timer: NodeJS.Timeout | null): null {
+  if (timer) clearTimeout(timer);
+  return null;
+}
+
+function hasVisibleUi(): boolean {
+  for (const w of [mainWindow, pillWindow, blockerWindow, breakWindow, captureWindow]) {
+    if (w && !w.isDestroyed() && w.isVisible()) return true;
+  }
+  return false;
+}
 
 function todayKey(): string {
   return localDayKey(Date.now(), db ? db.getRolloverHour() : 5);
@@ -139,13 +159,33 @@ function createMainWindow(): BrowserWindow {
   tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
   win.once('ready-to-show', () => {
     tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
-    if (!START_HIDDEN) win.show();
+    win.show();
+    win.focus();
   });
-  win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
+  win.on('show', () => {
+    mainIdleTimer = clearIdleTimer(mainIdleTimer);
+    if (tracker && !win.isDestroyed()) {
+      tracker.flushPendingWrites(true);
+      win.webContents.send('flowline:live-state', tracker.getLiveState());
+    }
+  });
+  win.on('closed', () => {
+    mainIdleTimer = clearIdleTimer(mainIdleTimer);
+    tracker?.unregisterGlassWindow(hwnd);
+    if (mainWindow === win) mainWindow = null;
+  });
   win.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
       win.hide();
+      mainIdleTimer = clearIdleTimer(mainIdleTimer);
+      mainIdleTimer = setTimeout(() => {
+        mainIdleTimer = null;
+        if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+          mainWindow.destroy();
+          mainWindow = null;
+        }
+      }, MAIN_IDLE_DESTROY_MS);
     }
   });
   return win;
@@ -447,9 +487,20 @@ function showQuickCaptureWindow(): void {
     const hwnd = getWin32Hwnd(captureWindow);
     tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3, dark: getCurrentResolvedTheme() === 'dark' });
     captureWindow.on('blur', () => {
-      if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide();
+      if (captureWindow && !captureWindow.isDestroyed()) {
+        captureWindow.hide();
+        captureIdleTimer = clearIdleTimer(captureIdleTimer);
+        captureIdleTimer = setTimeout(() => {
+          captureIdleTimer = null;
+          if (captureWindow && !captureWindow.isDestroyed() && !captureWindow.isVisible()) {
+            captureWindow.destroy();
+            captureWindow = null;
+          }
+        }, OVERLAY_IDLE_DESTROY_MS);
+      }
     });
     captureWindow.on('closed', () => {
+      captureIdleTimer = clearIdleTimer(captureIdleTimer);
       tracker?.unregisterGlassWindow(hwnd);
       captureWindow = null;
     });
@@ -463,6 +514,7 @@ function showQuickCaptureWindow(): void {
     return;
   }
 
+  captureIdleTimer = clearIdleTimer(captureIdleTimer);
   captureWindow.setBounds({ x, y, width, height });
   captureWindow.show();
   captureWindow.focus();
@@ -489,14 +541,30 @@ function registerQuickCaptureShortcut(shortcut: string): void {
 }
 
 function broadcast(channel: string, payload: unknown): void {
+  const visibleOnly = channel === 'flowline:live-state';
   for (const w of [mainWindow, pillWindow, blockerWindow, breakWindow, captureWindow]) {
-    if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
+    if (w && !w.isDestroyed() && (!visibleOnly || w.isVisible())) {
+      w.webContents.send(channel, payload);
+    }
+  }
+}
+
+function sendToMainWhenReady(channel: string, ...args: unknown[]): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(channel, ...args);
+      }
+    });
+  } else {
+    mainWindow.webContents.send(channel, ...args);
   }
 }
 
 function openView(view: string): void {
   showDashboard();
-  mainWindow?.webContents.send('flowline:navigate', view);
+  sendToMainWhenReady('flowline:navigate', view);
 }
 
 function buildContextMenu(): Menu {
@@ -509,7 +577,7 @@ function buildContextMenu(): Menu {
       label: 'End-of-Day Wrap-Up',
       click: () => {
         showDashboard();
-        mainWindow?.webContents.send('flowline:open-wrapup');
+        sendToMainWhenReady('flowline:open-wrapup');
       },
     },
     { label: 'Reports', click: () => openView('reports') },
@@ -588,7 +656,12 @@ function updateTrayMenu(): void {
 }
 
 function showDashboard(): void {
-  if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createMainWindow();
+  mainIdleTimer = clearIdleTimer(mainIdleTimer);
+  tracker?.flushPendingWrites(true);
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = createMainWindow();
+    return;
+  }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -613,17 +686,24 @@ function setPillMode(mode: PillMode): void {
 
 function setPillVisible(visible: boolean): void {
   db.updateSettings({ pill_visible: visible });
-  if (!pillWindow || pillWindow.isDestroyed()) {
-    if (visible) pillWindow = createPillWindow();
+  if (!visible) {
+    stopPillHoverLoop();
+    pillExpanded = false;
+    pillInputFocused = false;
+    pillCollapsedBounds = null;
+    if (pillWindow && !pillWindow.isDestroyed()) {
+      pillWindow.destroy();
+    }
+    pillWindow = null;
     return;
   }
-  if (visible) {
-    pillWindow.showInactive();
-    startPillHoverLoop();
-  } else {
-    stopPillHoverLoop();
-    pillWindow.hide();
+  if (!pillWindow || pillWindow.isDestroyed()) {
+    pillWindow = createPillWindow();
+    return;
   }
+  pillWindow.showInactive();
+  pillWindow.webContents.send('flowline:live-state', tracker.getLiveState());
+  startPillHoverLoop();
 }
 
 function applyStartWithWindows(enabled: boolean): void {
@@ -652,14 +732,19 @@ function applyStartWithWindows(enabled: boolean): void {
 
 function registerIpc(): void {
   ipcMain.handle('flowline:get-live-state', () => tracker.getLiveState());
-  ipcMain.handle('flowline:get-day-summary', (_e, day: string) => db.getDaySummary(day || todayKey()));
+  ipcMain.handle('flowline:get-day-summary', (_e, day: string) => {
+    tracker.flushPendingWrites(true);
+    return db.getDaySummary(day || todayKey());
+  });
   ipcMain.handle('flowline:get-day-timeline', (_e, day: string) => {
+    tracker.flushPendingWrites(true);
     const key = day || todayKey();
     return { events: db.getDayEvents(key), sessions: db.getDaySessions(key) };
   });
-  ipcMain.handle('flowline:get-report', (_e, range: ReportRange, anchorDay: string) =>
-    db.getReport(range, anchorDay || todayKey()),
-  );
+  ipcMain.handle('flowline:get-report', (_e, range: ReportRange, anchorDay: string) => {
+    tracker.flushPendingWrites(true);
+    return db.getReport(range, anchorDay || todayKey());
+  });
   ipcMain.handle('flowline:get-categories', () => db.getCategories());
   ipcMain.handle('flowline:get-rules', () => db.getRules());
   ipcMain.handle('flowline:get-observed-apps', () => db.getObservedApps());
@@ -978,11 +1063,22 @@ function registerIpc(): void {
     return { ok: true };
   });
   ipcMain.handle('flowline:close-quick-capture', () => {
-    if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide();
+    if (captureWindow && !captureWindow.isDestroyed()) {
+      captureWindow.hide();
+      captureIdleTimer = clearIdleTimer(captureIdleTimer);
+      captureIdleTimer = setTimeout(() => {
+        captureIdleTimer = null;
+        if (captureWindow && !captureWindow.isDestroyed() && !captureWindow.isVisible()) {
+          captureWindow.destroy();
+          captureWindow = null;
+        }
+      }, OVERLAY_IDLE_DESTROY_MS);
+    }
   });
-  ipcMain.handle('flowline:send-test-scorecard', (_e, day?: string) =>
-    sendDailyIntegrations(db, day || todayKey()),
-  );
+  ipcMain.handle('flowline:send-test-scorecard', (_e, day?: string) => {
+    tracker.flushPendingWrites(true);
+    return sendDailyIntegrations(db, day || todayKey());
+  });
   ipcMain.handle('flowline:get-data-info', () => ({
     db_path: DB_PATH,
     data_dir: DATA_DIR,
@@ -1003,10 +1099,15 @@ app.whenReady().then(() => {
     db,
     APP_ROOT,
     {
+      hasVisibleUi,
       onLiveState: (state) => {
         broadcast('flowline:live-state', state);
         if (tray) {
-          tray.setToolTip(`Flowline · ${state.status} · ${(state.today.work_ms / 3_600_000).toFixed(1)}h today`);
+          const nextTip = `Flowline · ${state.status} · ${(state.today.work_ms / 3_600_000).toFixed(1)}h today`;
+          if (nextTip !== lastTrayTooltip) {
+            lastTrayTooltip = nextTip;
+            tray.setToolTip(nextTip);
+          }
         }
       },
       onStatusChange: (status) => {
@@ -1019,12 +1120,24 @@ app.whenReady().then(() => {
           if (blockerWindow && !blockerWindow.isDestroyed()) {
             blockerWindow.webContents.send('flowline:blocker-prompt', null);
             blockerWindow.hide();
+            blockerIdleTimer = clearIdleTimer(blockerIdleTimer);
+            blockerIdleTimer = setTimeout(() => {
+              blockerIdleTimer = null;
+              if (blockerWindow && !blockerWindow.isDestroyed() && !blockerWindow.isVisible()) {
+                blockerWindow.destroy();
+                blockerWindow = null;
+              }
+            }, OVERLAY_IDLE_DESTROY_MS);
           }
           return;
         }
+        blockerIdleTimer = clearIdleTimer(blockerIdleTimer);
         if (!blockerWindow || blockerWindow.isDestroyed()) {
           blockerWindow = createOverlayWindow('/blocker');
-          blockerWindow.on('closed', () => (blockerWindow = null));
+          blockerWindow.on('closed', () => {
+            blockerIdleTimer = clearIdleTimer(blockerIdleTimer);
+            blockerWindow = null;
+          });
         } else {
           blockerWindow.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds);
         }
@@ -1040,12 +1153,24 @@ app.whenReady().then(() => {
           if (breakWindow && !breakWindow.isDestroyed()) {
             breakWindow.webContents.send('flowline:break-prompt', null);
             breakWindow.hide();
+            breakIdleTimer = clearIdleTimer(breakIdleTimer);
+            breakIdleTimer = setTimeout(() => {
+              breakIdleTimer = null;
+              if (breakWindow && !breakWindow.isDestroyed() && !breakWindow.isVisible()) {
+                breakWindow.destroy();
+                breakWindow = null;
+              }
+            }, OVERLAY_IDLE_DESTROY_MS);
           }
           return;
         }
+        breakIdleTimer = clearIdleTimer(breakIdleTimer);
         if (!breakWindow || breakWindow.isDestroyed()) {
           breakWindow = createOverlayWindow('/break');
-          breakWindow.on('closed', () => (breakWindow = null));
+          breakWindow.on('closed', () => {
+            breakIdleTimer = clearIdleTimer(breakIdleTimer);
+            breakWindow = null;
+          });
         } else {
           breakWindow.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds);
         }
@@ -1075,8 +1200,12 @@ app.whenReady().then(() => {
     }
   });
 
-  mainWindow = createMainWindow();
-  pillWindow = createPillWindow();
+  if (!START_HIDDEN) {
+    mainWindow = createMainWindow();
+  }
+  if (initSettings.pill_visible) {
+    pillWindow = createPillWindow();
+  }
 
   if (initSettings.start_with_windows) applyStartWithWindows(true);
   registerQuickCaptureShortcut(initSettings.quick_capture_shortcut);
@@ -1098,6 +1227,10 @@ app.on('will-quit', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  mainIdleTimer = clearIdleTimer(mainIdleTimer);
+  captureIdleTimer = clearIdleTimer(captureIdleTimer);
+  blockerIdleTimer = clearIdleTimer(blockerIdleTimer);
+  breakIdleTimer = clearIdleTimer(breakIdleTimer);
   stopPillHoverLoop();
   calendar?.stop();
   tracker?.stop();

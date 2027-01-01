@@ -287,12 +287,24 @@ export class FlowlineDB {
   private db: SqliteDb;
   public readonly dbPath: string;
   private rolloverHour = 5;
+  private stmtCache = new Map<string, SqliteStatement>();
+  private settingsCache: AppSettings | null = null;
+  private categoriesCache: Category[] | null = null;
+  private rulesCache: Rule[] | null = null;
+  private projectsCache: ProjectItem[] | null = null;
+  private contextMapCache: Map<string, ContextClassification> | null = null;
+  private hasAnyActivityCache = false;
+  private lastActivityRow: ActivityEvent | null = null;
 
   constructor(dbPath: string) {
     this.dbPath = dbPath;
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.db.exec('PRAGMA journal_mode = WAL;');
+    this.db.exec('PRAGMA synchronous = NORMAL;');
+    this.db.exec('PRAGMA temp_store = MEMORY;');
+    this.db.exec('PRAGMA cache_size = -8000;');
+    this.db.exec('PRAGMA wal_autocheckpoint = 400;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.db.exec('PRAGMA busy_timeout = 5000;');
     this.db.exec(SCHEMA_SQL);
@@ -307,6 +319,39 @@ export class FlowlineDB {
     const today = localDayKey(Date.now(), this.rolloverHour);
     this.recomputeDailyMetrics(today);
     this.recomputeDailyMetrics(shiftDayKey(today, -1));
+    this.checkpointWal();
+  }
+
+  private stmt(sql: string): SqliteStatement {
+    let cached = this.stmtCache.get(sql);
+    if (!cached) {
+      cached = this.db.prepare(sql);
+      this.stmtCache.set(sql, cached);
+    }
+    return cached;
+  }
+
+  private invalidateCaches(which: 'all' | 'settings' | 'categories' | 'rules' | 'projects' | 'context'): void {
+    if (which === 'all' || which === 'settings') this.settingsCache = null;
+    if (which === 'all' || which === 'categories') {
+      this.categoriesCache = null;
+      this.rulesCache = null;
+    }
+    if (which === 'all' || which === 'rules') this.rulesCache = null;
+    if (which === 'all' || which === 'projects') this.projectsCache = null;
+    if (which === 'all' || which === 'context') this.contextMapCache = null;
+    if (which === 'all') {
+      this.hasAnyActivityCache = false;
+      this.lastActivityRow = null;
+    }
+  }
+
+  public checkpointWal(): void {
+    try {
+      this.db.exec('PRAGMA wal_checkpoint(PASSIVE);');
+    } catch {
+      // Ignore checkpoint failure if DB is busy
+    }
   }
 
   private readRolloverHourFromDb(): number {
@@ -325,15 +370,18 @@ export class FlowlineDB {
   }
 
   public hasAnyActivity(): boolean {
-    return Boolean(this.queryGet<{ x: number }>('SELECT 1 AS x FROM activity_events LIMIT 1'));
+    if (this.hasAnyActivityCache) return true;
+    const found = Boolean(this.queryGet<{ x: number }>('SELECT 1 AS x FROM activity_events LIMIT 1'));
+    if (found) this.hasAnyActivityCache = true;
+    return found;
   }
 
   private queryAll<T>(sql: string, ...params: unknown[]): T[] {
-    return this.db.prepare(sql).all(...params) as T[];
+    return this.stmt(sql).all(...params) as T[];
   }
 
   private queryGet<T>(sql: string, ...params: unknown[]): T | undefined {
-    return this.db.prepare(sql).get(...params) as T | undefined;
+    return this.stmt(sql).get(...params) as T | undefined;
   }
 
   private withTx(fn: () => void): void {
@@ -348,6 +396,12 @@ export class FlowlineDB {
   }
 
   public close(): void {
+    try {
+      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch {
+      // Ignore checkpoint error during shutdown
+    }
+    this.stmtCache.clear();
     this.db.close();
   }
 
@@ -424,6 +478,7 @@ export class FlowlineDB {
         stmt.run(c.color, c.slug);
       }
     });
+    this.invalidateCaches('categories');
   }
 
   private ensureNewSeededRules(): void {
@@ -447,6 +502,7 @@ export class FlowlineDB {
       }
     });
     if (inserted > 0) {
+      this.invalidateCaches('rules');
       const today = localDayKey(now, this.rolloverHour);
       const yest = shiftDayKey(today, -1);
       this.retagDayEvents(yest);
@@ -463,6 +519,7 @@ export class FlowlineDB {
       .prepare(`DELETE FROM activity_events WHERE LOWER(app_name) IN (${placeholders})`)
       .run(...shellNames);
     if (res.changes > 0) {
+      this.lastActivityRow = null;
       this.recomputeDailyMetrics(localDayKey(Date.now(), this.rolloverHour));
     }
   }
@@ -474,6 +531,7 @@ export class FlowlineDB {
       .prepare("UPDATE rules SET mode = 'distraction' WHERE category_id = ? AND mode = 'neutral'")
       .run(distCat.id);
     if (res.changes > 0) {
+      this.invalidateCaches('rules');
       const today = localDayKey(Date.now(), this.rolloverHour);
       this.retagDayEvents(today);
       this.recomputeDailyMetrics(today);
@@ -516,19 +574,26 @@ export class FlowlineDB {
     if (settingCount === 0) {
       this.withTx(() => this.updateSettings(DEFAULT_SETTINGS));
     }
+    this.invalidateCaches('all');
   }
 
   public getCategories(): Category[] {
-    return this.queryAll<Category>('SELECT * FROM categories ORDER BY sort_order ASC, id ASC');
+    if (!this.categoriesCache) {
+      this.categoriesCache = this.queryAll<Category>('SELECT * FROM categories ORDER BY sort_order ASC, id ASC');
+    }
+    return this.categoriesCache;
   }
 
   public getRules(): Rule[] {
-    return this.queryAll<Rule>(
-      `SELECT r.*, c.slug AS category_slug, c.name AS category_name, c.color AS category_color
-       FROM rules r
-       JOIN categories c ON c.id = r.category_id
-       ORDER BY r.priority DESC, r.id DESC`,
-    );
+    if (!this.rulesCache) {
+      this.rulesCache = this.queryAll<Rule>(
+        `SELECT r.*, c.slug AS category_slug, c.name AS category_name, c.color AS category_color
+         FROM rules r
+         JOIN categories c ON c.id = r.category_id
+         ORDER BY r.priority DESC, r.id DESC`,
+      );
+    }
+    return this.rulesCache;
   }
 
   public upsertRule(input: UpsertRuleInput): Rule {
@@ -579,6 +644,7 @@ export class FlowlineDB {
       }
     }
 
+    this.invalidateCaches('rules');
     const today = localDayKey(now, this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
@@ -592,6 +658,7 @@ export class FlowlineDB {
 
   public deleteRule(id: number): void {
     this.db.prepare('DELETE FROM rules WHERE id = ?').run(id);
+    this.invalidateCaches('rules');
     const today = localDayKey(Date.now(), this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
@@ -635,6 +702,7 @@ export class FlowlineDB {
         update.run(categoryId, mode, row.id);
       }
     });
+    this.lastActivityRow = null;
   }
 
   public getContextClassifications(): ContextClassification[] {
@@ -644,12 +712,15 @@ export class FlowlineDB {
   }
 
   public getContextClassificationMap(): Map<string, ContextClassification> {
-    const rows = this.queryAll<ContextClassification>('SELECT * FROM context_classifications');
-    const map = new Map<string, ContextClassification>();
-    for (const r of rows) {
-      map.set(`${r.target_key}|${r.item_title.toLowerCase()}`, r);
+    if (!this.contextMapCache) {
+      const rows = this.queryAll<ContextClassification>('SELECT * FROM context_classifications');
+      const map = new Map<string, ContextClassification>();
+      for (const r of rows) {
+        map.set(`${r.target_key}|${r.item_title.toLowerCase()}`, r);
+      }
+      this.contextMapCache = map;
     }
-    return map;
+    return this.contextMapCache;
   }
 
   public upsertContextClassification(input: {
@@ -685,6 +756,7 @@ export class FlowlineDB {
       )
       .run(targetKey, itemTitle, urlPath, input.mode, categorySlug, input.source, input.reason ?? null, now);
 
+    this.invalidateCaches('context');
     const today = localDayKey(now, this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
@@ -698,12 +770,14 @@ export class FlowlineDB {
 
   public deleteContextClassification(id: number): void {
     this.db.prepare('DELETE FROM context_classifications WHERE id = ?').run(id);
+    this.invalidateCaches('context');
     const today = localDayKey(Date.now(), this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
   }
 
   public getSettings(): AppSettings {
+    if (this.settingsCache) return this.settingsCache;
     const rows = this.queryAll<{ key: string; value_json: string }>('SELECT key, value_json FROM settings');
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const r of rows) {
@@ -721,12 +795,13 @@ export class FlowlineDB {
     if (out.pill_mode === 'expanded') {
       out.pill_mode = 'timer';
     }
-    return out as unknown as AppSettings;
+    this.settingsCache = out as unknown as AppSettings;
+    return this.settingsCache;
   }
 
   public updateSettings(patch: Partial<AppSettings>): AppSettings {
     const now = Date.now();
-    const stmt = this.db.prepare(
+    const stmt = this.stmt(
       `INSERT INTO settings (key, value_json, updated_at)
        VALUES (?, ?, ?)
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
@@ -736,6 +811,7 @@ export class FlowlineDB {
       const storedVal = SECRET_SETTING_KEYS.has(k) && typeof v === 'string' ? encryptSecret(v) : v;
       stmt.run(k, JSON.stringify(storedVal), now);
     }
+    this.invalidateCaches('settings');
     if (typeof patch.day_rollover_hour === 'number' && Number.isFinite(patch.day_rollover_hour)) {
       this.rolloverHour = Math.max(0, Math.min(6, Math.floor(patch.day_rollover_hour)));
     }
@@ -761,7 +837,11 @@ export class FlowlineDB {
     is_incognito: boolean;
     session_id: number | null;
   }): number {
-    const last = this.queryGet<ActivityEvent>('SELECT * FROM activity_events ORDER BY id DESC LIMIT 1');
+    this.hasAnyActivityCache = true;
+    const last =
+      this.lastActivityRow ??
+      this.queryGet<ActivityEvent>('SELECT * FROM activity_events ORDER BY id DESC LIMIT 1') ??
+      null;
     const canCoalesce =
       last &&
       localDayKey(last.start_ts, this.rolloverHour) === localDayKey(input.start_ts, this.rolloverHour) &&
@@ -773,33 +853,48 @@ export class FlowlineDB {
       input.start_ts - last.end_ts <= 25_000;
 
     if (canCoalesce && last) {
-      this.db
-        .prepare('UPDATE activity_events SET end_ts = ?, duration_ms = ? WHERE id = ?')
-        .run(Math.max(last.end_ts, input.end_ts), last.duration_ms + input.duration_ms, last.id);
+      const nextEnd = Math.max(last.end_ts, input.end_ts);
+      const nextDur = last.duration_ms + input.duration_ms;
+      this.stmt('UPDATE activity_events SET end_ts = ?, duration_ms = ? WHERE id = ?').run(nextEnd, nextDur, last.id);
+      this.lastActivityRow = { ...last, end_ts: nextEnd, duration_ms: nextDur };
       return last.id;
     }
 
-    const res = this.db
-      .prepare(
-        `INSERT INTO activity_events
-         (start_ts, end_ts, duration_ms, app_name, window_title, url, domain, category_id, mode, is_context_switch, is_incognito, session_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        input.start_ts,
-        input.end_ts,
-        input.duration_ms,
-        input.app_name,
-        input.window_title,
-        input.url,
-        input.domain,
-        input.category_id,
-        input.mode,
-        input.is_context_switch ? 1 : 0,
-        input.is_incognito ? 1 : 0,
-        input.session_id,
-      );
-    return Number(res.lastInsertRowid);
+    const res = this.stmt(
+      `INSERT INTO activity_events
+       (start_ts, end_ts, duration_ms, app_name, window_title, url, domain, category_id, mode, is_context_switch, is_incognito, session_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      input.start_ts,
+      input.end_ts,
+      input.duration_ms,
+      input.app_name,
+      input.window_title,
+      input.url,
+      input.domain,
+      input.category_id,
+      input.mode,
+      input.is_context_switch ? 1 : 0,
+      input.is_incognito ? 1 : 0,
+      input.session_id,
+    );
+    const id = Number(res.lastInsertRowid);
+    this.lastActivityRow = {
+      id,
+      start_ts: input.start_ts,
+      end_ts: input.end_ts,
+      duration_ms: input.duration_ms,
+      app_name: input.app_name,
+      window_title: input.window_title,
+      url: input.url,
+      domain: input.domain,
+      category_id: input.category_id,
+      mode: input.mode,
+      is_context_switch: input.is_context_switch ? 1 : 0,
+      is_incognito: input.is_incognito ? 1 : 0,
+      session_id: input.session_id,
+    };
+    return id;
   }
 
   public getDayEvents(dayKey: string): ActivityEvent[] {
@@ -1610,10 +1705,9 @@ export class FlowlineDB {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
     const placeholders = ids.map(() => '?').join(',');
-    const subs = this.queryAll<PrioritySubtask>(
-      `SELECT * FROM priority_subtasks WHERE priority_id IN (${placeholders}) ORDER BY position ASC, id ASC`,
-      ...ids,
-    );
+    const subs = this.db
+      .prepare(`SELECT * FROM priority_subtasks WHERE priority_id IN (${placeholders}) ORDER BY position ASC, id ASC`)
+      .all(...ids) as unknown as PrioritySubtask[];
     const byPid = new Map<number, PrioritySubtask[]>();
     for (const s of subs) {
       const list = byPid.get(s.priority_id);
@@ -1979,6 +2073,7 @@ export class FlowlineDB {
   }
 
   public getProjects(): ProjectItem[] {
+    if (this.projectsCache) return this.projectsCache;
     const rows = this.queryAll<{
       id: number;
       name: string;
@@ -1987,7 +2082,7 @@ export class FlowlineDB {
       is_work: number;
       created_at: number;
     }>('SELECT * FROM projects ORDER BY name ASC, id ASC');
-    return rows.map((r) => {
+    this.projectsCache = rows.map((r) => {
       let patterns: string[] = [];
       try {
         const parsed = JSON.parse(r.patterns_json);
@@ -1997,6 +2092,7 @@ export class FlowlineDB {
       }
       return { id: r.id, name: r.name, color: r.color, patterns, is_work: r.is_work, created_at: r.created_at };
     });
+    return this.projectsCache;
   }
 
   public upsertProject(input: UpsertProjectInput): ProjectItem {
@@ -2027,6 +2123,7 @@ export class FlowlineDB {
       }
     }
 
+    this.invalidateCaches('projects');
     const today = localDayKey(now, this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
@@ -2035,6 +2132,7 @@ export class FlowlineDB {
 
   public deleteProject(id: number): void {
     this.db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+    this.invalidateCaches('projects');
     const today = localDayKey(Date.now(), this.rolloverHour);
     this.retagDayEvents(today);
     this.recomputeDailyMetrics(today);
@@ -2114,6 +2212,7 @@ export class FlowlineDB {
       this.db.exec('DELETE FROM wrap_ups;');
       this.db.exec('DELETE FROM projects;');
     });
+    this.invalidateCaches('all');
     this.seedIfEmpty();
   }
 }

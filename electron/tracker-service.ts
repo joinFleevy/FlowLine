@@ -38,6 +38,7 @@ export interface TrackerCallbacks {
   onBlockerPrompt: (prompt: BlockerPrompt | null) => void;
   onBreakPrompt: (prompt: BreakPrompt | null) => void;
   onStatusChange: (status: LiveState['status']) => void;
+  hasVisibleUi?: () => boolean;
 }
 
 export class TrackerService {
@@ -83,6 +84,23 @@ export class TrackerService {
   private glassHwnds = new Map<number, { rounded: boolean; backdrop: number; dark: boolean }>();
   private ownHwnds = new Set<number>();
   private pendingPriorityMs = new Map<number, number>();
+  private pendingSlice: {
+    dayKey: string;
+    start_ts: number;
+    end_ts: number;
+    duration_ms: number;
+    app_name: string;
+    window_title: string;
+    url: string | null;
+    domain: string | null;
+    category_id: number | null;
+    mode: ActivityMode;
+    is_context_switch: boolean;
+    is_incognito: boolean;
+    session_id: number | null;
+  } | null = null;
+  private metricsDirty = false;
+  private lastIdleEmitTs = 0;
 
   private blockedKey: string | null = null;
   private blockedDwellMs = 0;
@@ -147,8 +165,7 @@ export class TrackerService {
     }
     const active = this.db.getActiveSession();
     if (active) this.finalizeSession(active, Date.now(), 'completed');
-    this.flushPendingPriorityMs();
-    this.db.recomputeDailyMetrics(localDayKey(Date.now(), this.db.getRolloverHour()));
+    this.flushPendingWrites(true);
     this.killWatcherProcess();
   }
 
@@ -445,6 +462,37 @@ export class TrackerService {
     this.pendingPriorityMs.clear();
   }
 
+  private flushPendingSlice(): void {
+    const slice = this.pendingSlice;
+    if (!slice) return;
+    this.pendingSlice = null;
+    this.db.recordActivitySlice({
+      start_ts: slice.start_ts,
+      end_ts: slice.end_ts,
+      duration_ms: slice.duration_ms,
+      app_name: slice.app_name,
+      window_title: slice.window_title,
+      url: slice.url,
+      domain: slice.domain,
+      category_id: slice.category_id,
+      mode: slice.mode,
+      is_context_switch: slice.is_context_switch,
+      is_incognito: slice.is_incognito,
+      session_id: slice.session_id,
+    });
+    this.metricsDirty = true;
+  }
+
+  public flushPendingWrites(recompute = false): void {
+    this.flushPendingSlice();
+    this.flushPendingPriorityMs();
+    if (recompute && this.metricsDirty) {
+      this.db.recomputeDailyMetrics(localDayKey(Date.now(), this.db.getRolloverHour()));
+      this.metricsDirty = false;
+      this.lastMetricsTs = Date.now();
+    }
+  }
+
   private onTick(): void {
     const now = Date.now();
     const deltaMs = capDeltaMs(now - this.lastTickTs);
@@ -584,7 +632,8 @@ export class TrackerService {
     );
 
     if (!isInternal && !isShell) {
-      this.db.recordActivitySlice({
+      const nextSlice = {
+        dayKey: todayKey,
         start_ts: now - deltaMs,
         end_ts: now,
         duration_ms: deltaMs,
@@ -597,7 +646,34 @@ export class TrackerService {
         is_context_switch: isContextSwitch,
         is_incognito: isIncognito,
         session_id: activeSession?.id ?? null,
-      });
+      };
+      const cur = this.pendingSlice;
+      const canBuffer =
+        cur &&
+        !isContextSwitch &&
+        cur.dayKey === nextSlice.dayKey &&
+        cur.app_name === nextSlice.app_name &&
+        cur.domain === nextSlice.domain &&
+        cur.window_title === nextSlice.window_title &&
+        cur.category_id === nextSlice.category_id &&
+        cur.mode === nextSlice.mode &&
+        cur.is_incognito === nextSlice.is_incognito &&
+        cur.session_id === nextSlice.session_id &&
+        nextSlice.start_ts - cur.end_ts <= 5_000;
+
+      if (canBuffer && cur) {
+        cur.end_ts = Math.max(cur.end_ts, nextSlice.end_ts);
+        cur.duration_ms += nextSlice.duration_ms;
+        if (cur.duration_ms >= 15_000) {
+          this.flushPendingSlice();
+        }
+      } else {
+        this.flushPendingSlice();
+        this.pendingSlice = nextSlice;
+        if (isContextSwitch) {
+          this.flushPendingSlice();
+        }
+      }
 
       if (!isIdle && (effectiveMode === 'focus' || activeSession?.kind === 'focus')) {
         const activePriority = this.db.getActivePriority(todayKey);
@@ -642,14 +718,23 @@ export class TrackerService {
       settings,
     });
 
-    if (now - this.lastMetricsTs >= 3_000) {
+    const uiVisible = this.cb.hasVisibleUi ? this.cb.hasVisibleUi() : true;
+    const metricsIntervalMs = uiVisible ? 5_000 : 30_000;
+    if (now - this.lastMetricsTs >= metricsIntervalMs) {
+      this.flushPendingSlice();
       this.flushPendingPriorityMs();
-      this.db.recomputeDailyMetrics(todayKey);
+      if (this.metricsDirty) {
+        this.db.recomputeDailyMetrics(todayKey);
+        this.metricsDirty = false;
+      }
       this.lastMetricsTs = now;
     }
 
     this.evaluateCoachingAlerts(now, todayKey, activeSession, schedule, settings);
-    this.emitLiveState();
+    if (uiVisible || now - this.lastIdleEmitTs >= 15_000) {
+      this.lastIdleEmitTs = now;
+      this.emitLiveState();
+    }
   }
 
   private computeStatus(

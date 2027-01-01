@@ -45,5 +45,27 @@ Makes guarding strict on obvious leaks without getting in the way of real work.
 ---
 
 ## Phase 3 — End-of-Day Wrap-Up, Quick Flow & Packaging *(Completed in v2.5)*
-1. **60-Second End-of-Day Wrap-Up** — Priorities finished, biggest leak, Focus Score, 1-line AI tweak, and tomorrow's top 3 priorities with carry-over chips.
-2. **Flowline v2.5 Reliability & Intelligence** — Zero-Python native Win32/UIA watcher (`flowline-watcher.exe`) + heartbeat watchdog, custom day rollover (`05:00` default), forgiving focus streaks, auto-game detection, comms batching + micro-check radar, project auto-tagging, chronotype energy map + wind-down guard, global Quick Capture (`Alt+Shift+N`) + 2m Fillers, optional Telegram/webhook scorecard push, DPAPI-encrypted secrets, onboarding modal, and `electron-builder` NSIS Windows installer.
+1. **60-Second End-of-Day Wrap-Up** — Goals finished, biggest leak, Focus Score, 1-line AI tweak, and tomorrow's top 3 goals with carry-over chips.
+2. **Flowline v2.5 Reliability & Intelligence** — Zero-Python native Win32/UIA watcher (`flowline-watcher.exe`) + heartbeat watchdog, custom day rollover (`05:00` default), forgiving focus streaks, auto-game detection, comms batching + micro-check radar, project auto-tagging, chronotype energy map + wind-down guard, global Quick Capture (`Alt+Shift+N`), optional Telegram/webhook scorecard push, DPAPI-encrypted secrets, onboarding modal, Apple Liquid Glass Dark & Light themes, deslop pass (unified on Goals), and `electron-builder` NSIS Windows installer.
+
+---
+
+## Phase 4 — Electron Performance & Resource Optimization *(Completed)*
+- **In-memory DB caching & prepared statements:** Cached `settings` (eliminating per-second Windows DPAPI decrypts), `categories`, `rules`, `projects`, `context_classifications`, and last activity row; tuned SQLite WAL pragmas (`synchronous = NORMAL`, `temp_store = MEMORY`, `cache_size = -8000`, `wal_autocheckpoint = 400`, truncate checkpoint on close).
+- **Buffered activity writes & adaptive ticks:** Coalesces active slices in RAM and flushes every 15s (or immediately on switch/UI read/shutdown), throttles idle metrics recompute to 30s and idle tray updates to 15s when no window is visible.
+- **Lazy window creation & idle renderer reclamation:** Skips creating hidden `mainWindow` on `--hidden` startup and hidden `pillWindow` when `pill_visible = false`; destroys hidden dashboard after 2 min and hidden overlays after 60s; skips `live-state` IPC broadcasts to hidden windows.
+
+---
+
+## Phase 5 — Future Task: Tauri v2 + Rust Migration *(Planned — Next Major Architecture Upgrade)*
+**Goal:** Turn Flowline into an ultra-light public Windows product (`~6–12 MB` installer, `~12–25 MB` idle tray RAM) by replacing Electron + the C# watcher sidecar with a single native Rust backend while reusing the existing React/Tailwind/TipTap/Recharts `src/` frontend.
+
+### Checklist
+- [ ] **Toolchain setup (on `D:`):** Install `rustup` with `RUSTUP_HOME=D:\.rustup` and `CARGO_HOME=D:\.cargo` (MSVC `14.44` + Windows SDK `10.0.26100.0` are already installed at `D:\VSBuildTools`).
+- [ ] **Tauri v2 shell:** Scaffold `src-tauri/` keeping the existing `src/` renderer and `window.flowline` API contract (swap `preload.ts` bridge to `@tauri-apps/api/core` `invoke` + `listen`).
+- [ ] **Single-process Rust backend:**
+  - `rusqlite` (bundled SQLite) — keep 100% schema compatibility with existing `flowline.db`.
+  - Microsoft `windows` (`windows-rs`) crate — merge `flowline-watcher.exe` directly into the main process using `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` + UI Automation for browser URLs + `GetLastInputInfo` + `CryptProtectData`/`CryptUnprotectData` (DPAPI) + DWM Acrylic (`DwmSetWindowAttribute`).
+  - `reqwest` + `tokio` — OpenRouter AI coach/classifier, `.ics` calendar sync, Telegram/webhook scorecards.
+- [ ] **Multi-window Liquid Glass parity:** Verify WebView2 Acrylic dark/light themes, frameless rounded Floating Pill auto-resize + hover expand, Quick Capture (`Alt+Shift+N`), and full-screen Blocker/Break overlays across multi-monitor setups.
+- [ ] **Release packaging:** Build signed/unsigned NSIS & MSI installers via `tauri build` targeting `< 12 MB` download size and `< 25 MB` idle RAM.
