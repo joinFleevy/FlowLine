@@ -98,8 +98,8 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
     >
       <form
         onSubmit={handleSubmit}
-        className="panel-surface p-6 flex flex-col gap-5 shadow-2xl"
-        style={{ borderColor: 'rgba(16, 185, 129, 0.28)' }}
+        className="glass-modal p-6 flex flex-col gap-5"
+        style={{ borderColor: 'rgba(52, 211, 153, 0.28)' }}
       >
         <div>
           <div className="flex items-center gap-2 text-[#10B981] text-[12px] font-medium mb-1">
@@ -142,7 +142,7 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
                       : 'Third priority (optional)'
                 }
                 maxLength={120}
-                className="flex-1 px-3 py-2 rounded-xl bg-[#0D1114] border border-white/[0.09] focus:border-[#10B981]/60 text-[13px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] placeholder-[#66757F]"
               />
             </div>
           ))}
@@ -182,7 +182,7 @@ export function MorningPlanModal({ open, day, onClose, onSaved, onDayOff }: Morn
             <button
               type="button"
               onClick={handleDismiss}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-[12px] text-[#C8D3D6] cursor-pointer"
+              className="btn-glass px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
             >
               Not now
             </button>

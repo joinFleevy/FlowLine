@@ -82,10 +82,10 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                     key={p}
                     type="button"
                     onClick={() => setDuration(p)}
-                    className={`px-3.5 py-2 rounded-xl text-[13px] font-medium border transition-colors cursor-pointer tabular-nums ${
+                    className={`px-3.5 py-2 rounded-full text-[13px] font-medium border transition-all cursor-pointer tabular-nums ${
                       duration === p
-                        ? 'bg-white/[0.08] border-[#10B981]/60 text-[#EDF2F4]'
-                        : 'bg-[#0D1114] border-white/[0.07] text-[#8A99A0] hover:text-[#EDF2F4]'
+                        ? 'glass-segment-active border-[#34D399]/50 text-[#F3F6F8]'
+                        : 'btn-glass text-[#9BA8B1] hover:text-[#F3F6F8]'
                     }`}
                   >
                     {p} min
@@ -98,7 +98,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   value={duration}
                   onChange={(e) => setDuration(Math.max(1, Math.min(240, Number(e.target.value) || 25)))}
                   aria-label="Custom focus duration minutes"
-                  className="w-20 px-3 py-2 rounded-xl bg-[#0D1114] border border-white/[0.07] text-[13px] text-[#EDF2F4] tabular-nums"
+                  className="glass-input w-20 px-3 py-2 rounded-xl text-[13px] tabular-nums"
                 />
               </div>
 
@@ -108,7 +108,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   value={goal}
                   onChange={(e) => setGoal(e.target.value)}
                   placeholder="What are you working on? (optional)"
-                  className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl bg-[#0D1114] border border-white/[0.07] text-[13px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                  className="glass-input flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl text-[13px] placeholder-[#66757F]"
                 />
                 <div className="flex items-center gap-2.5 text-[13px] text-[#C8D3D6]">
                   <Switch checked={blockerEnabled} onChange={setBlockerEnabled} label="Block distractions during session" />
@@ -151,7 +151,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
           </div>
         </div>
 
-        <div className="shrink-0 flex flex-col items-center justify-center px-8 py-6 rounded-2xl bg-[#0F1316] border border-white/[0.06] min-w-[200px]">
+        <div className="shrink-0 flex flex-col items-center justify-center px-8 py-6 rounded-2xl bg-white/[0.05] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] min-w-[200px]">
           <div className="text-[12px] text-[#8A99A0]">
             {activeSession ? (activeSession.target_end_ts ? 'Time left' : 'Elapsed') : 'Duration'}
           </div>
@@ -185,7 +185,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                     max={120}
                     value={settings.blocker_grace_sec}
                     onChange={(e) => updateSetting('blocker_grace_sec', Math.max(3, Number(e.target.value) || 15))}
-                    className="w-16 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+                    className="glass-input w-16 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
                   />
                   <span className="text-[12px] text-[#8A99A0]">s</span>
                 </div>
@@ -209,7 +209,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                     disabled={!settings.urge_surfing_enabled}
                     value={settings.urge_surfing_sec}
                     onChange={(e) => updateSetting('urge_surfing_sec', Math.max(3, Number(e.target.value) || 10))}
-                    className="w-14 px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right disabled:opacity-40"
+                    className="glass-input w-14 px-2 py-1 rounded-lg text-[13px] tabular-nums text-right disabled:opacity-40"
                   />
                   <span className="text-[12px] text-[#8A99A0]">s</span>
                 </div>
@@ -264,7 +264,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2.5 p-3.5 rounded-xl bg-[#0D1114] border border-white/[0.06]">
+            <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-white/[0.045] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[13px] font-medium text-[#EDF2F4]">Scheduled comms windows</div>
@@ -285,7 +285,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   disabled={!settings.comms_batching_enabled}
                   value={settings.comms_window_duration_min}
                   onChange={(e) => updateSetting('comms_window_duration_min', Math.max(2, Number(e.target.value) || 10))}
-                  className="w-14 px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[#EDF2F4] text-right tabular-nums disabled:opacity-40"
+                  className="glass-input w-14 px-2 py-1 rounded-lg text-right tabular-nums disabled:opacity-40"
                 />
                 <span>m every</span>
                 <input
@@ -295,13 +295,13 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   disabled={!settings.comms_batching_enabled}
                   value={settings.comms_window_every_min}
                   onChange={(e) => updateSetting('comms_window_every_min', Math.max(15, Number(e.target.value) || 90))}
-                  className="w-16 px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[#EDF2F4] text-right tabular-nums disabled:opacity-40"
+                  className="glass-input w-16 px-2 py-1 rounded-lg text-right tabular-nums disabled:opacity-40"
                 />
                 <span>m</span>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 p-3.5 rounded-xl bg-[#0D1114] border border-white/[0.06]">
+            <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-white/[0.045] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[13px] font-medium text-[#EDF2F4]">Micro-check radar</div>
@@ -324,7 +324,7 @@ export function FocusView({ live, refreshTick, onRefresh, onStartFocus, onStartB
                   disabled={!settings.comms_microcheck_enabled}
                   value={settings.comms_microcheck_threshold}
                   onChange={(e) => updateSetting('comms_microcheck_threshold', Math.max(2, Number(e.target.value) || 3))}
-                  className="w-14 px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[#EDF2F4] text-right tabular-nums disabled:opacity-40"
+                  className="glass-input w-14 px-2 py-1 rounded-lg text-right tabular-nums disabled:opacity-40"
                 />
                 <span>checks in 15m</span>
               </div>

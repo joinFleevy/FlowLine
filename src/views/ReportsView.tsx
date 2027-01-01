@@ -139,11 +139,13 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
   });
 
   const tooltipStyle = {
-    backgroundColor: '#0F1316',
-    border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: 10,
+    backgroundColor: 'rgba(18, 23, 29, 0.88)',
+    backdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255,255,255,0.16)',
+    borderRadius: 12,
     fontSize: 12,
-    color: '#EDF2F4',
+    color: '#F3F6F8',
+    boxShadow: '0 12px 28px rgba(0,0,0,0.45)',
   };
 
   const renderRankedList = (items: AppStat[], variant: 'work' | 'leak') => {
@@ -227,14 +229,14 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
       {/* Top Range + Sub-View Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-0.5 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1">
+          <div className="glass-segmented flex items-center gap-0.5">
             {(['day', 'week', 'month'] as ReportRange[]).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`px-3 py-1 rounded-lg text-[12px] font-medium capitalize transition-colors cursor-pointer ${
-                  range === r ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+                className={`px-3 py-1 rounded-full text-[12px] font-medium capitalize transition-all cursor-pointer ${
+                  range === r ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
                 }`}
               >
                 {r}
@@ -242,7 +244,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-0.5 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1">
+          <div className="glass-segmented flex items-center gap-0.5">
             {(
               [
                 { id: 'overview', label: 'Overview' },
@@ -254,8 +256,8 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id)}
-                className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                  subTab === t.id ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+                className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+                  subTab === t.id ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
                 }`}
               >
                 {t.label}
@@ -278,7 +280,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           <button
             type="button"
             onClick={() => handleExport('csv')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F1316] border border-white/[0.07] hover:border-white/[0.14] text-[12px] text-[#C8D3D6] cursor-pointer"
+            className="btn-glass flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             CSV
@@ -286,7 +288,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
           <button
             type="button"
             onClick={() => handleExport('json')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F1316] border border-white/[0.07] hover:border-white/[0.14] text-[12px] text-[#C8D3D6] cursor-pointer"
+            className="btn-glass flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             JSON
@@ -462,7 +464,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
+              <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
                 {report.peak_hours.map((b) => {
                   const total = b.focus_min + b.distraction_min;
                   const ratio = total > 0 ? b.focus_min / total : 0;
@@ -818,7 +820,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter apps or domains..."
-                className="w-60 px-3 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.08] text-[12px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                className="glass-input w-60 px-3 py-1.5 rounded-full text-[12px] placeholder-[#66757F]"
               />
             </div>
             <div className="table-wrapper max-h-[420px]" tabIndex={0} role="region" aria-label="Top apps and websites table">
@@ -881,7 +883,7 @@ export function ReportsView({ anchorDay, refreshTick }: ReportsViewProps) {
                             </td>
                           </tr>
                           {isOpen && hasDetails && (
-                            <tr className="bg-[#0F1316]/70">
+                            <tr className="bg-white/[0.03]/70">
                               <td colSpan={5} style={{ padding: '8px 18px 12px 34px' }}>
                                 <div className="flex flex-col gap-1.5">
                                   {a.details.map((d) => {

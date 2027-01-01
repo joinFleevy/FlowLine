@@ -131,7 +131,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
     <div className="max-w-[780px] mx-auto flex flex-col gap-5">
       {/* Clean Horizontal Tabs — replaces long scrolling settings wall */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-0.5 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1 flex-wrap">
+        <div className="glass-segmented flex items-center gap-0.5 flex-wrap">
           {(
             [
               { id: 'general', label: 'General' },
@@ -146,8 +146,8 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                tab === t.id ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+                tab === t.id ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
               }`}
             >
               {t.label}
@@ -180,7 +180,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                     className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#10B981]/18 text-[#34D399] border border-[#10B981]/35'
-                        : 'bg-[#0D1114] text-[#8A99A0] border border-white/[0.08] hover:text-[#EDF2F4]'
+                        : 'bg-white/[0.04] text-[#9BA8B1] border border-white/[0.1] hover:text-[#F3F6F8]'
                     }`}
                   >
                     {d.label}
@@ -200,7 +200,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                 aria-label="Work start hour"
                 value={settings.work_start_hour}
                 onChange={(e) => update('work_start_hour', Number(e.target.value))}
-                className="px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+                className="glass-input px-2.5 py-1.5 rounded-lg text-[12px] tabular-nums"
               >
                 {HOURS.map((h) => (
                   <option key={h} value={h}>{formatShortHour(h)}</option>
@@ -211,7 +211,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                 aria-label="Work end hour"
                 value={settings.work_end_hour}
                 onChange={(e) => update('work_end_hour', Number(e.target.value))}
-                className="px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+                className="glass-input px-2.5 py-1.5 rounded-lg text-[12px] tabular-nums"
               >
                 {[...HOURS.slice(1), 24].map((h) => (
                   <option key={h} value={h}>{h === 24 ? '24:00' : formatShortHour(h)}</option>
@@ -229,7 +229,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               aria-label="Day rollover hour"
               value={settings.day_rollover_hour}
               onChange={(e) => update('day_rollover_hour', Number(e.target.value))}
-              className="px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+              className="glass-input px-2.5 py-1.5 rounded-lg text-[12px] tabular-nums"
             >
               {[0, 1, 2, 3, 4, 5, 6].map((h) => (
                 <option key={h} value={h}>{formatShortHour(h)}</option>
@@ -296,7 +296,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                 disabled={!settings.wind_down_enabled}
                 value={settings.wind_down_hour}
                 onChange={(e) => update('wind_down_hour', Number(e.target.value))}
-                className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums disabled:opacity-40"
+                className="glass-input px-2 py-1 rounded-lg text-[12px] tabular-nums disabled:opacity-40"
               >
                 {[20, 21, 22, 23, 0, 1, 2].map((h) => (
                   <option key={h} value={h}>{formatShortHour(h)}</option>
@@ -334,7 +334,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               value={settings.quick_capture_shortcut}
               onChange={(e) => update('quick_capture_shortcut', e.target.value)}
               placeholder="Alt+Shift+N"
-              className="w-36 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] text-right"
+              className="glass-input w-36 px-2.5 py-1.5 rounded-lg text-[12px] text-right"
             />
           </div>
 
@@ -350,7 +350,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               step={0.5}
               value={settings.daily_target_min / 60}
               onChange={(e) => update('daily_target_min', Math.round((Number(e.target.value) || 8) * 60))}
-              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
             />
           </div>
 
@@ -365,7 +365,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               max={15}
               value={Math.round(settings.idle_threshold_sec / 60)}
               onChange={(e) => update('idle_threshold_sec', Math.max(60, (Number(e.target.value) || 3) * 60))}
-              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
             />
           </div>
 
@@ -385,7 +385,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <select
               value={settings.pill_mode}
               onChange={(e) => update('pill_mode', e.target.value as PillMode)}
-              className="px-3 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4]"
+              className="glass-input px-3 py-1.5 rounded-xl text-[13px]"
             >
               <option value="timer">Calm Status / Active Timer</option>
               <option value="work">Daily Progress Bar</option>
@@ -417,7 +417,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               max={180}
               value={settings.smart_break_min}
               onChange={(e) => update('smart_break_min', Math.max(15, Number(e.target.value) || 60))}
-              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
             />
           </div>
 
@@ -440,7 +440,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               max={95}
               value={Math.round(settings.auto_focus_ratio * 100)}
               onChange={(e) => update('auto_focus_ratio', Math.max(0.5, Math.min(0.95, (Number(e.target.value) || 75) / 100)))}
-              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
             />
           </div>
 
@@ -455,7 +455,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               max={25}
               value={settings.context_switch_threshold}
               onChange={(e) => update('context_switch_threshold', Math.max(3, Number(e.target.value) || 6))}
-              className="w-20 px-2.5 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4] tabular-nums text-right"
+              className="glass-input w-20 px-2.5 py-1.5 rounded-lg text-[13px] tabular-nums text-right"
             />
           </div>
 
@@ -487,12 +487,12 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                 value={settings.openrouter_api_key}
                 onChange={(e) => update('openrouter_api_key', e.target.value)}
                 placeholder="sk-or-v1-..."
-                className="flex-1 px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4]"
+                className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px]"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((s) => !s)}
-                className="p-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                className="btn-glass p-2 rounded-xl cursor-pointer"
                 aria-label={showKey ? 'Hide API key' : 'Show API key'}
               >
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -507,7 +507,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               type="text"
               value={settings.openrouter_model}
               onChange={(e) => update('openrouter_model', e.target.value)}
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[13px] text-[#EDF2F4]"
+              className="glass-input px-3 py-2 rounded-xl text-[13px]"
             />
             <datalist id="openrouter-models">
               {AI_MODEL_PRESETS.map((m) => (
@@ -562,12 +562,12 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               value={feedName}
               onChange={(e) => setFeedName(e.target.value)}
               placeholder="Name (e.g. Work)"
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+              className="glass-input px-3 py-2 rounded-xl text-[12px]"
             />
             <select
               value={feedProvider}
               onChange={(e) => setFeedProvider(e.target.value as CalendarProvider)}
-              className="px-2.5 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+              className="glass-input px-2.5 py-2 rounded-xl text-[12px]"
             >
               <option value="google">Google</option>
               <option value="outlook">Outlook</option>
@@ -578,7 +578,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               value={feedUrl}
               onChange={(e) => setFeedUrl(e.target.value)}
               placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+              className="glass-input px-3 py-2 rounded-xl text-[12px]"
             />
             <button
               type="submit"
@@ -660,7 +660,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                 <select
                   value={settings.telegram_daily_hour}
                   onChange={(e) => update('telegram_daily_hour', Number(e.target.value))}
-                  className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4] tabular-nums"
+                  className="glass-input px-2 py-1 rounded-lg text-[12px] tabular-nums"
                 >
                   {[17, 18, 19, 20, 21, 22, 23].map((h) => (
                     <option key={h} value={h}>{formatShortHour(h)}</option>
@@ -683,12 +683,12 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                     value={settings.telegram_bot_token}
                     onChange={(e) => update('telegram_bot_token', e.target.value)}
                     placeholder="123456:ABC..."
-                    className="flex-1 px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                    className="glass-input flex-1 px-3 py-2 rounded-xl text-[12px]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowTgToken((v) => !v)}
-                    className="p-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer"
+                    className="btn-glass p-2 rounded-xl cursor-pointer"
                     aria-label={showTgToken ? 'Hide token' : 'Show token'}
                   >
                     {showTgToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -702,7 +702,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
                   value={settings.telegram_chat_id}
                   onChange={(e) => update('telegram_chat_id', e.target.value)}
                   placeholder="e.g. 123456789"
-                  className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                  className="glass-input px-3 py-2 rounded-xl text-[12px]"
                 />
               </label>
             </div>
@@ -715,7 +715,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               value={settings.webhook_url}
               onChange={(e) => update('webhook_url', e.target.value)}
               placeholder="https://example.com/api/flowline-scorecard"
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+              className="glass-input px-3 py-2 rounded-xl text-[12px]"
             />
           </label>
 
@@ -742,7 +742,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
               All activity logs, priorities, notes, and settings are stored locally in SQLite on your device.
             </p>
             {dataInfo && (
-              <div className="mt-2 px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.06] text-[11px] text-[#8A99A0] font-mono break-all">
+              <div className="mt-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] text-[11px] text-[#9BA8B1] font-mono break-all">
                 {dataInfo.db_path}
               </div>
             )}
@@ -751,7 +751,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <button
               type="button"
               onClick={() => window.flowline.openDataFolder()}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] cursor-pointer"
+              className="btn-glass flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               Open data folder
@@ -759,7 +759,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <button
               type="button"
               onClick={() => window.flowline.exportData('csv', 'month', localDayKey())}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] cursor-pointer"
+              className="btn-glass flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Export 30d CSV
@@ -767,7 +767,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             <button
               type="button"
               onClick={() => window.flowline.exportData('json', 'month', localDayKey())}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] text-[#EDF2F4] cursor-pointer"
+              className="btn-glass flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Export 30d JSON
@@ -788,7 +788,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
       )}
 
       <dialog ref={resetDialogRef} aria-labelledby="reset-title" onCancel={(e) => { e.preventDefault(); setResetOpen(false); }}>
-        <div className="panel-surface p-6 flex flex-col gap-4 shadow-2xl" style={{ borderColor: 'rgba(248,113,113,0.35)' }}>
+        <div className="glass-modal p-6 flex flex-col gap-4" style={{ borderColor: 'rgba(248,113,113,0.35)' }}>
           <h1 id="reset-title" className="text-[17px] font-semibold text-[#EDF2F4]">Delete all local history?</h1>
           <p className="text-[13px] text-[#8A99A0]">
             This permanently deletes all tracked events, sessions, AI summaries, and custom rules, then restores default rules. Type <strong className="text-[#EDF2F4]">RESET</strong> to confirm.
@@ -799,7 +799,7 @@ export function SettingsView({ onRefresh }: SettingsViewProps) {
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder="RESET"
-            className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+            className="glass-input px-3 py-2 rounded-xl text-[13px]"
           />
           <div className="flex justify-end gap-2">
             <button

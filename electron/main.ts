@@ -72,10 +72,10 @@ function getRendererUrl(hashRoute = ''): string {
 }
 
 function pillSizeForMode(mode: PillMode): { width: number; height: number } {
-  if (mode === 'minimal') return { width: 52, height: 52 };
-  if (mode === 'expanded') return { width: 280, height: 88 };
-  if (mode === 'work') return { width: 248, height: 54 };
-  return { width: 320, height: 50 };
+  if (mode === 'minimal') return { width: 64, height: 64 };
+  if (mode === 'expanded') return { width: 296, height: 92 };
+  if (mode === 'work') return { width: 256, height: 64 };
+  return { width: 320, height: 64 };
 }
 
 function createMainWindow(): BrowserWindow {
@@ -84,10 +84,11 @@ function createMainWindow(): BrowserWindow {
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#0A0D0E',
+    backgroundColor: '#00000000',
+    backgroundMaterial: 'acrylic',
     title: 'Flowline',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0A0D0E', symbolColor: '#8D9A9E', height: 56 },
+    titleBarOverlay: { color: '#00000000', symbolColor: '#B8C4CC', height: 56 },
     show: false,
     autoHideMenuBar: true,
     icon: createStatusTrayIcon('#10B981'),
@@ -101,12 +102,12 @@ function createMainWindow(): BrowserWindow {
 
   win.loadURL(getRendererUrl(''));
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerOwnWindow(hwnd);
+  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
   win.once('ready-to-show', () => {
-    tracker?.registerOwnWindow(hwnd);
+    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
     if (!START_HIDDEN) win.show();
   });
-  win.on('closed', () => tracker?.unregisterOwnWindow(hwnd));
+  win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
   win.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
@@ -147,7 +148,7 @@ function createPillWindow(): BrowserWindow {
     frame: false,
     transparent: false,
     alwaysOnTop: true,
-    resizable: false,
+    resizable: true,
     maximizable: false,
     minimizable: false,
     fullscreenable: false,
@@ -156,9 +157,10 @@ function createPillWindow(): BrowserWindow {
     autoHideMenuBar: true,
     skipTaskbar: true,
     focusable: true,
-    hasShadow: false,
+    hasShadow: true,
     show: false,
-    backgroundColor: '#111618',
+    backgroundColor: '#00000000',
+    backgroundMaterial: 'acrylic',
     webPreferences: {
       preload: getPreloadPath(),
       contextIsolation: true,
@@ -171,16 +173,16 @@ function createPillWindow(): BrowserWindow {
   win.setMenuBarVisibility(false);
   win.setAlwaysOnTop(true, 'screen-saver');
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerFramelessWindow(hwnd);
+  tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
   win.on('blur', () => {
     pillInputFocused = false;
     if (!win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
   });
-  win.on('closed', () => tracker?.unregisterFramelessWindow(hwnd));
+  win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
   win.loadURL(getRendererUrl('/pill'));
 
   win.once('ready-to-show', () => {
-    tracker?.registerFramelessWindow(hwnd);
+    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
     setTimeout(() => {
       if (!win.isDestroyed() && db.getSettings().pill_visible) {
         win.showInactive();
@@ -251,8 +253,8 @@ function setPillExpandedState(expanded: boolean, tab?: 'subtasks' | 'fillers'): 
     }
     const anchor = pillCollapsedBounds ?? pillWindow.getBounds();
     const { workArea } = screen.getDisplayMatching(anchor);
-    const expandedW = Math.max(280, targetCollapsedW);
-    const expandedH = Math.max(138, Math.min(360, Math.round(pillDesiredExpandedH)));
+    const expandedW = Math.max(296, targetCollapsedW);
+    const expandedH = Math.max(140, Math.min(420, Math.round(pillDesiredExpandedH)));
 
     const fitsBelow = anchor.y + expandedH <= workArea.y + workArea.height - 8;
     const direction: 'down' | 'up' = fitsBelow ? 'down' : 'up';
@@ -338,7 +340,7 @@ function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
     height,
     title: route === '/blocker' ? 'Flowline — Blocker' : 'Flowline — Break',
     frame: false,
-    transparent: true,
+    transparent: false,
     alwaysOnTop: true,
     resizable: false,
     maximizable: false,
@@ -352,6 +354,7 @@ function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
     hasShadow: false,
     show: false,
     backgroundColor: '#00000000',
+    backgroundMaterial: 'acrylic',
     webPreferences: {
       preload: getPreloadPath(),
       contextIsolation: true,
@@ -363,16 +366,16 @@ function createOverlayWindow(route: '/blocker' | '/break'): BrowserWindow {
   win.setMenuBarVisibility(false);
   win.setAlwaysOnTop(true, 'screen-saver');
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerFramelessWindow(hwnd);
-  win.on('closed', () => tracker?.unregisterFramelessWindow(hwnd));
+  tracker?.registerGlassWindow(hwnd, { rounded: false, backdrop: 3 });
+  win.on('closed', () => tracker?.unregisterGlassWindow(hwnd));
   win.loadURL(getRendererUrl(route));
   return win;
 }
 
 function showQuickCaptureWindow(): void {
   const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const width = 520;
-  const height = 166;
+  const width = 540;
+  const height = 178;
   const x = Math.round(workArea.x + (workArea.width - width) / 2);
   const y = Math.round(workArea.y + Math.min(180, Math.max(48, workArea.height * 0.16)));
 
@@ -396,7 +399,8 @@ function showQuickCaptureWindow(): void {
       skipTaskbar: true,
       hasShadow: true,
       show: false,
-      backgroundColor: '#111618',
+      backgroundColor: '#00000000',
+      backgroundMaterial: 'acrylic',
       webPreferences: {
         preload: getPreloadPath(),
         contextIsolation: true,
@@ -408,16 +412,17 @@ function showQuickCaptureWindow(): void {
     captureWindow.setMenuBarVisibility(false);
     captureWindow.setAlwaysOnTop(true, 'screen-saver');
     const hwnd = getWin32Hwnd(captureWindow);
-    tracker?.registerFramelessWindow(hwnd);
+    tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
     captureWindow.on('blur', () => {
       if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide();
     });
     captureWindow.on('closed', () => {
-      tracker?.unregisterFramelessWindow(hwnd);
+      tracker?.unregisterGlassWindow(hwnd);
       captureWindow = null;
     });
     captureWindow.loadURL(getRendererUrl('/capture'));
     captureWindow.once('ready-to-show', () => {
+      tracker?.registerGlassWindow(hwnd, { rounded: true, backdrop: 3 });
       captureWindow?.setBounds({ x, y, width, height });
       captureWindow?.show();
       captureWindow?.focus();
@@ -681,8 +686,8 @@ function registerIpc(): void {
     }, 250);
   });
   ipcMain.handle('flowline:set-pill-metrics', (_e, metrics: { width: number; expandedHeight: number }) => {
-    const nextW = Math.max(240, Math.min(390, Math.round(metrics.width)));
-    const nextH = Math.max(138, Math.min(360, Math.round(metrics.expandedHeight)));
+    const nextW = Math.max(264, Math.min(410, Math.round(metrics.width)));
+    const nextH = Math.max(140, Math.min(420, Math.round(metrics.expandedHeight)));
     const changed = pillDynamicWidth !== nextW || pillDesiredExpandedH !== nextH;
     pillDynamicWidth = nextW;
     pillDesiredExpandedH = nextH;
@@ -1051,8 +1056,11 @@ app.whenReady().then(() => {
 
   calendar.start();
   tracker.start();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    tracker.registerGlassWindow(getWin32Hwnd(mainWindow), { rounded: true, backdrop: 3 });
+  }
   if (pillWindow && !pillWindow.isDestroyed()) {
-    tracker.registerFramelessWindow(getWin32Hwnd(pillWindow));
+    tracker.registerGlassWindow(getWin32Hwnd(pillWindow), { rounded: true, backdrop: 3 });
   }
 });
 

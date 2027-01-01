@@ -184,7 +184,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
                     type="button"
                     disabled={!hasKey}
                     onClick={() => handleSend(prompt)}
-                    className="px-3 py-1.5 rounded-xl bg-[#0F1316] border border-white/[0.07] hover:border-[#10B981]/45 text-[12px] text-[#D8E1E3] disabled:opacity-40 cursor-pointer"
+                    className="btn-glass px-3 py-1.5 rounded-full text-[12px] disabled:opacity-40 cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -197,8 +197,8 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
                 key={m.id}
                 className={`max-w-[82%] rounded-2xl px-4 py-3 ${
                   m.role === 'user'
-                    ? 'self-end bg-[#10B981]/16 border border-[#10B981]/28 text-[#EDF2F4] text-[13px]'
-                    : 'self-start bg-[#0F1316] border border-white/[0.06]'
+                    ? 'self-end bg-[#10B981]/18 border border-[#34D399]/30 text-[#F3F6F8] text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                    : 'self-start bg-white/[0.055] border border-white/[0.1]'
                 }`}
               >
                 {m.role === 'user' ? m.content : <div className="flex flex-col gap-1">{renderSimpleMarkdown(m.content)}</div>}
@@ -227,7 +227,7 @@ export function AssistantView({ day, onNavigate }: AssistantViewProps) {
             onChange={(e) => setInput(e.target.value)}
             disabled={!hasKey || chatLoading}
             placeholder="Ask about your day, distracting apps, or best focus hours..."
-            className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0D1114] border border-white/[0.08] text-[13px] text-[#EDF2F4] placeholder-[#5C6B73] disabled:opacity-50"
+            className="glass-input flex-1 px-3.5 py-2.5 rounded-xl text-[13px] placeholder-[#66757F] disabled:opacity-50"
           />
           <button
             type="submit"

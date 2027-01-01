@@ -77,11 +77,11 @@ export function QuickCaptureOverlay() {
 
   return (
     <div
-      className="w-screen h-screen bg-[#111618] border border-white/[0.12] rounded-[12px] p-4 flex flex-col justify-between gap-3 select-none"
+      className="w-screen h-screen glass-tray rounded-[14px] p-4 flex flex-col justify-between gap-3 select-none"
       onKeyDown={handleKeyDown}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="glass-segmented flex items-center gap-0.5">
           {DEST_ORDER.map((d) => {
             const Icon = DEST_META[d].icon;
             const active = dest === d;
@@ -93,10 +93,8 @@ export function QuickCaptureOverlay() {
                   setDest(d);
                   inputRef.current?.focus();
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#10B981]/18 text-[#34D399] border border-[#10B981]/40'
-                    : 'bg-white/[0.04] text-[#8A99A0] border border-transparent hover:text-[#EDF2F4]'
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+                  active ? 'glass-segment-active text-[#6EE7B7]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -108,7 +106,7 @@ export function QuickCaptureOverlay() {
         <button
           type="button"
           onClick={handleClose}
-          className="p-1 rounded-lg text-[#5C6B73] hover:text-[#EDF2F4] hover:bg-white/[0.06] cursor-pointer"
+          className="p-1.5 rounded-full text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.08] cursor-pointer transition-colors"
           aria-label="Close quick capture"
         >
           <X className="w-4 h-4" />
@@ -124,12 +122,16 @@ export function QuickCaptureOverlay() {
           onChange={(e) => setText(e.target.value)}
           placeholder={DEST_META[dest].placeholder}
           maxLength={140}
-          className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-[#0B0E10] border border-white/[0.1] focus:border-[#10B981]/60 text-[13px] text-[#EDF2F4] placeholder-[#5C6B73] outline-none"
+          className="glass-input flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-[13px] placeholder-[#66757F]"
         />
         <button
           type="submit"
           disabled={!text.trim() && !saved}
-          className="btn-brand px-4 py-2.5 rounded-xl text-[12px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
+          className={`px-4 py-2.5 rounded-xl text-[12px] inline-flex items-center gap-1.5 shrink-0 transition-all ${
+            text.trim() || saved
+              ? 'btn-brand cursor-pointer'
+              : 'bg-white/[0.08] border border-white/[0.1] text-[#9BA8B1]/70 cursor-default'
+          }`}
         >
           {saved ? (
             <>
@@ -142,7 +144,7 @@ export function QuickCaptureOverlay() {
         </button>
       </form>
 
-      <div className="flex items-center justify-between text-[11px] text-[#5C6B73]">
+      <div className="flex items-center justify-between text-[11px] text-[#9BA8B1]/70">
         <span>{error ? <span className="text-[#F87171]">{error}</span> : 'Tab switches destination · Enter saves · Esc closes'}</span>
         <span>Quick Capture</span>
       </div>

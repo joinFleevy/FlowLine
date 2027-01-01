@@ -3,12 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 
-// Transparent canvas for floating pill & overlays
-if (window.location.hash.startsWith('#/blocker') || window.location.hash.startsWith('#/break')) {
+// Transparent canvas for floating pill, quick capture & overlays
+const h = window.location.hash;
+if (h.startsWith('#/blocker') || h.startsWith('#/break') || h.startsWith('#/pill') || h.startsWith('#/capture')) {
   document.documentElement.classList.add('overlay-root');
-  document.title = ' ';
-} else if (window.location.hash.startsWith('#/pill')) {
-  document.title = ' ';
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

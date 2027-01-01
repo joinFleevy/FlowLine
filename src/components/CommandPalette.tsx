@@ -159,9 +159,9 @@ export function CommandPalette({
       {...({ closedby: 'any' } as Record<string, string>)}
       onKeyDown={handleKeyDown}
     >
-      <div className="panel-surface overflow-hidden shadow-2xl" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/[0.065]">
-          <Search className="w-4 h-4 text-[#8D9A9E] shrink-0" />
+      <div className="glass-modal overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.1]">
+          <Search className="w-4 h-4 text-[#9BA8B1] shrink-0" />
           <input
             ref={inputRef}
             autoFocus
@@ -169,9 +169,9 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Type a command or jump to a view..."
-            className="w-full bg-transparent text-[14px] text-[#EEF2F3] placeholder-[#5F6D72] focus:outline-none"
+            className="w-full bg-transparent text-[14px] text-[#F3F6F8] placeholder-[#66757F] focus:outline-none"
           />
-          <kbd className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.06] text-[#8D9A9E] border border-white/[0.08]">
+          <kbd className="text-[11px] px-2 py-0.5 rounded-md bg-white/[0.08] text-[#9BA8B1] border border-white/[0.12]">
             Esc
           </kbd>
         </div>

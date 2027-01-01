@@ -251,7 +251,7 @@ export function HomeView({
 
           <div className="hidden md:block w-px h-16 bg-white/[0.06]" />
 
-          <div className="grid grid-cols-3 gap-6 flex-1 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 flex-1 w-full">
             <div>
               <div className="text-[12px] text-[#8A99A0]">Productive</div>
               <div className="mt-1 text-[24px] font-semibold tabular-nums text-[#34D399]">
@@ -507,7 +507,7 @@ export function HomeView({
                           onChange={(e) => setSubtaskDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
                           placeholder="Add a subtask..."
                           maxLength={100}
-                          className="flex-1 px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.07] focus:border-[#10B981]/50 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                          className="glass-input flex-1 px-2.5 py-1 rounded-lg text-[12px] placeholder-[#66757F]"
                         />
                         <button
                           type="submit"
@@ -537,12 +537,12 @@ export function HomeView({
                   : `Add priority ${priorities.length + 1} of 3...`
               }
               maxLength={120}
-              className="flex-1 px-3 py-1.5 rounded-lg bg-[#0D1114] border border-white/[0.07] focus:border-[#10B981]/50 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73]"
+              className="glass-input flex-1 px-3 py-1.5 rounded-xl text-[12px] placeholder-[#66757F]"
             />
             <button
               type="submit"
               disabled={!newPriorityTitle.trim()}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-35 text-[12px] text-[#EDF2F4] cursor-pointer"
+              className="btn-glass inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Add
@@ -632,8 +632,8 @@ export function HomeView({
       {/* Section 3: Unified "What You Did Today" — zero duplicate cards */}
       <section className="panel-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-[15px] font-semibold text-[#EDF2F4]">What you did today</h2>
-          <div className="flex items-center gap-1 bg-[#0F1316] border border-white/[0.06] rounded-xl p-0.5">
+          <h2 className="text-[15px] font-semibold text-[#F3F6F8]">What you did today</h2>
+          <div className="glass-segmented flex items-center gap-0.5 flex-wrap">
             {(
               [
                 { id: 'apps', label: 'All Apps', count: summary?.top_apps.length ?? 0 },
@@ -647,8 +647,8 @@ export function HomeView({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                  tab === t.id ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+                className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+                  tab === t.id ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
                 }`}
               >
                 {t.label}

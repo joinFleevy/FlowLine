@@ -195,12 +195,12 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-[#0F1316] border border-white/[0.06] rounded-xl p-1">
+        <div className="glass-segmented flex items-center gap-0.5 flex-wrap">
           <button
             type="button"
             onClick={() => setTab('observed')}
-            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === 'observed' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+              tab === 'observed' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
             }`}
           >
             Observed Apps ({observed.length})
@@ -208,8 +208,8 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
           <button
             type="button"
             onClick={() => setTab('rules')}
-            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === 'rules' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+              tab === 'rules' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
             }`}
           >
             All Rules ({rules.length})
@@ -217,8 +217,8 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
           <button
             type="button"
             onClick={() => setTab('learned')}
-            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === 'learned' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+              tab === 'learned' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
             }`}
           >
             Learned Items ({learned.length})
@@ -226,8 +226,8 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
           <button
             type="button"
             onClick={() => setTab('projects')}
-            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === 'projects' ? 'bg-[#10B981] text-[#04150E] font-semibold' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+            className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+              tab === 'projects' ? 'btn-brand text-[#031A11]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
             }`}
           >
             Projects ({projects.length})
@@ -240,7 +240,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search app, domain, project..."
-            className="w-60 px-3 py-1.5 rounded-xl bg-[#0F1315] border border-white/[0.08] text-[12px] text-[#EEF2F3] placeholder-[#5F6D72]"
+            className="glass-input w-60 px-3.5 py-1.5 rounded-full text-[12px] placeholder-[#66757F]"
           />
           {tab === 'projects' ? (
             <button
@@ -297,7 +297,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                         <select
                           value={item.category_id ?? ''}
                           onChange={(e) => handleCategoryChange(item, Number(e.target.value))}
-                          className="px-2.5 py-1 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
+                          className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                         >
                           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
@@ -306,7 +306,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                         <select
                           value={item.mode === 'idle' ? 'neutral' : item.mode}
                           onChange={(e) => updateObserved(item, { mode: e.target.value as Mode })}
-                          className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                          className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                         >
                           <option value="focus">Productive</option>
                           <option value="neutral">Neutral</option>
@@ -317,7 +317,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                         <select
                           value={item.block_policy}
                           onChange={(e) => updateObserved(item, { block_policy: e.target.value as BlockPolicy })}
-                          className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                          className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                         >
                           <option value="never">Never</option>
                           <option value="focus_only">During Focus</option>
@@ -362,7 +362,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                       <select
                         value={r.category_id}
                         onChange={(e) => handleRuleCategoryChange(r, Number(e.target.value))}
-                        className="px-2.5 py-1 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[12px] text-[#EEF2F3]"
+                        className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                       >
                         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </select>
@@ -371,7 +371,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                       <select
                         value={r.mode}
                         onChange={(e) => updateRule(r, { mode: e.target.value as Mode })}
-                        className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                        className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                       >
                         <option value="focus">Productive</option>
                         <option value="neutral">Neutral</option>
@@ -382,7 +382,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                       <select
                         value={r.block_policy}
                         onChange={(e) => updateRule(r, { block_policy: e.target.value as BlockPolicy })}
-                        className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                        className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                       >
                         <option value="never">Never</option>
                         <option value="focus_only">During Focus</option>
@@ -448,7 +448,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                               });
                               onRefresh();
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                            className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
                           >
                             <option value="focus">Productive</option>
                             <option value="neutral">Neutral</option>
@@ -534,7 +534,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       </div>
 
       <dialog ref={projectDialogRef} aria-labelledby="project-modal-title" onCancel={(e) => { e.preventDefault(); setProjectModalOpen(false); }}>
-        <form onSubmit={saveProject} className="panel-surface p-6 flex flex-col gap-4 shadow-2xl">
+        <form onSubmit={saveProject} className="glass-modal p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h1 id="project-modal-title" className="text-[17px] font-semibold text-[#EEF2F3]">
               {editingProjectId ? 'Edit Project' : 'Add Project'}
@@ -558,7 +558,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               value={projName}
               onChange={(e) => setProjName(e.target.value)}
               placeholder="e.g. Acme Client"
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+              className="glass-input px-3 py-2 rounded-xl text-[13px]"
             />
           </label>
 
@@ -570,7 +570,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               value={projPatterns}
               onChange={(e) => setProjPatterns(e.target.value)}
               placeholder="acme.com, *.sslip.io, acme-web"
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px] resize-none"
+              className="glass-input px-3 py-2 rounded-xl text-[13px] resize-none"
             />
           </label>
 
@@ -611,7 +611,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
       </dialog>
 
       <dialog ref={dialogRef} aria-labelledby="add-rule-title" onCancel={(e) => { e.preventDefault(); setModalOpen(false); }}>
-        <form onSubmit={createRule} className="panel-surface p-6 flex flex-col gap-4 shadow-2xl">
+        <form onSubmit={createRule} className="glass-modal p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h1 id="add-rule-title" className="text-[17px] font-semibold text-[#EEF2F3]">Add Categorization Rule</h1>
             <button
@@ -629,7 +629,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
             <select
               value={matchType}
               onChange={(e) => setMatchType(e.target.value as MatchType)}
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+              className="glass-input px-3 py-2 rounded-xl text-[13px]"
             >
               <option value="url_path">URL path (e.g. instagram.com/direct, youtube.com/shorts)</option>
               <option value="domain">Website domain (e.g. reddit.com)</option>
@@ -655,7 +655,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                       ? 'MyApp.exe'
                       : 'tutorial'
               }
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+              className="glass-input px-3 py-2 rounded-xl text-[13px]"
             />
           </label>
 
@@ -667,7 +667,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
                 value={domainScope}
                 onChange={(e) => setDomainScope(e.target.value)}
                 placeholder="youtube.com"
-                className="px-3 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[13px]"
+                className="glass-input px-3 py-2 rounded-xl text-[13px]"
               />
             </label>
           )}
@@ -678,7 +678,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(Number(e.target.value))}
-                className="px-2.5 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[12px]"
+                className="glass-input px-2.5 py-2 rounded-xl text-[12px]"
               >
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -688,7 +688,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as Mode)}
-                className="px-2.5 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[12px]"
+                className="glass-input px-2.5 py-2 rounded-xl text-[12px]"
               >
                 <option value="focus">Productive</option>
                 <option value="neutral">Neutral</option>
@@ -700,7 +700,7 @@ export function RulesView({ refreshTick, onRefresh }: RulesViewProps) {
               <select
                 value={blockPolicy}
                 onChange={(e) => setBlockPolicy(e.target.value as BlockPolicy)}
-                className="px-2.5 py-2 rounded-lg bg-[#0E1214] border border-white/[0.1] text-[#EEF2F3] text-[12px]"
+                className="glass-input px-2.5 py-2 rounded-xl text-[12px]"
               >
                 <option value="never">Never</option>
                 <option value="focus_only">Focus Only</option>

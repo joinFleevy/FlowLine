@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, X, Zap } from 'lucide-react';
 import { formatClockTimer, formatDuration, localDayKey } from '../lib/format';
 import type { DailyPriority, LiveState, QuickFiller } from '../types/flowline';
@@ -8,35 +8,37 @@ const STATUS_DOT: Record<LiveState['status'], string> = {
   break: '#86EFAC',
   meeting: '#FBBF24',
   distracted: '#F87171',
-  idle: '#64748B',
-  neutral: '#8A99A0',
+  idle: '#7D8E98',
+  neutral: '#9BA8B1',
 };
 
-function computePillWidth(label: string): number {
-  const estimated = Math.round(label.length * 7.6 + 132);
-  return Math.max(250, Math.min(390, estimated));
+function computePillWidth(label: string, expanded: boolean): number {
+  const estimated = Math.round(label.length * 7.6 + 138);
+  const minW = expanded ? 296 : 256;
+  return Math.max(minW, Math.min(400, estimated));
 }
 
-function computeDropdownHeight(
+function estimateDropdownHeight(
   priority: DailyPriority | null,
   pickerOpen: boolean,
   goalsCount: number,
   dropdownTab: 'subtasks' | 'fillers',
   fillersCount: number,
 ): number {
-  const headerH = 50;
+  const headerH = 52;
   if (pickerOpen) {
-    const rows = Math.max(1, Math.min(6, goalsCount));
-    return Math.min(350, Math.max(168, headerH + 92 + rows * 32));
+    const rows = Math.min(5, goalsCount);
+    return Math.min(410, Math.max(176, headerH + 108 + rows * 34));
   }
   if (dropdownTab === 'fillers') {
-    const rows = Math.max(1, Math.min(6, fillersCount));
-    return Math.min(350, Math.max(168, headerH + 94 + rows * 28));
+    const rows = Math.min(5, fillersCount);
+    return Math.min(410, Math.max(170, headerH + 112 + (rows > 0 ? rows * 32 : 34)));
   }
-  if (!priority) return headerH + 98;
-  const subCount = Math.min(6, priority.subtasks?.length ?? 0);
-  const subRowsH = subCount > 0 ? subCount * 28 : 22;
-  return Math.min(350, headerH + 96 + subRowsH);
+  if (!priority) {
+    return Math.min(410, Math.max(158, headerH + 106 + Math.min(5, goalsCount) * 34));
+  }
+  const subCount = Math.min(5, priority.subtasks?.length ?? 0);
+  return Math.min(410, Math.max(172, headerH + 108 + (subCount > 0 ? subCount * 32 : 28)));
 }
 
 export function PillOverlay() {
@@ -54,6 +56,7 @@ export function PillOverlay() {
   const [newMission, setNewMission] = useState('');
   const [newFiller, setNewFiller] = useState('');
 
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -109,17 +112,58 @@ export function PillOverlay() {
           ? 'Meeting'
           : activePriority?.title || session?.goal || 'Today';
 
-  const desiredWidth = computePillWidth(primaryLabel);
-  const desiredHeight = computeDropdownHeight(activePriority, pickerOpen, sortedGoals.length, dropdownTab, fillers.length);
+  const desiredWidth = computePillWidth(primaryLabel, expanded);
+  const estimatedHeight = estimateDropdownHeight(
+    activePriority,
+    pickerOpen,
+    sortedGoals.length,
+    dropdownTab,
+    fillers.length,
+  );
 
-  // Sync desired pill dimensions to main process ONLY when title, view, or row count actually changes
-  useEffect(() => {
-    if (!live || live.pill_mode === 'minimal') return;
-    const key = `${desiredWidth}:${desiredHeight}`;
+  const reportMetrics = (width: number, height: number) => {
+    const w = Math.max(264, Math.min(410, Math.round(width)));
+    const h = Math.max(148, Math.min(410, Math.round(height)));
+    const key = `${w}:${h}`;
     if (lastMetricsRef.current === key) return;
     lastMetricsRef.current = key;
-    void window.flowline.setPillMetrics({ width: desiredWidth, expandedHeight: desiredHeight });
-  }, [live?.pill_mode, desiredWidth, desiredHeight]);
+    void window.flowline.setPillMetrics({ width: w, expandedHeight: h });
+  };
+
+  // Report baseline metrics immediately on state change
+  useLayoutEffect(() => {
+    if (!live || live.pill_mode === 'minimal') return;
+    if (!expanded) {
+      reportMetrics(desiredWidth, estimatedHeight);
+      return;
+    }
+    const el = contentRef.current;
+    const measured = el ? Math.ceil(el.scrollHeight) + 2 : estimatedHeight;
+    reportMetrics(desiredWidth, Math.max(measured, 150));
+  }, [
+    live?.pill_mode,
+    desiredWidth,
+    estimatedHeight,
+    expanded,
+    dropdownTab,
+    pickerOpen,
+    activePriority?.id,
+    activePriority?.subtasks?.length,
+    fillers.length,
+    sortedGoals.length,
+  ]);
+
+  // Keep expanded height locked to actual DOM content height so inputs never clip
+  useEffect(() => {
+    if (!expanded || !contentRef.current || !live || live.pill_mode === 'minimal') return;
+    const el = contentRef.current;
+    const ro = new ResizeObserver(() => {
+      const measured = Math.ceil(el.scrollHeight) + 2;
+      if (measured >= 120) reportMetrics(desiredWidth, measured);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [expanded, desiredWidth, live?.pill_mode]);
 
   if (!live) return null;
 
@@ -143,15 +187,14 @@ export function PillOverlay() {
   const subtasks = activePriority?.subtasks ?? [];
   const subtasksDone = subtasks.filter((s) => s.is_done === 1).length;
   const subtaskPct = subtasks.length > 0 ? Math.round((subtasksDone / subtasks.length) * 100) : 0;
+  const showSwitchButton = Boolean(activePriority || allGoals.length > 0);
 
-  const borderColor =
+  const rimTint =
     session?.kind === 'focus'
-      ? 'rgba(16, 185, 129, 0.45)'
+      ? 'inset 0 1px 0 rgba(167,243,208,0.42), inset 0 0 0 1px rgba(52,211,153,0.34)'
       : live.status === 'distracted'
-        ? 'rgba(248, 113, 113, 0.42)'
-        : expanded
-          ? 'rgba(16, 185, 129, 0.34)'
-          : 'rgba(255, 255, 255, 0.1)';
+        ? 'inset 0 1px 0 rgba(254,202,202,0.36), inset 0 0 0 1px rgba(248,113,113,0.36)'
+        : undefined;
 
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -270,54 +313,66 @@ export function PillOverlay() {
   if (mode === 'minimal' && !expanded) {
     return (
       <div
-        className="w-full h-full flex items-center justify-center select-none cursor-grab active:cursor-grabbing bg-[#111618]"
-        style={{ border: `1px solid ${borderColor}`, borderRadius: '10px' }}
+        className="w-full h-full glass-tray rounded-[12px] flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
+        style={rimTint ? { boxShadow: rimTint } : undefined}
         onContextMenu={openMenu}
         onPointerDown={onHeaderPointerDown}
         onPointerMove={onHeaderPointerMove}
         onPointerUp={onHeaderPointerUp}
       >
-        <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: dot }} />
+        <span
+          className="w-3.5 h-3.5 rounded-full"
+          style={{ backgroundColor: dot, boxShadow: `0 0 12px ${dot}` }}
+        />
       </div>
     );
   }
 
   const headerBar = (
     <div
-      className="h-[48px] shrink-0 px-3.5 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing relative"
+      className={`${expanded ? 'h-[52px]' : 'h-[64px]'} shrink-0 px-3.5 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing relative`}
       onPointerDown={onHeaderPointerDown}
       onPointerMove={onHeaderPointerMove}
       onPointerUp={onHeaderPointerUp}
     >
       {mode === 'work' && !expanded ? (
         <div className="flex items-center gap-2.5 w-full min-w-0">
-          <span className="shrink-0 w-2.5 h-2.5 rounded-full" style={{ backgroundColor: dot }} />
-          <div className="flex flex-col gap-1 w-full min-w-0">
+          <span
+            className="shrink-0 w-2.5 h-2.5 rounded-full"
+            style={{ backgroundColor: dot, boxShadow: `0 0 10px ${dot}` }}
+          />
+          <div className="flex flex-col gap-1.5 w-full min-w-0">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#8A99A0]">Productive</span>
-              <span className="font-semibold tabular-nums text-[#EDF2F4]">
+              <span className="text-[#9BA8B1]">Productive</span>
+              <span className="font-semibold tabular-nums text-[#F3F6F8]">
                 {formatDuration(live.today.focus_ms)} · {workPct}%
               </span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-              <div className="h-full rounded-full" style={{ width: `${workPct}%`, backgroundColor: '#10B981' }} />
+            <div className="h-1.5 w-full rounded-full bg-white/[0.12] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399]"
+                style={{ width: `${workPct}%` }}
+              />
             </div>
           </div>
         </div>
       ) : (
         <>
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <span className="shrink-0 w-2.5 h-2.5 rounded-full" style={{ backgroundColor: dot }} />
-            <span className="text-[13px] font-medium text-[#EDF2F4] truncate leading-tight">
+            <span
+              className="shrink-0 w-2.5 h-2.5 rounded-full"
+              style={{ backgroundColor: dot, boxShadow: `0 0 10px ${dot}` }}
+            />
+            <span className="text-[13.5px] font-semibold text-[#F3F6F8] truncate leading-tight tracking-[-0.01em]">
               {primaryLabel}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[13px] font-semibold tabular-nums text-[#EDF2F4]">
+            <span className="text-[13px] font-semibold tabular-nums text-[#F3F6F8]/90">
               {primaryValue}
             </span>
             <ChevronDown
-              className={`w-4 h-4 text-[#8A99A0] transition-transform duration-150 ${
+              className={`w-4 h-4 text-[#9BA8B1] transition-transform duration-150 ${
                 expanded ? (direction === 'down' ? 'rotate-180' : '') : (direction === 'up' ? 'rotate-180' : '')
               }`}
             />
@@ -326,9 +381,9 @@ export function PillOverlay() {
       )}
 
       {subtasks.length > 0 && (
-        <div className="absolute left-0 right-0 bottom-0 h-[2px] bg-white/[0.06]">
+        <div className="absolute left-3 right-3 bottom-0 h-[2px] rounded-full bg-white/[0.08] overflow-hidden">
           <div
-            className="h-full bg-[#10B981] transition-all duration-200"
+            className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-all duration-200"
             style={{ width: `${subtaskPct}%` }}
           />
         </div>
@@ -338,57 +393,62 @@ export function PillOverlay() {
 
   const dropdownBody = (
     <div
-      className={`flex-1 min-h-0 px-3.5 py-2.5 flex flex-col gap-2 overflow-hidden ${
-        direction === 'down' ? 'border-t border-white/[0.07]' : 'border-b border-white/[0.07]'
+      className={`px-3.5 pt-2.5 pb-3 flex flex-col gap-2.5 ${
+        direction === 'down' ? 'border-t border-white/[0.09]' : 'border-b border-white/[0.09]'
       }`}
     >
       {!pickerOpen && (
         <div className="flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1 bg-white/[0.04] rounded-md p-0.5">
+          <div className="glass-segmented flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => setDropdownTab('subtasks')}
-              className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                dropdownTab === 'subtasks' ? 'bg-white/[0.1] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
+                dropdownTab === 'subtasks' ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
               }`}
             >
-              Subtasks{subtasks.length > 0 ? ` ${subtasksDone}/${subtasks.length}` : ''}
+              {activePriority ? `Subtasks${subtasks.length > 0 ? ` ${subtasksDone}/${subtasks.length}` : ''}` : 'Goal'}
             </button>
             <button
               type="button"
               onClick={() => setDropdownTab('fillers')}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                dropdownTab === 'fillers' ? 'bg-[#10B981]/20 text-[#34D399]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
+                dropdownTab === 'fillers'
+                  ? 'glass-segment-active text-[#6EE7B7]'
+                  : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
               }`}
             >
               <Zap className="w-2.5 h-2.5" />
               Fillers{openFillersCount > 0 ? ` ${openFillersCount}` : ''}
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-[#B8C7CE] hover:text-[#EDF2F4] transition-colors cursor-pointer shrink-0"
-            title="Switch or add a goal"
-          >
-            <span>Goal</span>
-            <ArrowLeftRight className="w-3 h-3" />
-          </button>
+
+          {showSwitchButton && (
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="btn-glass inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer shrink-0"
+              title="Switch or add a goal"
+            >
+              <span>Switch</span>
+              <ArrowLeftRight className="w-3 h-3" />
+            </button>
+          )}
         </div>
       )}
 
       {!pickerOpen && dropdownTab === 'fillers' ? (
         <>
-          <div className="flex flex-col gap-1 min-h-0 flex-1 overflow-y-auto flow-scroll pr-0.5">
+          <div className="flex flex-col gap-1 max-h-[168px] overflow-y-auto flow-scroll pr-0.5">
             {fillers.length === 0 ? (
-              <div className="text-[12px] text-[#5C6B73] py-1">
-                Queue 2-min tasks for when you&apos;re waiting on AI or builds.
+              <div className="text-[12px] text-[#9BA8B1]/80 py-1 px-0.5 leading-snug">
+                Queue 2-min tasks for AI or build waits.
               </div>
             ) : (
               fillers.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-2 py-1 px-1.5 rounded-lg hover:bg-white/[0.04] group"
+                  className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-xl hover:bg-white/[0.06] group transition-colors"
                 >
                   <button
                     type="button"
@@ -396,17 +456,17 @@ export function PillOverlay() {
                     className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                   >
                     <span
-                      className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
                         item.is_done === 1
-                          ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
-                          : 'border-white/[0.24] group-hover:border-[#10B981]'
+                          ? 'bg-gradient-to-b from-[#34D399] to-[#10B981] border-white/25 text-[#031A11]'
+                          : 'border-white/[0.28] bg-white/[0.04] group-hover:border-[#34D399]'
                       }`}
                     >
                       {item.is_done === 1 && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                     </span>
                     <span
                       className={`text-[12px] truncate ${
-                        item.is_done === 1 ? 'line-through text-[#5C6B73]' : 'text-[#D8E1E3]'
+                        item.is_done === 1 ? 'line-through text-[#66757F]' : 'text-[#F3F6F8]'
                       }`}
                     >
                       {item.title}
@@ -415,7 +475,7 @@ export function PillOverlay() {
                   <button
                     type="button"
                     onClick={() => void window.flowline.deleteQuickFiller(item.id)}
-                    className="p-0.5 rounded text-[#5C6B73] opacity-0 group-hover:opacity-100 hover:text-[#F87171] cursor-pointer shrink-0"
+                    className="p-0.5 rounded-full text-[#66757F] opacity-0 group-hover:opacity-100 hover:text-[#F87171] cursor-pointer shrink-0"
                     aria-label={`Remove ${item.title}`}
                   >
                     <X className="w-3 h-3" />
@@ -425,7 +485,7 @@ export function PillOverlay() {
             )}
           </div>
 
-          <form onSubmit={handleAddFiller} className="flex items-center gap-1.5 pt-0.5 shrink-0">
+          <form onSubmit={handleAddFiller} className="flex items-center gap-1.5 shrink-0">
             <input
               type="text"
               value={newFiller}
@@ -435,13 +495,13 @@ export function PillOverlay() {
               onKeyDown={handleInputKeyDown}
               placeholder="Add 2m filler..."
               maxLength={120}
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0E10] border border-white/[0.09] focus:border-[#10B981]/60 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73] outline-none"
+              className="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-[12px] placeholder-[#66757F]"
             />
             {fillers.some((f) => f.is_done === 1) && (
               <button
                 type="button"
                 onClick={() => void window.flowline.clearDoneFillers()}
-                className="px-2 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-[#8A99A0] hover:text-[#EDF2F4] cursor-pointer shrink-0"
+                className="btn-glass px-2.5 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer shrink-0"
                 title="Clear completed fillers"
               >
                 Clear
@@ -450,7 +510,11 @@ export function PillOverlay() {
             <button
               type="submit"
               disabled={!newFiller.trim()}
-              className="px-2.5 py-1.5 rounded-lg bg-[#10B981]/18 hover:bg-[#10B981]/28 disabled:opacity-35 text-[#34D399] text-[12px] font-medium cursor-pointer shrink-0"
+              className={`px-3 py-1.5 rounded-xl text-[12px] shrink-0 transition-all ${
+                newFiller.trim()
+                  ? 'btn-brand cursor-pointer'
+                  : 'bg-white/[0.08] border border-white/[0.1] text-[#9BA8B1]/70 cursor-default'
+              }`}
             >
               Add
             </button>
@@ -458,14 +522,14 @@ export function PillOverlay() {
         </>
       ) : activePriority && !pickerOpen ? (
         <>
-          <div className="flex flex-col gap-1 min-h-0 flex-1 overflow-y-auto flow-scroll pr-0.5">
+          <div className="flex flex-col gap-1 max-h-[168px] overflow-y-auto flow-scroll pr-0.5">
             {subtasks.length === 0 ? (
-              <div className="text-[12px] text-[#5C6B73] py-0.5">No subtasks yet.</div>
+              <div className="text-[12px] text-[#9BA8B1]/80 py-1 px-0.5">No subtasks yet.</div>
             ) : (
               subtasks.map((sub) => (
                 <div
                   key={sub.id}
-                  className="flex items-center justify-between gap-2 py-1 px-1.5 rounded-lg hover:bg-white/[0.04] group"
+                  className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-xl hover:bg-white/[0.06] group transition-colors"
                 >
                   <button
                     type="button"
@@ -473,17 +537,17 @@ export function PillOverlay() {
                     className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                   >
                     <span
-                      className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
                         sub.is_done === 1
-                          ? 'bg-[#10B981] border-[#10B981] text-[#04150E]'
-                          : 'border-white/[0.24] group-hover:border-[#10B981]'
+                          ? 'bg-gradient-to-b from-[#34D399] to-[#10B981] border-white/25 text-[#031A11]'
+                          : 'border-white/[0.28] bg-white/[0.04] group-hover:border-[#34D399]'
                       }`}
                     >
                       {sub.is_done === 1 && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                     </span>
                     <span
                       className={`text-[12px] truncate ${
-                        sub.is_done === 1 ? 'line-through text-[#5C6B73]' : 'text-[#D8E1E3]'
+                        sub.is_done === 1 ? 'line-through text-[#66757F]' : 'text-[#F3F6F8]'
                       }`}
                     >
                       {sub.title}
@@ -492,7 +556,7 @@ export function PillOverlay() {
                   <button
                     type="button"
                     onClick={() => void window.flowline.deletePrioritySubtask(sub.id)}
-                    className="p-0.5 rounded text-[#5C6B73] opacity-0 group-hover:opacity-100 hover:text-[#F87171] cursor-pointer shrink-0"
+                    className="p-0.5 rounded-full text-[#66757F] opacity-0 group-hover:opacity-100 hover:text-[#F87171] cursor-pointer shrink-0"
                     aria-label={`Remove ${sub.title}`}
                   >
                     <X className="w-3 h-3" />
@@ -502,7 +566,7 @@ export function PillOverlay() {
             )}
           </div>
 
-          <form onSubmit={handleAddSubtask} className="flex items-center gap-1.5 pt-0.5 shrink-0">
+          <form onSubmit={handleAddSubtask} className="flex items-center gap-1.5 shrink-0">
             <input
               type="text"
               value={newSubtask}
@@ -512,12 +576,16 @@ export function PillOverlay() {
               onKeyDown={handleInputKeyDown}
               placeholder="Add subtask..."
               maxLength={100}
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0E10] border border-white/[0.09] focus:border-[#10B981]/60 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73] outline-none"
+              className="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-[12px] placeholder-[#66757F]"
             />
             <button
               type="submit"
               disabled={!newSubtask.trim()}
-              className="px-2.5 py-1.5 rounded-lg bg-[#10B981]/18 hover:bg-[#10B981]/28 disabled:opacity-35 text-[#34D399] text-[12px] font-medium cursor-pointer shrink-0"
+              className={`px-3 py-1.5 rounded-xl text-[12px] shrink-0 transition-all ${
+                newSubtask.trim()
+                  ? 'btn-brand cursor-pointer'
+                  : 'bg-white/[0.08] border border-white/[0.1] text-[#9BA8B1]/70 cursor-default'
+              }`}
             >
               Add
             </button>
@@ -525,11 +593,9 @@ export function PillOverlay() {
         </>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2 shrink-0">
-            <span className="text-[12px] font-medium text-[#8A99A0]">
-              {activePriority ? 'Switch Goal' : 'Main goal'}
-            </span>
-            {activePriority && (
+          {pickerOpen && activePriority && (
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[12px] font-medium text-[#9BA8B1]">Switch Goal</span>
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
@@ -538,11 +604,11 @@ export function PillOverlay() {
                 <ArrowLeft className="w-3 h-3" />
                 <span>Back</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           {sortedGoals.length > 0 && (
-            <div className="flex flex-col gap-1 min-h-0 flex-1 overflow-y-auto flow-scroll pr-0.5">
+            <div className="flex flex-col gap-1 max-h-[168px] overflow-y-auto flow-scroll pr-0.5">
               {sortedGoals.map((goal) => {
                 const isAct = activePriority?.id === goal.id;
                 const isDone = goal.is_done === 1;
@@ -553,30 +619,33 @@ export function PillOverlay() {
                     key={goal.id}
                     type="button"
                     onClick={() => void handleSelectGoal(goal)}
-                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer ${
                       isAct
-                        ? 'bg-[#10B981]/14'
-                        : 'hover:bg-white/[0.05]'
+                        ? 'bg-[#10B981]/18 shadow-[inset_0_1px_0_rgba(167,243,208,0.2)]'
+                        : 'hover:bg-white/[0.06]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: isAct ? '#10B981' : isDone ? '#3F4B51' : '#5C6B73' }}
+                        style={{
+                          backgroundColor: isAct ? '#34D399' : isDone ? '#4B5962' : '#9BA8B1',
+                          boxShadow: isAct ? '0 0 8px #34D399' : 'none',
+                        }}
                       />
                       <span
                         className={`text-[12px] truncate ${
                           isAct
-                            ? 'text-[#EDF2F4] font-medium'
+                            ? 'text-[#F3F6F8] font-medium'
                             : isDone
-                              ? 'line-through text-[#5C6B73]'
-                              : 'text-[#B8C7CE]'
+                              ? 'line-through text-[#66757F]'
+                              : 'text-[#CBD5DC]'
                         }`}
                       >
                         {goal.title}
                       </span>
                     </span>
-                    <span className="text-[11px] tabular-nums text-[#5C6B73] shrink-0">
+                    <span className="text-[11px] tabular-nums text-[#66757F] shrink-0">
                       {gTotal > 0 ? `${gDone}/${gTotal}` : isDone ? 'Done' : ''}
                     </span>
                   </button>
@@ -585,7 +654,7 @@ export function PillOverlay() {
             </div>
           )}
 
-          <form onSubmit={handleAddMission} className="flex items-center gap-1.5 pt-0.5 shrink-0">
+          <form onSubmit={handleAddMission} className="flex items-center gap-1.5 shrink-0">
             <input
               type="text"
               value={newMission}
@@ -595,12 +664,16 @@ export function PillOverlay() {
               onKeyDown={handleInputKeyDown}
               placeholder={activePriority ? 'Add new goal...' : "Set today's main goal..."}
               maxLength={120}
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0E10] border border-white/[0.09] focus:border-[#10B981]/60 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73] outline-none"
+              className="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-[12px] placeholder-[#66757F]"
             />
             <button
               type="submit"
               disabled={!newMission.trim()}
-              className="px-2.5 py-1.5 rounded-lg bg-[#10B981]/18 hover:bg-[#10B981]/28 disabled:opacity-35 text-[#34D399] text-[12px] font-medium cursor-pointer shrink-0"
+              className={`px-3 py-1.5 rounded-xl text-[12px] shrink-0 transition-all ${
+                newMission.trim()
+                  ? 'btn-brand cursor-pointer'
+                  : 'bg-white/[0.08] border border-white/[0.1] text-[#9BA8B1]/70 cursor-default'
+              }`}
             >
               Add
             </button>
@@ -612,13 +685,15 @@ export function PillOverlay() {
 
   return (
     <div
-      className="w-full h-full select-none bg-[#111618] border flex flex-col overflow-hidden"
-      style={{ borderColor, borderRadius: '10px' }}
+      className="w-full h-full select-none glass-tray rounded-[12px] overflow-hidden flex flex-col"
+      style={rimTint ? { boxShadow: rimTint } : undefined}
       onContextMenu={openMenu}
     >
-      {expanded && direction === 'up' && dropdownBody}
-      {headerBar}
-      {expanded && direction === 'down' && dropdownBody}
+      <div ref={contentRef} className="flex flex-col w-full">
+        {expanded && direction === 'up' && dropdownBody}
+        {headerBar}
+        {expanded && direction === 'down' && dropdownBody}
+      </div>
     </div>
   );
 }

@@ -55,8 +55,8 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
     >
       <form
         onSubmit={handleFinish}
-        className="panel-surface p-6 flex flex-col gap-5 shadow-2xl"
-        style={{ borderColor: 'rgba(16, 185, 129, 0.3)' }}
+        className="glass-modal p-6 flex flex-col gap-5"
+        style={{ borderColor: 'rgba(52, 211, 153, 0.3)' }}
       >
         <div>
           <div className="flex items-center gap-2 text-[#10B981] text-[12px] font-medium mb-1">
@@ -78,7 +78,7 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
               <select
                 value={workStart}
                 onChange={(e) => setWorkStart(Number(e.target.value))}
-                className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
               >
                 {HOURS.map((h) => <option key={h} value={h}>{formatShortHour(h)}</option>)}
               </select>
@@ -86,7 +86,7 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
               <select
                 value={workEnd}
                 onChange={(e) => setWorkEnd(Number(e.target.value))}
-                className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+                className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
               >
                 {[...HOURS.slice(1), 24].map((h) => <option key={h} value={h}>{h === 24 ? '24:00' : formatShortHour(h)}</option>)}
               </select>
@@ -101,7 +101,7 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
             <select
               value={rolloverHour}
               onChange={(e) => setRolloverHour(Number(e.target.value))}
-              className="px-2 py-1 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+              className="glass-input px-2.5 py-1 rounded-lg text-[12px]"
             >
               {[0, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{formatShortHour(h)}</option>)}
             </select>
@@ -126,7 +126,7 @@ export function OnboardingModal({ open, onComplete }: OnboardingModalProps) {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="sk-or-v1-..."
-              className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[12px] text-[#EDF2F4]"
+              className="glass-input px-3 py-2 rounded-xl text-[12px]"
             />
           </div>
         </div>

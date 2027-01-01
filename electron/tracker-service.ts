@@ -82,6 +82,7 @@ export class TrackerService {
   private lastBreakEndedTs = Date.now();
   private currentStatus: LiveState['status'] = 'neutral';
   private framelessHwnds = new Set<number>();
+  private glassHwnds = new Map<number, { rounded: boolean; backdrop: number }>();
   private ownHwnds = new Set<number>();
   private pendingPriorityMs = new Map<number, number>();
 
@@ -208,6 +209,9 @@ export class TrackerService {
     for (const hwnd of this.framelessHwnds) {
       this.sendCommand({ cmd: 'strip_frame', hwnd });
     }
+    for (const [hwnd, opts] of this.glassHwnds.entries()) {
+      this.sendCommand({ cmd: 'style_glass', hwnd, rounded: opts.rounded, backdrop: opts.backdrop });
+    }
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
@@ -271,7 +275,20 @@ export class TrackerService {
     this.ownHwnds.delete(hwnd);
   }
 
-  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'strip_frame'; hwnd: number }): void {
+  public registerGlassWindow(hwnd: number, opts: { rounded?: boolean; backdrop?: number } = {}): void {
+    if (!hwnd) return;
+    const cfg = { rounded: opts.rounded !== false, backdrop: opts.backdrop ?? 3 };
+    this.ownHwnds.add(hwnd);
+    this.glassHwnds.set(hwnd, cfg);
+    this.sendCommand({ cmd: 'style_glass', hwnd, rounded: cfg.rounded, backdrop: cfg.backdrop });
+  }
+
+  public unregisterGlassWindow(hwnd: number): void {
+    this.glassHwnds.delete(hwnd);
+    this.ownHwnds.delete(hwnd);
+  }
+
+  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'strip_frame' | 'style_glass'; hwnd: number; rounded?: boolean; backdrop?: number }): void {
     if (!this.proc || !cmd.hwnd) return;
     try {
       this.proc.stdin.write(`${JSON.stringify(cmd)}\n`);

@@ -379,18 +379,18 @@ export function NotesView({ onRefresh }: NotesViewProps) {
     }`;
 
   return (
-    <div className="h-full w-full grid grid-cols-[290px_1fr] overflow-hidden bg-[#0B0E10]">
-      {/* Left Pane: Notesnook-style Notes List */}
-      <aside className="h-full border-r border-white/[0.06] bg-[#0F1316] flex flex-col min-h-0">
-        <div className="p-3 flex items-center gap-2 border-b border-white/[0.06] shrink-0">
+    <div className="h-full w-full grid grid-cols-[290px_1fr] overflow-hidden bg-transparent">
+      {/* Left Pane: Liquid Glass Notes List */}
+      <aside className="h-full border-r border-white/[0.1] bg-white/[0.03] backdrop-blur-2xl flex flex-col min-h-0">
+        <div className="p-3 flex items-center gap-2 border-b border-white/[0.08] shrink-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-[#5C6B73] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#66757F] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notes..."
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#0B0E10] border border-white/[0.07] focus:border-[#10B981]/50 text-[12px] text-[#EDF2F4] placeholder-[#5C6B73] outline-none"
+              className="glass-input w-full pl-8 pr-2.5 py-1.5 rounded-full text-[12px] placeholder-[#66757F]"
             />
           </div>
           <button
@@ -477,7 +477,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
       </aside>
 
       {/* Right Pane: Notesnook-style Rich Text & Checklist Editor */}
-      <section className="h-full flex flex-col min-w-0 min-h-0 bg-[#0B0E10]">
+      <section className="h-full flex flex-col min-w-0 min-h-0 bg-transparent">
         {!selectedNote ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
             <div className="w-12 h-12 rounded-2xl bg-[#10B981]/12 flex items-center justify-center mb-3">
@@ -499,7 +499,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
         ) : (
           <>
             {/* Formatting Toolbar — single crisp Notesnook-style row */}
-            <div className="px-4 py-1.5 border-b border-white/[0.06] bg-[#0F1316]/70 flex items-center gap-0.5 overflow-x-auto shrink-0 relative">
+            <div className="px-4 py-1.5 border-b border-white/[0.09] bg-white/[0.035] backdrop-blur-xl flex items-center gap-0.5 overflow-x-auto shrink-0 relative">
               <button
                 type="button"
                 onClick={() => editor?.chain().focus().undo().run()}
@@ -543,7 +543,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                 aria-label="Text block style"
                 value={blockType}
                 onChange={(e) => setBlockType(e.target.value)}
-                className="px-2 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.08] text-[12px] text-[#EDF2F4] mr-0.5 shrink-0"
+                className="glass-input px-2 py-1 rounded-lg text-[12px] mr-0.5 shrink-0"
               >
                 <option value="p">Paragraph</option>
                 <option value="h1">Heading 1</option>
@@ -640,7 +640,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
               {linkOpen && (
                 <form
                   onSubmit={applyLink}
-                  className="fixed top-[104px] left-1/2 -translate-x-1/2 z-30 panel-surface p-2 flex items-center gap-2 shadow-xl"
+                  className="fixed top-[104px] left-1/2 -translate-x-1/2 z-30 glass-modal p-2 flex items-center gap-2 rounded-2xl"
                 >
                   <input
                     autoFocus
@@ -648,7 +648,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
                     value={linkUrl}
                     onChange={(e) => setLinkUrl(e.target.value)}
                     placeholder="https://example.com"
-                    className="w-60 px-2.5 py-1 rounded-lg bg-[#0B0E10] border border-white/[0.1] text-[12px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                    className="glass-input w-60 px-2.5 py-1 rounded-lg text-[12px] placeholder-[#66757F]"
                   />
                   <button type="submit" className="btn-brand px-2.5 py-1 rounded-lg text-[12px] cursor-pointer">
                     Set
@@ -724,7 +724,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
             </div>
 
             {/* Bottom Status Bar */}
-            <footer className="px-4 py-1.5 border-t border-white/[0.06] bg-[#0F1316]/60 flex items-center justify-between text-[11px] text-[#5C6B73] tabular-nums shrink-0">
+            <footer className="px-4 py-1.5 border-t border-white/[0.09] bg-white/[0.03] backdrop-blur-xl flex items-center justify-between text-[11px] text-[#9BA8B1] tabular-nums shrink-0">
               <div className="flex items-center gap-3">
                 <span className={saveState === 'saving' ? 'text-[#FBBF24]' : 'text-[#34D399]'}>
                   {saveState === 'saving' ? 'Saving...' : 'Saved locally'}

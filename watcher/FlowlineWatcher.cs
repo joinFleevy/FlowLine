@@ -170,6 +170,9 @@ namespace FlowlineWatcher
         [DllImport("user32.dll")]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         [DllImport("user32.dll")]
         private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
@@ -735,6 +738,29 @@ namespace FlowlineWatcher
             }
         }
 
+        private static void StyleGlassWindow(IntPtr hwnd, bool rounded, int backdrop)
+        {
+            if (hwnd == IntPtr.Zero || !IsWindow(hwnd))
+            {
+                return;
+            }
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(hwnd, 20, ref dark, 4); // DWMWA_USE_IMMERSIVE_DARK_MODE
+                int corner = rounded ? 2 : 1; // DWMWCP_ROUND / DWMWCP_DONOTROUND
+                DwmSetWindowAttribute(hwnd, 33, ref corner, 4); // DWMWA_WINDOW_CORNER_PREFERENCE
+                int borderNone = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
+                DwmSetWindowAttribute(hwnd, 34, ref borderNone, 4); // DWMWA_BORDER_COLOR
+                int backdropVal = backdrop; // 3 = Acrylic (DWMSBT_TRANSIENTWINDOW), 2 = Mica
+                DwmSetWindowAttribute(hwnd, 38, ref backdropVal, 4); // DWMWA_SYSTEMBACKDROP_TYPE
+            }
+            catch (Exception ex)
+            {
+                EmitError("style_glass error: " + ex.Message);
+            }
+        }
+
         private static void StdinCommandLoop()
         {
             try
@@ -773,6 +799,30 @@ namespace FlowlineWatcher
                         else if (cmd == "strip_frame" && hwndVal != 0)
                         {
                             StripWindowFrame(new IntPtr(hwndVal));
+                        }
+                        else if (cmd == "style_glass" && hwndVal != 0)
+                        {
+                            bool rounded = true;
+                            object roundedObj;
+                            if (msg.TryGetValue("rounded", out roundedObj) && roundedObj != null)
+                            {
+                                bool parsedBool;
+                                if (bool.TryParse(roundedObj.ToString(), out parsedBool))
+                                {
+                                    rounded = parsedBool;
+                                }
+                            }
+                            int backdrop = 3;
+                            object backdropObj;
+                            if (msg.TryGetValue("backdrop", out backdropObj) && backdropObj != null)
+                            {
+                                int parsedBackdrop;
+                                if (int.TryParse(backdropObj.ToString(), out parsedBackdrop))
+                                {
+                                    backdrop = parsedBackdrop;
+                                }
+                            }
+                            StyleGlassWindow(new IntPtr(hwndVal), rounded, backdrop);
                         }
                         else if (cmd == "ping")
                         {

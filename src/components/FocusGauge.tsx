@@ -32,13 +32,13 @@ export function FocusGauge({ score, delta = null, size = 104 }: FocusGaugeProps)
 
   return (
     <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90" style={{ overflow: 'visible' }}>
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="rgba(255,255,255,0.065)"
+          stroke="rgba(255,255,255,0.09)"
           strokeWidth={stroke}
         />
         <circle
@@ -51,7 +51,10 @@ export function FocusGauge({ score, delta = null, size = 104 }: FocusGaugeProps)
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={offset}
-          style={{ transition: 'stroke-dashoffset 350ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease' }}
+          style={{
+            filter: score !== null ? `drop-shadow(0 0 8px ${ringColor}66)` : 'none',
+            transition: 'stroke-dashoffset 350ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease',
+          }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">

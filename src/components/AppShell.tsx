@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -132,14 +132,14 @@ export function AppShell() {
   }, []);
 
   const todayKey = live?.current_day || localDayKey();
-  const prevTodayRef = useState<string>(todayKey);
+  const prevTodayRef = useRef<string>(todayKey);
   useEffect(() => {
-    const prev = prevTodayRef[0];
+    const prev = prevTodayRef.current;
     if (prev !== todayKey) {
       if (selectedDay === prev) setSelectedDay(todayKey);
-      prevTodayRef[1](todayKey);
+      prevTodayRef.current = todayKey;
     }
-  }, [todayKey, selectedDay, prevTodayRef]);
+  }, [todayKey, selectedDay]);
 
   const handleToggleDayOff = useCallback(async () => {
     await window.flowline.toggleDayOff(todayKey);
@@ -180,10 +180,10 @@ export function AppShell() {
           key={id}
           type="button"
           onClick={() => setView(id)}
-          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
+          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all cursor-pointer ${
             active
-              ? 'bg-white/[0.07] text-[#EDF2F4]'
-              : 'text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.035]'
+              ? 'bg-white/[0.12] text-[#F3F6F8] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_10px_rgba(0,0,0,0.24)]'
+              : 'text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.06]'
           }`}
           title={collapsed ? label : undefined}
         >
@@ -194,22 +194,28 @@ export function AppShell() {
     });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0B0E10] text-[#EDF2F4]">
+    <div className="flex h-screen w-screen overflow-hidden glass-app-shell text-[#F3F6F8]">
       <aside
-        className="shrink-0 flex flex-col border-r border-white/[0.06] bg-[#0F1316] transition-[width] duration-200"
-        style={{ width: collapsed ? 64 : 214 }}
+        className="shrink-0 flex flex-col glass-sidebar transition-[width] duration-200"
+        style={{ width: collapsed ? 64 : 216 }}
       >
-        <div className="h-14 px-3.5 flex items-center justify-between border-b border-white/[0.06] pill-drag">
+        <div className="h-14 px-3.5 flex items-center justify-between border-b border-white/[0.08] pill-drag">
           <button
             type="button"
             onClick={() => setView('home')}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer pill-no-drag"
           >
-            <svg width="24" height="24" viewBox="0 0 28 28" className="shrink-0">
-              <rect width="28" height="28" rx="8" fill="#10B981" />
+            <svg width="24" height="24" viewBox="0 0 28 28" className="shrink-0 drop-shadow-[0_2px_8px_rgba(16,185,129,0.45)]">
+              <defs>
+                <linearGradient id="flBrand" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#34D399" />
+                  <stop offset="100%" stopColor="#059669" />
+                </linearGradient>
+              </defs>
+              <rect width="28" height="28" rx="8" fill="url(#flBrand)" />
               <path
                 d="M7 17.5C9.5 17.5 10 10.5 14 10.5C18 10.5 18.5 17.5 21 17.5"
-                stroke="#04150E"
+                stroke="#031A11"
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 fill="none"
@@ -255,18 +261,18 @@ export function AppShell() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 shrink-0 pl-7 pr-[148px] flex items-center justify-between gap-4 border-b border-white/[0.06] bg-[#0B0E10] pill-drag">
+        <header className="h-14 shrink-0 pl-7 pr-[148px] flex items-center justify-between gap-4 glass-header pill-drag">
           <div className="flex items-center gap-3 min-w-0 pill-no-drag">
-            <h1 className="text-[16px] font-semibold tracking-tight text-[#EDF2F4] truncate">
+            <h1 className="text-[16px] font-semibold tracking-tight text-[#F3F6F8] truncate">
               {ALL_NAV.find((n) => n.id === view)?.label}
             </h1>
 
             {(view === 'home' || view === 'timeline' || view === 'reports' || view === 'assistant') && (
-              <div className="flex items-center gap-0.5 ml-1 bg-[#0F1316] border border-white/[0.06] rounded-xl p-0.5">
+              <div className="glass-segmented flex items-center gap-0.5 ml-1">
                 <button
                   type="button"
                   onClick={() => setSelectedDay((d) => shiftDayKey(d, -1))}
-                  className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.05] cursor-pointer"
+                  className="p-1.5 rounded-full text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.08] cursor-pointer"
                   aria-label="Previous day"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -274,7 +280,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setSelectedDay(todayKey)}
-                  className="px-2.5 py-1 text-[12px] font-medium text-[#D8E1E3] hover:bg-white/[0.05] rounded-lg tabular-nums cursor-pointer"
+                  className="px-2.5 py-1 text-[12px] font-medium text-[#F3F6F8] hover:bg-white/[0.08] rounded-full tabular-nums cursor-pointer"
                 >
                   {view === 'home' && isToday ? formatShortDate(selectedDay) : formatDayLabel(selectedDay)}
                 </button>
@@ -282,7 +288,7 @@ export function AppShell() {
                   type="button"
                   disabled={isToday}
                   onClick={() => setSelectedDay((d) => shiftDayKey(d, 1))}
-                  className="p-1.5 rounded-lg text-[#8A99A0] hover:text-[#EDF2F4] hover:bg-white/[0.05] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                  className="p-1.5 rounded-full text-[#9BA8B1] hover:text-[#F3F6F8] hover:bg-white/[0.08] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   aria-label="Next day"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -295,20 +301,20 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0F1316] border border-white/[0.06] text-[12px] text-[#8A99A0] hover:text-[#EDF2F4] transition-colors cursor-pointer"
+              className="btn-glass flex items-center gap-2 px-3 py-1.5 rounded-full text-[12px] text-[#9BA8B1] hover:text-[#F3F6F8] cursor-pointer"
               title="Open command palette (Ctrl+K)"
             >
               <Search className="w-3.5 h-3.5" />
-              <kbd className="text-[10px] text-[#8A99A0]">Ctrl+K</kbd>
+              <kbd className="text-[10px] text-[#9BA8B1]">Ctrl+K</kbd>
             </button>
 
             <button
               type="button"
               onClick={handleToggleDayOff}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[12px] font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-all cursor-pointer ${
                 live?.is_day_off
-                  ? 'bg-[#FBBF24]/14 border-[#FBBF24]/30 text-[#FBBF24]'
-                  : 'bg-[#0F1316] border-white/[0.06] text-[#8A99A0] hover:text-[#EDF2F4]'
+                  ? 'bg-[#FBBF24]/18 border-[#FBBF24]/35 text-[#FDE68A] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                  : 'btn-glass text-[#9BA8B1] hover:text-[#F3F6F8]'
               }`}
               title={
                 live?.is_day_off
@@ -323,10 +329,10 @@ export function AppShell() {
             <button
               type="button"
               onClick={handleToggleSilent}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[12px] font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[12px] font-medium transition-all cursor-pointer ${
                 live?.silent_mode
-                  ? 'bg-[#FBBF24]/14 border-[#FBBF24]/30 text-[#FBBF24]'
-                  : 'bg-[#0F1316] border-white/[0.06] text-[#8A99A0] hover:text-[#EDF2F4]'
+                  ? 'bg-[#FBBF24]/18 border-[#FBBF24]/35 text-[#FDE68A] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                  : 'btn-glass text-[#9BA8B1] hover:text-[#F3F6F8]'
               }`}
               title={live?.silent_mode ? 'Silent Mode is on — click to enable nudges' : 'Mute coaching notifications'}
               aria-label={live?.silent_mode ? 'Disable Silent Mode' : 'Enable Silent Mode'}
@@ -339,7 +345,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={handleEndSession}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#F87171]/15 border border-[#F87171]/35 hover:bg-[#F87171]/24 text-[#FCA5A5] text-[12px] font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F87171]/18 border border-[#F87171]/35 hover:bg-[#F87171]/26 text-[#FECACA] text-[12px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-all cursor-pointer"
               >
                 <Square className="w-3 h-3 fill-current" />
                 <span className="capitalize">{activeSession.kind}</span>
@@ -349,7 +355,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => handleStartFocus(45)}
-                className="btn-brand flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12px] cursor-pointer"
+                className="btn-brand flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Start Focus</span>

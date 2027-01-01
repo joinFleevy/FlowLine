@@ -43,10 +43,10 @@ export function BlockerOverlay() {
   return (
     <div
       className="w-screen h-screen flex items-center justify-center p-6 select-none"
-      style={{ background: 'rgba(8, 11, 13, 0.90)', backdropFilter: 'blur(14px)' }}
+      style={{ background: 'rgba(8, 11, 15, 0.56)' }}
     >
-      <div className="panel-surface w-full max-w-[460px] p-7 text-center shadow-2xl" style={{ borderColor: 'rgba(248, 113, 113, 0.32)' }}>
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-[#F87171]/14 flex items-center justify-center mb-4">
+      <div className="glass-modal w-full max-w-[470px] p-7 text-center" style={{ borderColor: 'rgba(248, 113, 113, 0.32)' }}>
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-[#F87171]/16 border border-[#F87171]/25 flex items-center justify-center mb-4 shadow-[0_0_24px_rgba(248,113,113,0.2)]">
           <ShieldAlert className="w-6 h-6 text-[#F87171]" />
         </div>
 
@@ -126,7 +126,7 @@ export function BlockerOverlay() {
                 type="button"
                 disabled={locked}
                 onClick={() => window.flowline.respondBlocker('work_pass_5', elapsed)}
-                className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 disabled:cursor-not-allowed text-[#EDF2F4] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                className="btn-glass py-2.5 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Briefcase className="w-3.5 h-3.5 text-[#34D399]" />
                 5m Work Pass
@@ -135,7 +135,7 @@ export function BlockerOverlay() {
                 type="button"
                 disabled={locked}
                 onClick={() => window.flowline.respondBlocker('work_pass_10', elapsed)}
-                className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40 disabled:cursor-not-allowed text-[#EDF2F4] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                className="btn-glass py-2.5 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Briefcase className="w-3.5 h-3.5 text-[#34D399]" />
                 10m Work Pass
@@ -148,7 +148,7 @@ export function BlockerOverlay() {
               type="button"
               disabled={locked}
               onClick={() => window.flowline.respondBlocker('allowlist', elapsed)}
-              className="py-2.5 px-3 rounded-xl border border-white/[0.08] hover:bg-white/[0.05] disabled:opacity-40 disabled:cursor-not-allowed text-[#8A99A0] hover:text-[#EDF2F4] text-[12px] transition-colors cursor-pointer"
+              className="btn-glass py-2.5 px-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed text-[#C8D3DC] text-[12px] cursor-pointer"
             >
               Allow for session
             </button>
@@ -156,7 +156,7 @@ export function BlockerOverlay() {
               type="button"
               disabled={locked}
               onClick={() => window.flowline.respondBlocker(prompt.session_id ? 'end_session' : 'disable_blocker', elapsed)}
-              className="py-2.5 px-3 rounded-xl border border-white/[0.08] hover:bg-[#F87171]/14 disabled:opacity-40 disabled:cursor-not-allowed text-[#8A99A0] hover:text-[#FCA5A5] text-[12px] transition-colors cursor-pointer"
+              className="py-2.5 px-3 rounded-xl bg-white/[0.04] border border-white/[0.1] hover:bg-[#F87171]/16 hover:border-[#F87171]/30 disabled:opacity-40 disabled:cursor-not-allowed text-[#9BA8B1] hover:text-[#FCA5A5] text-[12px] transition-colors cursor-pointer"
             >
               {prompt.session_id ? 'End Focus session' : 'Mute guard today'}
             </button>

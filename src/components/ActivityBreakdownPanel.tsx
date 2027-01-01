@@ -48,7 +48,7 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
           )}
         </div>
 
-        <div className="flex items-center gap-1 bg-[#0F1315] border border-white/[0.065] rounded-xl p-0.5">
+        <div className="glass-segmented flex items-center gap-0.5">
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             return (
@@ -56,8 +56,8 @@ export function ActivityBreakdownPanel({ items, title = 'Activity Breakdown' }: 
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
-                  active ? 'bg-[#10B981]/18 text-[#34D399]' : 'text-[#8D9A9E] hover:text-[#EEF2F3]'
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
+                  active ? 'glass-segment-active text-[#6EE7B7]' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
                 }`}
               >
                 <Icon className="w-3 h-3" />

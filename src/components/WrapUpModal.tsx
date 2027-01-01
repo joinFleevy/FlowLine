@@ -113,8 +113,8 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
     >
       <form
         onSubmit={handleComplete}
-        className="panel-surface p-6 flex flex-col gap-5 shadow-2xl"
-        style={{ borderColor: 'rgba(16, 185, 129, 0.28)' }}
+        className="glass-modal p-6 flex flex-col gap-5"
+        style={{ borderColor: 'rgba(52, 211, 153, 0.28)' }}
       >
         <div>
           <div className="flex items-center gap-2 text-[#10B981] text-[12px] font-medium mb-1">
@@ -127,7 +127,7 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
         </div>
 
         {/* 3-line daily receipt */}
-        <div className="grid grid-cols-3 gap-3 rounded-xl bg-[#0D1114] border border-white/[0.06] p-3.5">
+        <div className="grid grid-cols-3 gap-3 rounded-2xl bg-white/[0.05] border border-white/[0.1] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
           <div>
             <div className="text-[11px] text-[#8A99A0]">Priorities</div>
             <div className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#EDF2F4]">
@@ -156,7 +156,7 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
         </div>
 
         {/* 1 AI Suggestion */}
-        <div className="rounded-xl bg-[#0F1316] border border-white/[0.06] p-3.5 flex flex-col gap-2">
+        <div className="rounded-2xl bg-white/[0.045] border border-white/[0.1] p-3.5 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#EDF2F4]">
               <Sparkles className="w-3.5 h-3.5 text-[#10B981]" />
@@ -201,7 +201,7 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
                     : `Priority ${idx + 1} (optional)`
                 }
                 maxLength={120}
-                className="flex-1 px-3 py-2 rounded-xl bg-[#0D1114] border border-white/[0.09] focus:border-[#10B981]/60 text-[13px] text-[#EDF2F4] placeholder-[#5C6B73]"
+                className="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] placeholder-[#66757F]"
               />
             </div>
           ))}
@@ -230,7 +230,7 @@ export function WrapUpModal({ open, day, onClose, onCompleted }: WrapUpModalProp
           <button
             type="button"
             onClick={handleDismiss}
-            className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-[12px] text-[#C8D3D6] cursor-pointer"
+            className="btn-glass px-3.5 py-2 rounded-xl text-[12px] cursor-pointer"
           >
             Not now
           </button>

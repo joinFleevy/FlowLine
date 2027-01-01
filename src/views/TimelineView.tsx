@@ -120,7 +120,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
     <div className="max-w-[1260px] mx-auto h-full flex gap-4 min-h-0">
       <div className="panel-surface flex-1 flex flex-col overflow-hidden min-h-0">
         {/* Column headers share the exact same 3-column grid as the timeline body */}
-        <div className="grid grid-cols-[64px_1fr_1.5fr] items-center border-b border-white/[0.06] bg-[#0F1316] px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#8A99A0]">
+        <div className="grid grid-cols-[64px_1fr_1.5fr] items-center border-b border-white/[0.09] bg-white/[0.04] backdrop-blur-xl px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#9BA8B1]">
           <div className="pl-2">Time</div>
           <div className="pr-3">Sessions &amp; Calendar</div>
           <div className="pl-3 flex flex-wrap items-center justify-between gap-2">
@@ -140,14 +140,14 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                   Distracting
                 </span>
               </div>
-              <div className="flex items-center gap-0.5 bg-[#0B0E10] border border-white/[0.06] rounded-lg p-0.5">
+              <div className="glass-segmented flex items-center gap-0.5">
                 {(['compact', 'normal', 'detailed'] as ZoomLevel[]).map((z) => (
                   <button
                     key={z}
                     type="button"
                     onClick={() => setZoom(z)}
-                    className={`px-2 py-0.5 rounded text-[11px] capitalize cursor-pointer transition-colors ${
-                      zoom === z ? 'bg-white/[0.08] text-[#EDF2F4]' : 'text-[#8A99A0] hover:text-[#EDF2F4]'
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] capitalize cursor-pointer transition-all ${
+                      zoom === z ? 'glass-segment-active' : 'text-[#9BA8B1] hover:text-[#F3F6F8]'
                     }`}
                   >
                     {z}
@@ -186,10 +186,10 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
               {/* Live Now Line */}
               {isToday && nowMinutes >= 0 && nowMinutes <= 1440 && (
                 <div
-                  className="absolute left-16 right-3 border-t border-[#10B981] z-20 pointer-events-none"
+                  className="absolute left-16 right-3 border-t border-[#34D399] z-20 pointer-events-none shadow-[0_0_10px_rgba(52,211,153,0.6)]"
                   style={{ top: (nowMinutes / 60) * hourHeight }}
                 >
-                  <span className="absolute -left-1.5 -top-1.5 w-3 h-3 rounded-full bg-[#10B981]" />
+                  <span className="absolute -left-1.5 -top-1.5 w-3 h-3 rounded-full bg-[#34D399] shadow-[0_0_10px_#34D399]" />
                 </div>
               )}
 
@@ -249,7 +249,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                       key={block.id}
                       type="button"
                       onClick={() => selectBlock(block)}
-                      className="absolute left-3 right-1 rounded-lg px-2.5 overflow-hidden border text-left transition-colors cursor-pointer flex flex-col justify-center"
+                      className="absolute left-3 right-1 rounded-xl px-2.5 overflow-hidden border text-left transition-all cursor-pointer flex flex-col justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                       style={{
                         top,
                         height,
@@ -373,7 +373,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                       if (cat.slug === 'distractions') setRuleBlock('focus_only');
                     }
                   }}
-                  className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+                  className="glass-input px-3 py-2 rounded-xl text-[13px]"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -386,7 +386,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                 <select
                   value={ruleMode}
                   onChange={(e) => setRuleMode(e.target.value as Mode)}
-                  className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+                  className="glass-input px-3 py-2 rounded-xl text-[13px]"
                 >
                   <option value="focus">Productive</option>
                   <option value="neutral">Neutral</option>
@@ -399,7 +399,7 @@ export function TimelineView({ day, rolloverHour = 5, refreshTick, onRefresh }: 
                 <select
                   value={ruleBlock}
                   onChange={(e) => setRuleBlock(e.target.value as BlockPolicy)}
-                  className="px-3 py-2 rounded-lg bg-[#0D1114] border border-white/[0.1] text-[#EDF2F4] text-[13px]"
+                  className="glass-input px-3 py-2 rounded-xl text-[13px]"
                 >
                   <option value="never">Never block</option>
                   <option value="focus_only">Block during Focus</option>
