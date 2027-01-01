@@ -325,7 +325,7 @@ export function PillOverlay() {
     return (
       <div className="w-screen h-screen p-[12px] flex items-center justify-center select-none">
         <div
-          className={`w-[44px] h-[44px] glass-tray ${trayStateClass} rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04]`}
+          className={`w-[42px] h-[42px] glass-tray ${trayStateClass} rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing transition-transform duration-300 ease-[var(--ease-apple-spring)] hover:scale-[1.06] active:scale-[0.95]`}
           onContextMenu={openMenu}
           onPointerDown={onHeaderPointerDown}
           onPointerMove={onHeaderPointerMove}
@@ -339,7 +339,7 @@ export function PillOverlay() {
 
   const headerBar = (
     <div
-      className="h-[44px] shrink-0 px-3.5 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing relative"
+      className="h-[42px] shrink-0 px-3.5 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing relative"
       onPointerDown={onHeaderPointerDown}
       onPointerMove={onHeaderPointerMove}
       onPointerUp={onHeaderPointerUp}
@@ -411,9 +411,8 @@ export function PillOverlay() {
 
   const dropdownBody = (
     <div
-      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-      }`}
+      data-expanded={expanded ? 'true' : 'false'}
+      className={`pill-accordion ${expanded ? '' : 'pointer-events-none'}`}
     >
       <div className="overflow-hidden">
         <div
@@ -608,8 +607,8 @@ export function PillOverlay() {
     >
       <div
         ref={contentRef}
-        className={`w-full glass-tray ${trayStateClass} overflow-hidden flex flex-col transition-[border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          expanded ? 'rounded-[18px]' : 'rounded-[22px]'
+        className={`w-full glass-tray ${trayStateClass} pill-morph overflow-hidden flex flex-col ${
+          expanded ? 'rounded-[20px]' : 'rounded-[21px]'
         }`}
       >
         {direction === 'up' && dropdownBody}

@@ -188,7 +188,7 @@ export function AppShell() {
           key={id}
           type="button"
           onClick={() => setView(id)}
-          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-[background-color,color,box-shadow,transform] duration-200 ease-[var(--ease-apple-spring)] active:scale-[0.97] cursor-pointer ${
             active
               ? 'glass-nav-active'
               : 'text-fg-secondary hover:text-fg hover:bg-tint-sm'
@@ -204,7 +204,7 @@ export function AppShell() {
   return (
     <div className="flex h-screen w-screen overflow-hidden glass-app-shell text-fg">
       <aside
-        className="shrink-0 flex flex-col glass-sidebar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="shrink-0 m-3 mr-0 rounded-[20px] flex flex-col glass-sidebar transition-[width] duration-300 ease-[var(--ease-apple-fluid)] overflow-hidden"
         style={{ width: collapsed ? 64 : 216 }}
       >
         <div className="h-14 px-3.5 flex items-center justify-between border-b border-line-xs pill-drag">

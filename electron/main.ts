@@ -123,7 +123,7 @@ function getRendererUrl(hashRoute = ''): string {
 }
 
 const PILL_PAD = 12;
-const PILL_COLLAPSED_H = 44;
+const PILL_COLLAPSED_H = 42;
 
 function pillSizeForMode(mode: PillMode): { width: number; height: number } {
   if (mode === 'minimal') return { width: 44 + PILL_PAD * 2, height: PILL_COLLAPSED_H + PILL_PAD * 2 };
@@ -373,7 +373,7 @@ function setPillExpandedState(expanded: boolean): void {
         setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: targetCollapsedW, height: baseSize.height });
         pillCollapsedBounds = null;
       }
-    }, 230);
+    }, 300);
   } else if (!pillCollapseTimer) {
     setPillBoundsIfChanged({ x: clamped.x, y: clamped.y, width: targetCollapsedW, height: baseSize.height });
     pillCollapsedBounds = null;
