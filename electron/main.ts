@@ -656,6 +656,7 @@ function updateTrayMenu(): void {
 }
 
 function showDashboard(): void {
+  if (!db || !tracker) return;
   mainIdleTimer = clearIdleTimer(mainIdleTimer);
   tracker?.flushPendingWrites(true);
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -1219,6 +1220,8 @@ app.whenReady().then(() => {
   if (pillWindow && !pillWindow.isDestroyed()) {
     tracker.registerGlassWindow(getWin32Hwnd(pillWindow), { rounded: true, backdrop: 3, dark: isDarkInit });
   }
+}).catch((err) => {
+  console.error('[Flowline] Fatal startup error:', err);
 });
 
 app.on('will-quit', () => {

@@ -295,6 +295,7 @@ export class FlowlineDB {
   private contextMapCache: Map<string, ContextClassification> | null = null;
   private hasAnyActivityCache = false;
   private lastActivityRow: ActivityEvent | null = null;
+  private txDepth = 0;
 
   constructor(dbPath: string) {
     this.dbPath = dbPath;
@@ -385,13 +386,31 @@ export class FlowlineDB {
   }
 
   private withTx(fn: () => void): void {
-    this.db.exec('BEGIN IMMEDIATE;');
+    if (this.txDepth === 0) {
+      this.db.exec('BEGIN IMMEDIATE;');
+      this.txDepth = 1;
+      try {
+        fn();
+        this.db.exec('COMMIT;');
+      } catch (err) {
+        this.db.exec('ROLLBACK;');
+        throw err;
+      } finally {
+        this.txDepth = 0;
+      }
+      return;
+    }
+    const sp = `sp_${this.txDepth++}`;
+    this.db.exec(`SAVEPOINT ${sp};`);
     try {
       fn();
-      this.db.exec('COMMIT;');
+      this.db.exec(`RELEASE SAVEPOINT ${sp};`);
     } catch (err) {
-      this.db.exec('ROLLBACK;');
+      this.db.exec(`ROLLBACK TO SAVEPOINT ${sp};`);
+      this.db.exec(`RELEASE SAVEPOINT ${sp};`);
       throw err;
+    } finally {
+      this.txDepth -= 1;
     }
   }
 
@@ -815,7 +834,7 @@ export class FlowlineDB {
     if (typeof patch.day_rollover_hour === 'number' && Number.isFinite(patch.day_rollover_hour)) {
       this.rolloverHour = Math.max(0, Math.min(6, Math.floor(patch.day_rollover_hour)));
     }
-    if (typeof patch.auto_detect_games === 'boolean') {
+    if (typeof patch.auto_detect_games === 'boolean' && this.hasAnyActivity()) {
       const today = localDayKey(now, this.rolloverHour);
       this.retagDayEvents(today);
       this.recomputeDailyMetrics(today);
