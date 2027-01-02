@@ -82,6 +82,7 @@ export class TrackerService {
   private lastBreakEndedTs = Date.now();
   private currentStatus: LiveState['status'] = 'neutral';
   private glassHwnds = new Map<number, { rounded: boolean; backdrop: number; dark: boolean }>();
+  private framelessHwnds = new Map<number, boolean>();
   private ownHwnds = new Set<number>();
   private pendingPriorityMs = new Map<number, number>();
   private pendingSlice: {
@@ -224,6 +225,9 @@ export class TrackerService {
     for (const [hwnd, opts] of this.glassHwnds.entries()) {
       this.sendCommand({ cmd: 'style_glass', hwnd, rounded: opts.rounded, backdrop: opts.backdrop, dark: opts.dark });
     }
+    for (const [hwnd, keepResizable] of this.framelessHwnds.entries()) {
+      this.sendCommand({ cmd: 'strip_frame', hwnd, keep_resizable: keepResizable });
+    }
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
@@ -273,6 +277,19 @@ export class TrackerService {
 
   public unregisterOwnWindow(hwnd: number): void {
     this.ownHwnds.delete(hwnd);
+    this.framelessHwnds.delete(hwnd);
+  }
+
+  public registerFramelessWindow(hwnd: number, keepResizable = false): void {
+    if (!hwnd) return;
+    this.ownHwnds.add(hwnd);
+    this.framelessHwnds.set(hwnd, keepResizable);
+    this.sendCommand({ cmd: 'strip_frame', hwnd, keep_resizable: keepResizable });
+  }
+
+  public stripWindowFrame(hwnd: number, keepResizable = false): void {
+    if (!hwnd) return;
+    this.sendCommand({ cmd: 'strip_frame', hwnd, keep_resizable: keepResizable });
   }
 
   public registerGlassWindow(hwnd: number, opts: { rounded?: boolean; backdrop?: number; dark?: boolean } = {}): void {
@@ -295,7 +312,14 @@ export class TrackerService {
     this.ownHwnds.delete(hwnd);
   }
 
-  public sendCommand(cmd: { cmd: 'minimize' | 'focus' | 'style_glass'; hwnd: number; rounded?: boolean; backdrop?: number; dark?: boolean }): void {
+  public sendCommand(cmd: {
+    cmd: 'minimize' | 'focus' | 'style_glass' | 'strip_frame';
+    hwnd: number;
+    rounded?: boolean;
+    backdrop?: number;
+    dark?: boolean;
+    keep_resizable?: boolean;
+  }): void {
     if (!this.proc || !cmd.hwnd) return;
     try {
       this.proc.stdin.write(`${JSON.stringify(cmd)}\n`);

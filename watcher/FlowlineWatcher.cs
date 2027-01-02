@@ -19,6 +19,13 @@ namespace FlowlineWatcher
 
         private const int GWL_STYLE = -16;
         private const long WS_CAPTION = 0x00C00000L;
+        private const long WS_THICKFRAME = 0x00040000L;
+        private const long WS_SYSMENU = 0x00080000L;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_FRAMECHANGED = 0x0020;
 
         private static readonly object StdoutLock = new object();
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -152,6 +159,12 @@ namespace FlowlineWatcher
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
         private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+        private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -700,6 +713,41 @@ namespace FlowlineWatcher
             }
         }
 
+        private static void StripWindowFrame(IntPtr hwnd, bool keepResizable)
+        {
+            if (hwnd == IntPtr.Zero || !IsWindow(hwnd))
+            {
+                return;
+            }
+            try
+            {
+                long style = GetWindowLongPtr64(hwnd, GWL_STYLE).ToInt64();
+                long mask = WS_CAPTION | WS_SYSMENU | (keepResizable ? 0L : WS_THICKFRAME);
+                long nextStyle = style & ~mask;
+                if (nextStyle != style)
+                {
+                    SetWindowLongPtr64(hwnd, GWL_STYLE, new IntPtr(nextStyle));
+                    SetWindowPos(
+                        hwnd,
+                        IntPtr.Zero,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+                    );
+                }
+                int cornerNone = 1; // DWMWCP_DONOTROUND
+                DwmSetWindowAttribute(hwnd, 33, ref cornerNone, 4);
+                int borderNone = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
+                DwmSetWindowAttribute(hwnd, 34, ref borderNone, 4);
+            }
+            catch (Exception ex)
+            {
+                EmitError("strip_frame error: " + ex.Message);
+            }
+        }
+
         private static void StyleGlassWindow(IntPtr hwnd, bool rounded, int backdrop, bool dark)
         {
             if (hwnd == IntPtr.Zero || !IsWindow(hwnd))
@@ -757,6 +805,20 @@ namespace FlowlineWatcher
                         else if (cmd == "focus" && hwndVal != 0)
                         {
                             FocusWindow(new IntPtr(hwndVal));
+                        }
+                        else if (cmd == "strip_frame" && hwndVal != 0)
+                        {
+                            bool keepResizable = false;
+                            object krObj;
+                            if (msg.TryGetValue("keep_resizable", out krObj) && krObj != null)
+                            {
+                                bool parsedKr;
+                                if (bool.TryParse(krObj.ToString(), out parsedKr))
+                                {
+                                    keepResizable = parsedKr;
+                                }
+                            }
+                            StripWindowFrame(new IntPtr(hwndVal), keepResizable);
                         }
                         else if (cmd == "style_glass" && hwndVal != 0)
                         {

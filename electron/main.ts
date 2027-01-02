@@ -144,11 +144,14 @@ function createMainWindow(): BrowserWindow {
 
   win.loadURL(getRendererUrl(''));
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerOwnWindow(hwnd);
+  tracker?.registerFramelessWindow(hwnd, true);
   win.once('ready-to-show', () => {
+    tracker?.stripWindowFrame(hwnd, true);
     win.show();
     win.focus();
   });
+  win.on('focus', () => tracker?.stripWindowFrame(hwnd, true));
+  win.on('blur', () => tracker?.stripWindowFrame(hwnd, true));
   win.on('maximize', () => {
     if (!win.isDestroyed()) win.webContents.send('flowline:window-maximized', true);
   });
@@ -212,7 +215,7 @@ function createPillWindow(): BrowserWindow {
     height,
     x: pos.x,
     y: pos.y,
-    title: 'Flowline — Pill',
+    title: '',
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -239,18 +242,26 @@ function createPillWindow(): BrowserWindow {
   win.setMenu(null);
   win.setMenuBarVisibility(false);
   win.setAlwaysOnTop(true, 'screen-saver');
+  win.on('page-title-updated', (e) => e.preventDefault());
   const hwnd = getWin32Hwnd(win);
-  tracker?.registerOwnWindow(hwnd);
+  tracker?.registerFramelessWindow(hwnd, false);
+  win.on('focus', () => tracker?.stripWindowFrame(hwnd, false));
   win.on('blur', () => {
     pillInputFocused = false;
-    if (!win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
+    if (!win.isDestroyed()) {
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.setBackgroundColor('#00000000');
+      tracker?.stripWindowFrame(hwnd, false);
+    }
   });
   win.on('closed', () => tracker?.unregisterOwnWindow(hwnd));
   win.loadURL(getRendererUrl('/pill'));
 
   win.once('ready-to-show', () => {
+    tracker?.stripWindowFrame(hwnd, false);
     setTimeout(() => {
       if (!win.isDestroyed() && db.getSettings().pill_visible) {
+        tracker?.stripWindowFrame(hwnd, false);
         win.showInactive();
         win.setAlwaysOnTop(true, 'screen-saver');
         startPillHoverLoop();
@@ -298,7 +309,9 @@ function setPillBoundsIfChanged(next: { x: number; y: number; width: number; hei
     return;
   }
   pillWindow.setBounds(next, false);
+  pillWindow.setBackgroundColor('#00000000');
   pillWindow.setAlwaysOnTop(true, 'screen-saver');
+  tracker?.stripWindowFrame(getWin32Hwnd(pillWindow), false);
 }
 
 function emitPillState(): void {
@@ -507,8 +520,9 @@ function showQuickCaptureWindow(): void {
     captureWindow.setMenu(null);
     captureWindow.setMenuBarVisibility(false);
     captureWindow.setAlwaysOnTop(true, 'screen-saver');
+    captureWindow.on('page-title-updated', (e) => e.preventDefault());
     const hwnd = getWin32Hwnd(captureWindow);
-    tracker?.registerOwnWindow(hwnd);
+    tracker?.registerFramelessWindow(hwnd, false);
     captureWindow.on('blur', () => {
       if (captureWindow && !captureWindow.isDestroyed()) {
         captureWindow.hide();
@@ -1252,10 +1266,10 @@ app.whenReady().then(() => {
   tracker.start();
   const isDarkInit = resolveTheme(initSettings.theme) === 'dark';
   if (mainWindow && !mainWindow.isDestroyed()) {
-    tracker.registerOwnWindow(getWin32Hwnd(mainWindow));
+    tracker.registerFramelessWindow(getWin32Hwnd(mainWindow), true);
   }
   if (pillWindow && !pillWindow.isDestroyed()) {
-    tracker.registerOwnWindow(getWin32Hwnd(pillWindow));
+    tracker.registerFramelessWindow(getWin32Hwnd(pillWindow), false);
   }
 }).catch((err) => {
   console.error('[Flowline] Fatal startup error:', err);
