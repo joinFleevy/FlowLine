@@ -164,6 +164,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
   );
 
   const editor = useEditor({
+    immediatelyRender: false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
@@ -219,7 +220,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (!selectedNote) {
       hydratingRef.current = true;
       editor.commands.setContent('');
@@ -273,7 +274,9 @@ export function NotesView({ onRefresh }: NotesViewProps) {
     setNotes((prev) => [created, ...prev]);
     if (filter === 'archive') setFilter('all');
     setSelectedId(created.id);
-    setTimeout(() => editor?.commands.focus('end'), 50);
+    setTimeout(() => {
+      if (editor && !editor.isDestroyed) editor.commands.focus('end');
+    }, 50);
   };
 
   const handleTitleChange = (val: string) => {
@@ -380,7 +383,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
   return (
     <div className="h-full w-full grid grid-cols-[290px_1fr] overflow-hidden bg-transparent">
       {/* Left Pane: Liquid Glass Notes List */}
-      <aside className="h-full border-r border-line-sm bg-tint-xs backdrop-blur-2xl flex flex-col min-h-0">
+      <aside className="h-full border-r border-line-sm bg-tint-xs flex flex-col min-h-0">
         <div className="p-3 flex items-center gap-2 border-b border-line-xs shrink-0">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-fg-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -498,7 +501,7 @@ export function NotesView({ onRefresh }: NotesViewProps) {
         ) : (
           <>
             {/* Formatting Toolbar — single crisp Notesnook-style row */}
-            <div className="px-4 py-1.5 border-b border-line-sm bg-tint-xs backdrop-blur-xl flex items-center gap-0.5 overflow-x-auto shrink-0 relative">
+            <div className="px-4 py-1.5 border-b border-line-sm bg-tint-xs flex items-center gap-0.5 overflow-x-auto shrink-0 relative">
               <button
                 type="button"
                 onClick={() => editor?.chain().focus().undo().run()}
